@@ -222,6 +222,47 @@ namespace WashingVR.Tests
         }
 
         [Test]
+        public void DelayedBatchRecoversOnNextSameZoneNoteAfterMiss()
+        {
+            var game = Session(
+                new TapNote(0, 1), new TapNote(1, 1.2),
+                new TapNote(3, 1.4), new TapNote(3, 1.6));
+            Assert.AreEqual(0, game.Hit(0, 1));
+            Assert.AreEqual(1, game.Hit(1, 1.2));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(2));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(3));
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(500000, game.Score);
+            Assert.AreEqual(2, game.Combo);
+            Assert.IsFalse(game.Complete);
+
+            // The first zone-3 note is overdue, but the second is still playable.
+            Assert.AreEqual(3, game.Hit(3, 1.52));
+            AssertRecovered();
+
+            game.Advance(1.8);
+            AssertRecovered();
+            game.Advance(1.8);
+            AssertRecovered();
+            game.Advance(2);
+            AssertRecovered();
+
+            void AssertRecovered()
+            {
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(1));
+                Assert.AreEqual(Judgment.Miss, game.GetJudgment(2));
+                Assert.AreEqual(Judgment.Good, game.GetJudgment(3));
+                Assert.AreEqual(2, game.PerfectCount);
+                Assert.AreEqual(1, game.GoodCount);
+                Assert.AreEqual(1, game.MissCount);
+                Assert.AreEqual(2 * 250000 + 150000, game.Score);
+                Assert.AreEqual(1, game.Combo);
+                Assert.IsTrue(game.Complete);
+            }
+        }
+
+        [Test]
         public void ConsumedSameZoneNoteCannotInterceptNextValidHit()
         {
             var game = Session(new TapNote(2, 1), new TapNote(2, 1.15));
