@@ -653,19 +653,54 @@ namespace WashingVR.Tests
             var recovered = SimaiChart.Parse(pulse);
             Assert.AreEqual(expected.Length, recovered.Length);
             var game = Session(recovered);
+            int coveredZones = 0;
+            bool sawChord = false;
             for (int i = 0; i < expected.Length; i++)
             {
-                Assert.AreEqual(expected[i].Zone, recovered[i].Zone, "Pulse zone at note {0}.", i);
-                Assert.AreEqual(expected[i].Seconds, recovered[i].Seconds, "Pulse time at note {0}.", i);
-                Assert.AreEqual(i, game.Hit(expected[i].Zone, expected[i].Seconds));
+                var note = expected[i];
+                Assert.AreEqual(note.Zone, recovered[i].Zone, "Pulse zone at note {0}.", i);
+                Assert.AreEqual(note.Seconds, recovered[i].Seconds, "Pulse time at note {0}.", i);
+                Assert.IsTrue(note.Zone >= 0 && note.Zone < 8);
+                coveredZones |= 1 << note.Zone;
+                if (i > 0)
+                {
+                    Assert.GreaterOrEqual(note.Seconds, expected[i - 1].Seconds);
+                    if (note.Seconds == expected[i - 1].Seconds)
+                    {
+                        Assert.AreNotEqual(expected[i - 1].Zone, note.Zone);
+                        sawChord = true;
+                    }
+                }
+
+                Assert.IsFalse(game.Complete);
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(i));
+                Assert.AreEqual(i, game.Hit(note.Zone, note.Seconds));
                 Assert.AreEqual(Judgment.Perfect, game.GetJudgment(i));
+                Assert.AreEqual(i + 1, game.PerfectCount);
+                Assert.AreEqual(0, game.GoodCount);
+                Assert.AreEqual(0, game.MissCount);
+                Assert.AreEqual(i + 1, game.Combo);
+                Assert.AreEqual((i + 1) * 25000, game.Score);
+                Assert.AreEqual(i + 1 == expected.Length, game.Complete);
             }
-            Assert.IsTrue(game.Complete);
-            Assert.AreEqual(clean.PerfectCount, game.PerfectCount);
-            Assert.AreEqual(0, game.GoodCount);
-            Assert.AreEqual(0, game.MissCount);
-            Assert.AreEqual(clean.Combo, game.Combo);
-            Assert.AreEqual(clean.Score, game.Score);
+            Assert.AreEqual(0xff, coveredZones, "Recovered Pulse must cover all eight zones.");
+            Assert.IsTrue(sawChord, "Recovered Pulse must exercise simultaneous notes.");
+            AssertRecovered();
+            game.Advance(expected[expected.Length - 1].Seconds + 1);
+            AssertRecovered();
+
+            void AssertRecovered()
+            {
+                Assert.IsTrue(game.Complete);
+                Assert.AreEqual(clean.PerfectCount, game.PerfectCount);
+                Assert.AreEqual(0, game.GoodCount);
+                Assert.AreEqual(0, game.MissCount);
+                Assert.AreEqual(clean.Combo, game.Combo);
+                Assert.AreEqual(clean.Score, game.Score);
+                for (int i = 0; i < expected.Length; i++)
+                    Assert.AreEqual(Judgment.Perfect, game.GetJudgment(i),
+                        "Recovered Pulse judgment at note {0}.", i);
+            }
         }
 
         [Test]
