@@ -804,6 +804,60 @@ namespace WashingVR.Tests
             Assert.IsTrue(heardSignal, "Pulse audio is silent between the first and last notes.");
         }
 
+#if UNITY_EDITOR
+        [Test]
+        public void PulseAudioClipPreservesDecodedPlayableFrames()
+        {
+            var chart = File.ReadAllText(PulseChartPath);
+            PulseAudioTiming(chart, out var song);
+            var notes = SimaiChart.Parse(chart);
+            Assert.Greater(notes.Length, 0);
+            var samples = song.Samples;
+            int channels = song.Channels;
+            Assert.AreEqual(0, samples.Length % channels);
+            int frameCount = samples.Length / channels;
+            int firstFrame = (int)Math.Ceiling(notes[0].Seconds * song.Rate);
+            int endFrame = (int)Math.Floor(notes[notes.Length - 1].Seconds * song.Rate) + 1;
+            Assert.GreaterOrEqual(firstFrame, 0);
+            Assert.LessOrEqual(endFrame, frameCount);
+            int playableFrames = endFrame - firstFrame;
+            Assert.GreaterOrEqual(playableFrames, 3);
+
+            var clip = UnityEngine.AudioClip.Create("Pulse PCM regression", frameCount, channels, song.Rate, false);
+            try
+            {
+                Assert.IsTrue(clip != null, "Unity could not create the Pulse clip.");
+                Assert.AreEqual(frameCount, clip.samples);
+                Assert.AreEqual(channels, clip.channels);
+                Assert.AreEqual(song.Rate, clip.frequency);
+                Assert.IsTrue(clip.SetData(samples, 0), "Pulse PCM upload failed.");
+
+                var readback = new float[channels];
+                for (int part = 0; part < 3; part++)
+                {
+                    int start = firstFrame + playableFrames * part / 3;
+                    int end = firstFrame + playableFrames * (part + 1) / 3;
+                    int index = Array.FindIndex(samples, start * channels, (end - start) * channels,
+                        value => Math.Abs(value) > 1e-5f);
+                    Assert.GreaterOrEqual(index, 0,
+                        "No non-silent Pulse frame in [{0}, {1}).", start, end);
+
+                    // Unity offsets count frames; decoded PCM indices count interleaved samples.
+                    int frame = index / channels;
+                    Assert.IsTrue(clip.GetData(readback, frame),
+                        "Pulse PCM readback failed at frame {0}.", frame);
+                    for (int channel = 0; channel < channels; channel++)
+                        Assert.AreEqual(samples[frame * channels + channel], readback[channel], 1e-6f,
+                            "Pulse PCM mismatch at frame {0}, channel {1}.", frame, channel);
+                }
+            }
+            finally
+            {
+                if (clip) UnityEngine.Object.DestroyImmediate(clip);
+            }
+        }
+#endif
+
         [TestCase(Judgment.Good, 990000, 40)]
         [TestCase(Judgment.Miss, 975000, 0)]
         public void PulseFinalNoteCompletesExactlyOnce(Judgment expected, int score, int combo)
