@@ -841,6 +841,109 @@ namespace WashingVR.Tests
 
 #if UNITY_EDITOR
         [Test]
+        public void AndroidOpenXRHasQuestControllerSupport()
+        {
+            const UnityEditor.BuildTargetGroup target = UnityEditor.BuildTargetGroup.Android;
+            // Resolve public package APIs without adding XR assembly references to this fixture.
+            var types = UnityEditor.TypeCache.GetTypesDerivedFrom<UnityEngine.ScriptableObject>();
+            var generalType = RequireType("UnityEngine.XR.Management.XRGeneralSettings");
+            var loaderType = RequireType("UnityEngine.XR.OpenXR.OpenXRLoader");
+            var settingsType = RequireType("UnityEngine.XR.OpenXR.OpenXRSettings");
+            var key = generalType.GetField("k_SettingsKey")?.GetValue(null) as string;
+            Assert.IsFalse(string.IsNullOrEmpty(key),
+                "Cannot resolve XRGeneralSettings.k_SettingsKey. Check the XR Plug-in Management package version.");
+            Assert.IsTrue(UnityEditor.EditorBuildSettings.TryGetConfigObject<UnityEngine.ScriptableObject>(
+                key, out var providers) && providers != null,
+                "XR settings are not registered. Configure Android in Project Settings > XR Plug-in Management.");
+
+            var signature = new[] { typeof(UnityEditor.BuildTargetGroup) };
+            var arguments = new object[] { target };
+            var managerGetter = providers.GetType().GetMethod("ManagerSettingsForBuildTarget", signature);
+            Assert.IsNotNull(managerGetter,
+                "Cannot inspect per-platform XR managers. Check the registered XR Plug-in Management settings.");
+            var manager = managerGetter.Invoke(providers, arguments) as UnityEngine.ScriptableObject;
+            Assert.IsTrue(manager != null,
+                "Android XR manager is missing. Enable OpenXR on the Android tab of XR Plug-in Management.");
+            var loaders = manager.GetType().GetProperty("activeLoaders")?.GetValue(manager)
+                as System.Collections.IEnumerable;
+            Assert.IsNotNull(loaders,
+                "Cannot read Android XR loader assignments. Check the XR Plug-in Management package and settings.");
+            bool hasOpenXR = false;
+            foreach (var loader in loaders)
+            {
+                if (loader is UnityEngine.Object asset && asset && loaderType.IsInstanceOfType(asset))
+                {
+                    hasOpenXR = true;
+                    break;
+                }
+            }
+            Assert.IsTrue(hasOpenXR,
+                "Android has no OpenXR loader. Enable OpenXR in Project Settings > XR Plug-in Management > Android.");
+
+            // The package's platform getter can create missing settings. Inspect only registered assignments.
+            var constants = settingsType.Assembly.GetType("UnityEngine.XR.OpenXR.Constants");
+            var openXRKey = constants?.GetField("k_SettingsKey",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as string;
+            Assert.IsFalse(string.IsNullOrEmpty(openXRKey),
+                "Cannot resolve the OpenXR registration key. Check the OpenXR package version.");
+            Assert.IsTrue(UnityEditor.EditorBuildSettings.TryGetConfigObject<UnityEngine.ScriptableObject>(
+                openXRKey, out var packageSettings) && packageSettings != null,
+                "OpenXR package settings are not registered. Configure OpenXR in XR Plug-in Management.");
+
+            using var serialized = new UnityEditor.SerializedObject(packageSettings);
+            var keys = serialized.FindProperty("Keys");
+            var values = serialized.FindProperty("Values");
+            Assert.IsTrue(keys != null && keys.isArray && values != null && values.isArray,
+                "Cannot inspect the registered OpenXR platform mapping. Check the OpenXR package version.");
+            Assert.AreEqual(keys.arraySize, values.arraySize,
+                "The registered OpenXR platform keys and settings references are inconsistent.");
+            int androidIndex = -1;
+            for (int i = 0; i < keys.arraySize; i++)
+            {
+                // BuildTargetGroup values are not enum display indices.
+                if (keys.GetArrayElementAtIndex(i).intValue != (int)target) continue;
+                androidIndex = i;
+                break;
+            }
+            Assert.GreaterOrEqual(androidIndex, 0,
+                "Android OpenXR settings are missing. Configure OpenXR for Android in XR Plug-in Management.");
+            var assignment = values.GetArrayElementAtIndex(androidIndex);
+            Assert.AreEqual(UnityEditor.SerializedPropertyType.ObjectReference, assignment.propertyType,
+                "Cannot inspect the Android OpenXR settings reference. Check the OpenXR package version.");
+            var settings = assignment.objectReferenceValue;
+            Assert.IsTrue(settings != null && settingsType.IsInstanceOfType(settings),
+                "Android OpenXR settings reference is missing or invalid. Restore the Android OpenXR settings asset.");
+            var getFeature = settingsType.GetMethod("GetFeature", Type.EmptyTypes);
+            Assert.IsTrue(getFeature != null && getFeature.IsGenericMethodDefinition,
+                "Cannot inspect OpenXR features. Check the OpenXR package version.");
+            RequireEnabled("UnityEngine.XR.OpenXR.Features.Interactions.OculusTouchControllerProfile",
+                "Oculus Touch Controller Profile");
+            RequireEnabled("UnityEngine.XR.OpenXR.Features.MetaQuestSupport.MetaQuestFeature",
+                "Meta Quest Support");
+
+            Type RequireType(string fullName)
+            {
+                foreach (var type in types)
+                    if (type.FullName == fullName) return type;
+                Assert.Fail("Missing {0}. Check XR Plug-in Management and OpenXR package installation and compilation.", fullName);
+                return null;
+            }
+
+            void RequireEnabled(string fullName, string label)
+            {
+                var featureType = RequireType(fullName);
+                var feature = getFeature.MakeGenericMethod(featureType).Invoke(settings, null) as UnityEngine.Object;
+                Assert.IsTrue(feature != null,
+                    "Android OpenXR is missing {0}. Add it under XR Plug-in Management > OpenXR > Android.", label);
+                var enabled = featureType.GetProperty("enabled");
+                Assert.IsNotNull(enabled, "Cannot inspect {0}. Check the OpenXR package version.", label);
+                Assert.IsTrue(enabled.GetValue(feature) is true,
+                    "Android OpenXR has {0} disabled. Enable it under XR Plug-in Management > OpenXR > Android.", label);
+            }
+        }
+
+        [Test]
         public void AndroidQualityLevelsUseUniversalRenderPipeline()
         {
             var levels = UnityEngine.QualitySettings.GetActiveQualityLevelsForPlatform("Android");
