@@ -682,12 +682,35 @@ namespace WashingVR.Tests
             double duration = PulseAudioTiming(chart).Duration;
             var notes = SimaiChart.Parse(chart);
             Assert.Greater(notes.Length, 0);
+            int coveredZones = 0;
+            int groupStart = 0;
             for (int i = 0; i < notes.Length; i++)
             {
                 double seconds = notes[i].Seconds;
+                Assert.IsFalse(double.IsNaN(seconds) || double.IsInfinity(seconds),
+                    "Pulse note {0} has a non-finite timestamp.", i);
                 Assert.IsTrue(seconds >= 0 && seconds < duration,
                     "Pulse note {0} at {1}s is outside audio duration {2}s.", i, seconds, duration);
+                if (i > 0)
+                    Assert.GreaterOrEqual(seconds, notes[i - 1].Seconds,
+                        "Pulse note {0} is out of chronological order.", i);
+
+                int zone = notes[i].Zone;
+                Assert.IsTrue(zone >= 0 && zone < 8,
+                    "Pulse note {0} has invalid zone {1}.", i, zone);
+                coveredZones |= 1 << zone;
+
+                if (i + 1 == notes.Length || notes[i + 1].Seconds != seconds)
+                {
+                    Assert.LessOrEqual(i - groupStart + 1, 2,
+                        "Pulse requires more than two simultaneous hits at {0}s.", seconds);
+                    if (i > groupStart)
+                        Assert.AreNotEqual(notes[groupStart].Zone, zone,
+                            "Pulse repeats zone {0} at {1}s.", zone, seconds);
+                    groupStart = i + 1;
+                }
             }
+            Assert.AreEqual(0xff, coveredZones, "Pulse must cover all eight zones.");
             double deadline = notes[notes.Length - 1].Seconds + .110;
             Assert.Less(deadline, duration,
                 "Final judgment deadline {0}s must precede audio end {1}s.", deadline, duration);
