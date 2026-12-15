@@ -860,20 +860,49 @@ namespace WashingVR.Tests
             {
                 var qualityPipeline = UnityEngine.QualitySettings.GetRenderPipelineAssetAt(level);
                 var pipeline = qualityPipeline ? qualityPipeline : defaultPipeline;
-                if (pipeline && urpType.IsInstanceOfType(pipeline)) continue;
+                string issue;
+                if (!pipeline)
+                    issue = "no render pipeline asset. Assign a URP asset in Project Settings > Graphics or set a Quality override.";
+                else if (!urpType.IsInstanceOfType(pipeline))
+                    issue = $"uses {pipeline.GetType().FullName}. Assign a Universal Render Pipeline asset instead.";
+                else
+                    issue = DefaultRendererIssue(pipeline);
+                if (issue == null) continue;
 
                 failures ??= new System.Text.StringBuilder();
                 failures.Append("Android quality '").Append(names[level]).Append("' (index ").Append(level).Append("): ");
-                if (!pipeline)
-                    failures.AppendLine("no render pipeline asset. Assign a URP asset in Project Settings > Graphics or set a Quality override.");
-                else
-                {
+                if (pipeline)
                     failures.Append(qualityPipeline ? "Quality override" : "Graphics default")
-                        .Append(" '").Append(pipeline.name).Append("' uses ").Append(pipeline.GetType().FullName)
-                        .AppendLine(". Assign a Universal Render Pipeline asset instead.");
-                }
+                        .Append(" '").Append(pipeline.name).Append("' (")
+                        .Append(UnityEditor.AssetDatabase.GetAssetPath(pipeline)).Append(") ");
+                failures.AppendLine(issue);
             }
             if (failures != null) Assert.Fail(failures.ToString());
+
+            static string DefaultRendererIssue(UnityEngine.Rendering.RenderPipelineAsset pipeline)
+            {
+                // Inspect serialized assignments without constructing a renderer or modifying the asset.
+                using var serialized = new UnityEditor.SerializedObject(pipeline);
+                var renderers = serialized.FindProperty("m_RendererDataList");
+                var defaultIndex = serialized.FindProperty("m_DefaultRendererIndex");
+                if (renderers == null || !renderers.isArray || defaultIndex == null ||
+                    defaultIndex.propertyType != UnityEditor.SerializedPropertyType.Integer)
+                    return "cannot inspect the Renderer List or default index. Check the installed URP package and asset import errors.";
+
+                int count = renderers.arraySize;
+                if (count == 0)
+                    return "has an empty Renderer List. Assign renderer data in the pipeline Inspector and select it as default.";
+
+                int index = defaultIndex.intValue;
+                if (index < 0 || index >= count)
+                    return $"has default renderer index {index} outside its {count}-entry Renderer List. Select a valid default in the pipeline Inspector.";
+
+                var selected = renderers.GetArrayElementAtIndex(index);
+                if (selected.propertyType != UnityEditor.SerializedPropertyType.ObjectReference ||
+                    !selected.objectReferenceValue)
+                    return $"has missing renderer data at default index {index}. Restore the renderer asset or assign a valid Renderer List entry as default.";
+                return null;
+            }
         }
 
         [Test]
