@@ -841,6 +841,24 @@ namespace WashingVR.Tests
 
 #if UNITY_EDITOR
         [Test]
+        public void AndroidBuildConfigurationSupportsQuest()
+        {
+            Assert.IsTrue(UnityEditor.BuildPipeline.IsBuildTargetSupported(
+                UnityEditor.BuildTargetGroup.Android, UnityEditor.BuildTarget.Android),
+                "Android Build Support is unavailable. Install it for this Editor in Unity Hub, including Android SDK & NDK Tools and OpenJDK.");
+
+            var backend = UnityEditor.PlayerSettings.GetScriptingBackend(
+                UnityEditor.Build.NamedBuildTarget.Android);
+            Assert.AreEqual(UnityEditor.ScriptingImplementation.IL2CPP, backend,
+                "Set Scripting Backend to IL2CPP in Project Settings > Player > Android > Other Settings.");
+
+            var architectures = UnityEditor.PlayerSettings.Android.targetArchitectures;
+            Assert.IsTrue((architectures & UnityEditor.AndroidArchitecture.ARM64) != 0,
+                "Android architectures are {0}. Enable ARM64 in Project Settings > Player > Android > Other Settings > Target Architectures.",
+                architectures);
+        }
+
+        [Test]
         public void AndroidOpenXRHasQuestControllerSupport()
         {
             const UnityEditor.BuildTargetGroup target = UnityEditor.BuildTargetGroup.Android;
