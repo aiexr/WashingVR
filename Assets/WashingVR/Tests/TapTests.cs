@@ -8,13 +8,21 @@ namespace WashingVR.Tests
 {
     public sealed class TapTests
     {
+        const string PulseChartPath = "Assets/WashingVR/Resources/WashingVR/PulseChart.txt";
+        const string PulseAudioPath = "Assets/WashingVR/Resources/WashingVR/Pulse.wav";
+
         static TapSession Session(params TapNote[] notes) => new TapSession(notes, .045, .110);
 
         [TestCase(-.110001, Judgment.Pending)]
         [TestCase(-.11, Judgment.Good)]
+        [TestCase(-.109999, Judgment.Good)]
+        [TestCase(-.045001, Judgment.Good)]
         [TestCase(-.045, Judgment.Perfect)]
+        [TestCase(-.044999, Judgment.Perfect)]
+        [TestCase(.044999, Judgment.Perfect)]
         [TestCase(.045, Judgment.Perfect)]
         [TestCase(.045001, Judgment.Good)]
+        [TestCase(.109999, Judgment.Good)]
         [TestCase(.11, Judgment.Good)]
         [TestCase(.110001, Judgment.Miss)]
         public void InclusiveWindows(double offset, Judgment result)
@@ -22,6 +30,432 @@ namespace WashingVR.Tests
             var game = Session(new TapNote(4, 12));
             game.Hit(4, 12 + offset);
             Assert.AreEqual(result, game.GetJudgment(0));
+        }
+
+        [Test]
+        public void PulseCountInPreservesFirstJudgmentWindow()
+        {
+            var chart = SimaiChart.Parse(File.ReadAllText(PulseChartPath));
+            Assert.AreEqual(40, chart.Length);
+            Assert.AreEqual(2, chart[0].Seconds);
+            var game = Session(chart);
+            var first = chart[0];
+
+            CheckEarlyTap(-1);
+            CheckEarlyTap(-.001);
+            CheckEarlyTap(0);
+            CheckEarlyTap(first.Seconds - .110001);
+
+            double validTime = first.Seconds - .109999;
+            Assert.AreEqual(0, game.Hit(first.Zone, validTime));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(0));
+            Assert.AreEqual(15000, game.Score);
+            Assert.AreEqual(1, game.Combo);
+
+            Assert.AreEqual(-1, game.Hit(first.Zone, validTime));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(1));
+            Assert.AreEqual(0, game.PerfectCount);
+            Assert.AreEqual(1, game.GoodCount);
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(15000, game.Score);
+            Assert.AreEqual(1, game.Combo);
+
+            Assert.AreEqual(1, game.Hit(chart[1].Zone, chart[1].Seconds));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(1));
+            Assert.AreEqual(1, game.PerfectCount);
+            Assert.AreEqual(1, game.GoodCount);
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(40000, game.Score);
+            Assert.AreEqual(2, game.Combo);
+            Assert.IsFalse(game.Complete);
+
+            void CheckEarlyTap(double time)
+            {
+                game.Advance(time);
+                Assert.AreEqual(-1, game.Hit(first.Zone, time));
+                Assert.AreEqual(0, game.Score);
+                Assert.AreEqual(0, game.Combo);
+                Assert.AreEqual(0, game.PerfectCount);
+                Assert.AreEqual(0, game.GoodCount);
+                Assert.AreEqual(0, game.MissCount);
+                Assert.IsFalse(game.Complete);
+                for (int i = 0; i < chart.Length; i++)
+                    Assert.AreEqual(Judgment.Pending, game.GetJudgment(i),
+                        "Pulse note {0} changed during count-in at {1}s.", i, time);
+            }
+        }
+
+        [Test]
+        public void TimestampedHitsSurviveDelayedFrameExpiration()
+        {
+            var game = Session(
+                new TapNote(6, 1), new TapNote(4, 1.1), new TapNote(2, 1.15),
+                new TapNote(7, 1.25), new TapNote(3, 1.65));
+            game.Advance(.9);
+
+            // Submit captured hits in timestamp order before advancing the frame clock.
+            Assert.AreEqual(0, game.Hit(6, 1.01));
+            Assert.AreEqual(2, game.Hit(2, 1.08));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(1));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(2));
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(320000, game.Score);
+            Assert.AreEqual(2, game.Combo);
+
+            game.Advance(1.5);
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Miss, game.GetJudgment(1));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(2));
+            Assert.AreEqual(Judgment.Miss, game.GetJudgment(3));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(4));
+            Assert.AreEqual(1, game.PerfectCount);
+            Assert.AreEqual(1, game.GoodCount);
+            Assert.AreEqual(2, game.MissCount);
+            Assert.AreEqual(320000, game.Score);
+            Assert.AreEqual(0, game.Combo);
+            Assert.IsFalse(game.Complete);
+
+            game.Advance(1.5);
+            game.Advance(1.55);
+            Assert.AreEqual(2, game.MissCount);
+            Assert.AreEqual(320000, game.Score);
+            Assert.AreEqual(0, game.Combo);
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(4));
+
+            Assert.AreEqual(4, game.Hit(3, 1.65));
+            game.Advance(2);
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(4));
+            Assert.AreEqual(2, game.PerfectCount);
+            Assert.AreEqual(1, game.GoodCount);
+            Assert.AreEqual(2, game.MissCount);
+            Assert.AreEqual(520000, game.Score);
+            Assert.AreEqual(1, game.Combo);
+            Assert.IsTrue(game.Complete);
+        }
+
+        [Test]
+        public void DelayedFrameMatchesFineGrainedAdvancementAcrossMultipleNotes()
+        {
+            var chart = new[]
+            {
+                new TapNote(0, 1), new TapNote(1, 1.2), new TapNote(2, 1.4),
+                new TapNote(3, 1.53), new TapNote(4, 1.8)
+            };
+            var fine = Session(chart);
+            var delayed = Session(chart);
+            Assert.AreEqual(0, fine.Hit(0, 1));
+            Assert.AreEqual(0, delayed.Hit(0, 1));
+
+            for (int tick = 101; tick <= 160; tick++)
+                fine.Advance(tick / 100d);
+            delayed.Advance(1.6);
+
+            CheckRemainingNotes(fine);
+            CheckRemainingNotes(delayed);
+
+            static void CheckRemainingNotes(TapSession game)
+            {
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+                Assert.AreEqual(Judgment.Miss, game.GetJudgment(1));
+                Assert.AreEqual(Judgment.Miss, game.GetJudgment(2));
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(3));
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(4));
+                Assert.AreEqual(1, game.PerfectCount);
+                Assert.AreEqual(0, game.GoodCount);
+                Assert.AreEqual(2, game.MissCount);
+                Assert.AreEqual(200000, game.Score);
+                Assert.AreEqual(0, game.Combo);
+                Assert.IsFalse(game.Complete);
+
+                Assert.AreEqual(3, game.Hit(3, 1.61));
+                Assert.AreEqual(Judgment.Good, game.GetJudgment(3));
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(4));
+                Assert.AreEqual(320000, game.Score);
+                Assert.AreEqual(1, game.Combo);
+                Assert.IsFalse(game.Complete);
+
+                Assert.AreEqual(4, game.Hit(4, 1.8));
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(4));
+                Assert.AreEqual(2, game.PerfectCount);
+                Assert.AreEqual(1, game.GoodCount);
+                Assert.AreEqual(2, game.MissCount);
+                Assert.AreEqual(520000, game.Score);
+                Assert.AreEqual(2, game.Combo);
+                Assert.IsTrue(game.Complete);
+            }
+        }
+
+        [Test]
+        public void AutomaticMissExpiresOnceAndLeavesNextSameZoneNotePlayable()
+        {
+            var game = Session(new TapNote(3, 12), new TapNote(3, 12.15));
+            game.Advance(12.109999);
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(0));
+            game.Advance(12.11);
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(0));
+            Assert.AreEqual(0, game.MissCount);
+
+            game.Advance(12.110001);
+            Assert.AreEqual(Judgment.Miss, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(1));
+            Assert.AreEqual(1, game.MissCount);
+            Assert.AreEqual(0, game.Score);
+            Assert.AreEqual(0, game.Combo);
+            Assert.IsFalse(game.Complete);
+
+            game.Advance(12.12);
+            Assert.AreEqual(1, game.MissCount);
+            Assert.AreEqual(1, game.Hit(3, 12.12));
+            Assert.AreEqual(-1, game.Hit(3, 12.15));
+            game.Advance(13);
+            Assert.AreEqual(Judgment.Miss, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(1));
+            Assert.AreEqual(1, game.MissCount);
+            Assert.AreEqual(1, game.PerfectCount);
+            Assert.AreEqual(0, game.GoodCount);
+            Assert.AreEqual(500000, game.Score);
+            Assert.AreEqual(1, game.Combo);
+            Assert.IsTrue(game.Complete);
+        }
+
+        [Test]
+        public void ConsumedSameZoneNoteCannotInterceptNextValidHit()
+        {
+            var game = Session(new TapNote(2, 1), new TapNote(2, 1.15));
+            Assert.AreEqual(0, game.Hit(2, 1));
+            Assert.AreEqual(-1, game.Hit(2, 1));
+            Assert.AreEqual(-1, game.Hit(2, 1.039999));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(1));
+            Assert.AreEqual(500000, game.Score);
+            Assert.AreEqual(1, game.Combo);
+
+            // Both windows overlap, but the closer first note is already consumed.
+            Assert.AreEqual(1, game.Hit(2, 1.06));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(1));
+            Assert.AreEqual(800000, game.Score);
+            Assert.AreEqual(2, game.Combo);
+            Assert.AreEqual(-1, game.Hit(2, 1.15));
+            game.Advance(2);
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(1));
+            Assert.AreEqual(1, game.PerfectCount);
+            Assert.AreEqual(1, game.GoodCount);
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(800000, game.Score);
+            Assert.AreEqual(2, game.Combo);
+            Assert.IsTrue(game.Complete);
+        }
+
+        [Test]
+        public void AllEightZonesRejectWrongAndDuplicateTaps()
+        {
+            var chart = new TapNote[8];
+            for (int zone = 0; zone < chart.Length; zone++)
+                chart[zone] = new TapNote(zone, zone + 1);
+            var game = Session(chart);
+
+            for (int zone = 0; zone < chart.Length; zone++)
+            {
+                double time = chart[zone].Seconds;
+                for (int other = 0; other < chart.Length; other++)
+                {
+                    if (other == zone) continue;
+                    Assert.AreEqual(-1, game.Hit(other, time),
+                        "Zone {0} incorrectly accepted a tap for zone {1}.", other, zone);
+                }
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(zone));
+                Assert.AreEqual(zone * 125000, game.Score);
+                Assert.AreEqual(zone, game.Combo);
+
+                Assert.AreEqual(zone, game.Hit(zone, time));
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(zone));
+                Assert.AreEqual(-1, game.Hit(zone, time));
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(zone));
+                Assert.AreEqual((zone + 1) * 125000, game.Score);
+                Assert.AreEqual(zone + 1, game.Combo);
+            }
+
+            Assert.IsTrue(game.Complete);
+            Assert.AreEqual(8, game.PerfectCount);
+            Assert.AreEqual(0, game.GoodCount);
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(1000000, game.Score);
+        }
+
+        [Test]
+        public void SimultaneousNotesKeepIndependentJudgments()
+        {
+            var game = Session(new TapNote(1, 2), new TapNote(6, 2));
+            Assert.AreEqual(1, game.Hit(6, 1.92));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(1));
+            Assert.AreEqual(300000, game.Score);
+            Assert.IsFalse(game.Complete);
+
+            Assert.AreEqual(-1, game.Hit(6, 2));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(1));
+            Assert.AreEqual(300000, game.Score);
+            Assert.AreEqual(1, game.Combo);
+
+            Assert.AreEqual(0, game.Hit(1, 2));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(1));
+            Assert.AreEqual(1, game.PerfectCount);
+            Assert.AreEqual(1, game.GoodCount);
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(2, game.Combo);
+            Assert.AreEqual(800000, game.Score);
+            Assert.IsTrue(game.Complete);
+        }
+
+        static TapNote[] ChordChart() => new[]
+        {
+            new TapNote(0, 1), new TapNote(1, 2),
+            new TapNote(6, 2), new TapNote(3, 2.5)
+        };
+
+        [TestCase(1, 2)]
+        [TestCase(2, 1)]
+        public void StaggeredChordAcceptsPartnerAtDeadline(int firstIndex, int partnerIndex)
+        {
+            var chart = ChordChart();
+            var game = Session(chart);
+            Assert.AreEqual(0, game.Hit(0, 1));
+            Assert.AreEqual(firstIndex, game.Hit(chart[firstIndex].Zone, 2));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(firstIndex));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(partnerIndex));
+            Assert.AreEqual(500000, game.Score);
+            Assert.AreEqual(2, game.Combo);
+
+            double deadline = chart[partnerIndex].Seconds + .110;
+            Assert.AreEqual(partnerIndex, game.Hit(chart[partnerIndex].Zone, deadline));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(partnerIndex));
+            Assert.AreEqual(650000, game.Score);
+            Assert.AreEqual(3, game.Combo);
+            Assert.AreEqual(-1, game.Hit(chart[partnerIndex].Zone, deadline));
+            Assert.AreEqual(-1, game.Hit(chart[firstIndex].Zone, deadline));
+
+            game.Advance(2.3);
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(firstIndex));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(partnerIndex));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(3));
+            Assert.AreEqual(2, game.PerfectCount);
+            Assert.AreEqual(1, game.GoodCount);
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(650000, game.Score);
+            Assert.AreEqual(3, game.Combo);
+            Assert.IsFalse(game.Complete);
+
+            Assert.AreEqual(3, game.Hit(3, 2.5));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(3));
+            Assert.AreEqual(3, game.PerfectCount);
+            Assert.AreEqual(1, game.GoodCount);
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(900000, game.Score);
+            Assert.AreEqual(4, game.Combo);
+            Assert.IsTrue(game.Complete);
+        }
+
+        [TestCase(1, 2)]
+        [TestCase(2, 1)]
+        public void PartialChordExpiresOnlyUntouchedMember(int hitIndex, int missedIndex)
+        {
+            var chart = ChordChart();
+            var game = Session(chart);
+            Assert.AreEqual(0, game.Hit(0, 1));
+            Assert.AreEqual(hitIndex, game.Hit(chart[hitIndex].Zone, 2));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(hitIndex));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(missedIndex));
+            Assert.AreEqual(500000, game.Score);
+            Assert.AreEqual(2, game.Combo);
+
+            Assert.AreEqual(-1, game.Hit(chart[hitIndex].Zone, 2.08));
+            game.Advance(2.110);
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(hitIndex));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(missedIndex));
+            Assert.AreEqual(2, game.PerfectCount);
+            Assert.AreEqual(0, game.GoodCount);
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(500000, game.Score);
+            Assert.AreEqual(2, game.Combo);
+            Assert.IsFalse(game.Complete);
+
+            game.Advance(2.110001);
+            AssertExpiredChord();
+            game.Advance(2.110001);
+            game.Advance(2.2);
+            AssertExpiredChord();
+
+            Assert.AreEqual(3, game.Hit(3, 2.5));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(hitIndex));
+            Assert.AreEqual(Judgment.Miss, game.GetJudgment(missedIndex));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(3));
+            Assert.AreEqual(3, game.PerfectCount);
+            Assert.AreEqual(0, game.GoodCount);
+            Assert.AreEqual(1, game.MissCount);
+            Assert.AreEqual(750000, game.Score);
+            Assert.AreEqual(1, game.Combo);
+            Assert.IsTrue(game.Complete);
+
+            void AssertExpiredChord()
+            {
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(hitIndex));
+                Assert.AreEqual(Judgment.Miss, game.GetJudgment(missedIndex));
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(3));
+                Assert.AreEqual(2, game.PerfectCount);
+                Assert.AreEqual(0, game.GoodCount);
+                Assert.AreEqual(1, game.MissCount);
+                Assert.AreEqual(500000, game.Score);
+                Assert.AreEqual(0, game.Combo);
+                Assert.IsFalse(game.Complete);
+            }
+        }
+
+        [Test]
+        public void DelayedBatchRestartsComboAfterExpiredNote()
+        {
+            var game = Session(ChordChart());
+            Assert.AreEqual(0, game.Hit(0, 1));
+            Assert.AreEqual(1, game.Hit(1, 2));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(1));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(2));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(3));
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(500000, game.Score);
+            Assert.AreEqual(2, game.Combo);
+            Assert.IsFalse(game.Complete);
+
+            // The captured hit follows the skipped partner's deadline, before frame advancement.
+            Assert.AreEqual(3, game.Hit(3, 2.58));
+            AssertRecovered();
+
+            game.Advance(2.8);
+            AssertRecovered();
+            game.Advance(2.8);
+            game.Advance(3);
+            AssertRecovered();
+
+            void AssertRecovered()
+            {
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(1));
+                Assert.AreEqual(Judgment.Miss, game.GetJudgment(2));
+                Assert.AreEqual(Judgment.Good, game.GetJudgment(3));
+                Assert.AreEqual(2, game.PerfectCount);
+                Assert.AreEqual(1, game.GoodCount);
+                Assert.AreEqual(1, game.MissCount);
+                Assert.AreEqual(2 * 250000 + 150000, game.Score);
+                Assert.AreEqual(1, game.Combo);
+                Assert.IsTrue(game.Complete);
+            }
         }
 
         [Test]
@@ -40,6 +474,54 @@ namespace WashingVR.Tests
             Assert.AreEqual(650000, game.Score);
             Assert.AreEqual(1, game.MissCount);
             Assert.IsTrue(game.Complete);
+        }
+
+        [Test]
+        public void RetryClearsMixedResultsAndReplaysConsumedNotes()
+        {
+            var chart = new[]
+            {
+                new TapNote(0, 1), new TapNote(1, 2),
+                new TapNote(2, 3), new TapNote(3, 4)
+            };
+            var game = Session(chart);
+            game.Hit(0, 1);
+            game.Advance(2.2);
+            game.Hit(2, 3.08);
+            game.Hit(3, 4);
+
+            Assert.IsTrue(game.Complete);
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Miss, game.GetJudgment(1));
+            Assert.AreEqual(Judgment.Good, game.GetJudgment(2));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(3));
+            Assert.AreEqual(2, game.PerfectCount);
+            Assert.AreEqual(1, game.GoodCount);
+            Assert.AreEqual(1, game.MissCount);
+            Assert.AreEqual(650000, game.Score);
+            Assert.AreEqual(2, game.Combo);
+
+            var retry = Session(chart);
+            Assert.IsFalse(retry.Complete);
+            Assert.AreEqual(0, retry.Score);
+            Assert.AreEqual(0, retry.Combo);
+            Assert.AreEqual(0, retry.PerfectCount);
+            Assert.AreEqual(0, retry.GoodCount);
+            Assert.AreEqual(0, retry.MissCount);
+            for (int i = 0; i < chart.Length; i++)
+                Assert.AreEqual(Judgment.Pending, retry.GetJudgment(i));
+
+            for (int i = 0; i < chart.Length; i++)
+            {
+                Assert.AreEqual(i, retry.Hit(chart[i].Zone, chart[i].Seconds));
+                Assert.AreEqual(Judgment.Perfect, retry.GetJudgment(i));
+            }
+            Assert.IsTrue(retry.Complete);
+            Assert.AreEqual(chart.Length, retry.PerfectCount);
+            Assert.AreEqual(0, retry.GoodCount);
+            Assert.AreEqual(0, retry.MissCount);
+            Assert.AreEqual(chart.Length, retry.Combo);
+            Assert.AreEqual(1000000, retry.Score);
         }
 
         [TestCase(1.05, 0)]
@@ -78,10 +560,99 @@ namespace WashingVR.Tests
             Assert.Throws<FormatException>(() => SimaiChart.Parse(text));
         }
 
+        [TestCase("")]
+        [TestCase("(60){8}8,3/5,9,E")]
+        public void FailedChartImportDoesNotContaminatePulse(string invalid)
+        {
+            var pulse = File.ReadAllText(PulseChartPath);
+            var original = SimaiChart.Parse(pulse);
+            Assert.AreEqual(40, original.Length);
+            // Snapshot values before the failed import can affect shared parser state.
+            var expected = Array.ConvertAll(original, note => (note.Zone, note.Seconds));
+            var clean = Session(original);
+            foreach (var note in expected)
+                clean.Hit(note.Zone, note.Seconds);
+            Assert.IsTrue(clean.Complete);
+            Assert.AreEqual(40, clean.PerfectCount);
+            Assert.AreEqual(0, clean.MissCount);
+            Assert.AreEqual(1000000, clean.Score);
+
+            Assert.Throws<FormatException>(() => SimaiChart.Parse(invalid));
+
+            var recovered = SimaiChart.Parse(pulse);
+            Assert.AreEqual(expected.Length, recovered.Length);
+            var game = Session(recovered);
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.AreEqual(expected[i].Zone, recovered[i].Zone, "Pulse zone at note {0}.", i);
+                Assert.AreEqual(expected[i].Seconds, recovered[i].Seconds, "Pulse time at note {0}.", i);
+                Assert.AreEqual(i, game.Hit(expected[i].Zone, expected[i].Seconds));
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(i));
+            }
+            Assert.IsTrue(game.Complete);
+            Assert.AreEqual(clean.PerfectCount, game.PerfectCount);
+            Assert.AreEqual(0, game.GoodCount);
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(clean.Combo, game.Combo);
+            Assert.AreEqual(clean.Score, game.Score);
+        }
+
+        [Test]
+        public void PulseStartsFreshAfterFailedSwitchDuringPartialRun()
+        {
+            var pulse = File.ReadAllText(PulseChartPath);
+            var original = SimaiChart.Parse(pulse);
+            Assert.AreEqual(40, original.Length);
+            var firstZone = original[0].Zone;
+            var active = Session(original);
+            Assert.AreEqual(0, active.Hit(firstZone, 1.92));
+            Assert.AreEqual(1, active.Hit(original[1].Zone, original[1].Seconds));
+            Assert.AreEqual(Judgment.Good, active.GetJudgment(0));
+            Assert.AreEqual(Judgment.Perfect, active.GetJudgment(1));
+            Assert.AreEqual(40000, active.Score);
+            Assert.AreEqual(2, active.Combo);
+            Assert.IsFalse(active.Complete);
+
+            Assert.Throws<FormatException>(() => SimaiChart.Parse("(60){8}8,3/5,9,E"));
+
+            var restored = SimaiChart.Parse(pulse);
+            Assert.AreEqual(40, restored.Length);
+            Assert.AreEqual(firstZone, restored[0].Zone);
+            Assert.AreEqual(2, restored[0].Seconds);
+            var fresh = Session(restored);
+            Assert.IsFalse(fresh.Complete);
+            Assert.AreEqual(0, fresh.Score);
+            Assert.AreEqual(0, fresh.Combo);
+            Assert.AreEqual(0, fresh.PerfectCount);
+            Assert.AreEqual(0, fresh.GoodCount);
+            Assert.AreEqual(0, fresh.MissCount);
+            for (int i = 0; i < restored.Length; i++)
+                Assert.AreEqual(Judgment.Pending, fresh.GetJudgment(i));
+
+            Assert.AreEqual(-1, fresh.Hit(firstZone, 1.88));
+            Assert.AreEqual(Judgment.Pending, fresh.GetJudgment(0));
+            Assert.AreEqual(0, fresh.Score);
+            Assert.AreEqual(0, fresh.Combo);
+            Assert.AreEqual(0, fresh.Hit(firstZone, 2));
+            Assert.AreEqual(Judgment.Perfect, fresh.GetJudgment(0));
+            Assert.AreEqual(Judgment.Pending, fresh.GetJudgment(1));
+            Assert.AreEqual(25000, fresh.Score);
+            Assert.AreEqual(1, fresh.Combo);
+            Assert.AreEqual(1, fresh.PerfectCount);
+            Assert.AreEqual(0, fresh.GoodCount);
+            Assert.AreEqual(0, fresh.MissCount);
+            Assert.IsFalse(fresh.Complete);
+
+            Assert.AreEqual(Judgment.Good, active.GetJudgment(0));
+            Assert.AreEqual(Judgment.Perfect, active.GetJudgment(1));
+            Assert.AreEqual(40000, active.Score);
+            Assert.AreEqual(2, active.Combo);
+        }
+
         [Test]
         public void DecodeOriginalPcmAndRejectInvalidPairs()
         {
-            var bytes = File.ReadAllBytes("Assets/WashingVR/Resources/WashingVR/Pulse.wav");
+            var bytes = File.ReadAllBytes(PulseAudioPath);
             var song = new LocalSong("(120){4}1,E", new MemoryStream(bytes));
             Assert.AreEqual(48000, song.Rate);
             Assert.AreEqual(1, song.Channels);
@@ -93,14 +664,534 @@ namespace WashingVR.Tests
             Assert.Throws<FormatException>(() => new LocalSong("(120)1,E", new MemoryStream(bytes)));
         }
 
+        static (double Duration, double SampleRate) PulseAudioTiming(string chart)
+        {
+            using var audio = new MemoryStream(File.ReadAllBytes(PulseAudioPath));
+            var song = new LocalSong(chart, audio);
+            Assert.Greater(song.Rate, 0);
+            Assert.Greater(song.Channels, 0);
+            return (song.Samples.Length / (double)song.Channels / song.Rate, song.Rate);
+        }
+
+        [Test]
+        public void OriginalPulseNotesFallWithinAudioDuration()
+        {
+            var chart = File.ReadAllText(PulseChartPath);
+            double duration = PulseAudioTiming(chart).Duration;
+            var notes = SimaiChart.Parse(chart);
+            Assert.Greater(notes.Length, 0);
+            for (int i = 0; i < notes.Length; i++)
+            {
+                double seconds = notes[i].Seconds;
+                Assert.IsTrue(seconds >= 0 && seconds < duration,
+                    "Pulse note {0} at {1}s is outside audio duration {2}s.", i, seconds, duration);
+            }
+            double deadline = notes[notes.Length - 1].Seconds + .110;
+            Assert.Less(deadline, duration,
+                "Final judgment deadline {0}s must precede audio end {1}s.", deadline, duration);
+        }
+
+        [TestCase(Judgment.Good, 990000, 40)]
+        [TestCase(Judgment.Miss, 975000, 0)]
+        public void PulseFinalNoteCompletesExactlyOnce(Judgment expected, int score, int combo)
+        {
+            var pulse = File.ReadAllText(PulseChartPath);
+            var chart = SimaiChart.Parse(pulse);
+            Assert.AreEqual(40, chart.Length);
+            int last = chart.Length - 1;
+            var game = Session(chart);
+            for (int i = 0; i < last; i++)
+                Assert.AreEqual(i, game.Hit(chart[i].Zone, chart[i].Seconds));
+
+            double deadline = chart[last].Seconds + .110;
+            game.Advance(deadline);
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(last));
+            Assert.AreEqual(39, game.PerfectCount);
+            Assert.AreEqual(0, game.GoodCount);
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(975000, game.Score);
+            Assert.AreEqual(39, game.Combo);
+            Assert.IsFalse(game.Complete);
+
+            if (expected == Judgment.Good)
+                Assert.AreEqual(last, game.Hit(chart[last].Zone, deadline));
+            else
+                game.Advance(deadline + .000001);
+
+            AssertFinalState();
+            game.Advance(deadline + .000001);
+            double retryStart = deadline + 1;
+            game.Advance(retryStart);
+            AssertFinalState();
+
+            double duration = PulseAudioTiming(pulse).Duration;
+            double remainingTail = duration - retryStart;
+            Assert.Greater(remainingTail, 0);
+            Assert.Less(remainingTail, chart[0].Seconds);
+            var retry = Session(chart);
+            AssertFreshRetry();
+
+            // The completed run and its retry have independent time origins.
+            game.Advance(duration);
+            retry.Advance(remainingTail);
+            AssertFinalState();
+            AssertFreshRetry();
+
+            Assert.AreEqual(0, retry.Hit(chart[0].Zone, chart[0].Seconds));
+            Assert.AreEqual(Judgment.Perfect, retry.GetJudgment(0));
+            Assert.AreEqual(25000, retry.Score);
+            Assert.AreEqual(1, retry.Combo);
+            Assert.AreEqual(-1, retry.Hit(chart[0].Zone, chart[0].Seconds));
+            Assert.AreEqual(Judgment.Perfect, retry.GetJudgment(0));
+            Assert.AreEqual(Judgment.Pending, retry.GetJudgment(1));
+            Assert.AreEqual(1, retry.PerfectCount);
+            Assert.AreEqual(0, retry.GoodCount);
+            Assert.AreEqual(0, retry.MissCount);
+            Assert.AreEqual(25000, retry.Score);
+            Assert.AreEqual(1, retry.Combo);
+            Assert.IsFalse(retry.Complete);
+            AssertFinalState();
+
+            void AssertFreshRetry()
+            {
+                Assert.IsFalse(retry.Complete);
+                Assert.AreEqual(0, retry.Score);
+                Assert.AreEqual(0, retry.Combo);
+                Assert.AreEqual(0, retry.PerfectCount);
+                Assert.AreEqual(0, retry.GoodCount);
+                Assert.AreEqual(0, retry.MissCount);
+                for (int i = 0; i < chart.Length; i++)
+                    Assert.AreEqual(Judgment.Pending, retry.GetJudgment(i));
+            }
+
+            void AssertFinalState()
+            {
+                Assert.AreEqual(expected, game.GetJudgment(last));
+                Assert.AreEqual(39, game.PerfectCount);
+                Assert.AreEqual(expected == Judgment.Good ? 1 : 0, game.GoodCount);
+                Assert.AreEqual(expected == Judgment.Miss ? 1 : 0, game.MissCount);
+                Assert.AreEqual(score, game.Score);
+                Assert.AreEqual(combo, game.Combo);
+                Assert.IsTrue(game.Complete);
+            }
+        }
+
+        static double NearestPcmTime(double time, double sampleRate) =>
+            Math.Round(time * sampleRate) / sampleRate;
+
+        [Test]
+        public void OffGridPcmHitsStraddleJudgmentBoundaries()
+        {
+            double rate = PulseAudioTiming(File.ReadAllText(PulseChartPath)).SampleRate;
+            double frame = 1d / rate;
+
+            // Each pair rounds to adjacent PCM frames on opposite sides of a judgment change.
+            CheckHit(11.890 - .75 * frame, Judgment.Pending, 0, 0);
+            CheckHit(11.890 - .25 * frame, Judgment.Good, 600000, 1);
+            CheckHit(11.955 - .75 * frame, Judgment.Good, 600000, 1);
+            CheckHit(11.955 - .25 * frame, Judgment.Perfect, 1000000, 1);
+            CheckHit(12.045 + .25 * frame, Judgment.Perfect, 1000000, 1);
+            CheckHit(12.045 + .75 * frame, Judgment.Good, 600000, 1);
+            CheckHit(12.110 + .25 * frame, Judgment.Good, 600000, 1);
+            CheckHit(12.110 + .75 * frame, Judgment.Miss, 0, 0);
+
+            void CheckHit(double captured, Judgment expected, int score, int combo)
+            {
+                var game = Session(new TapNote(4, 12));
+                double time = NearestPcmTime(captured, rate);
+                int index = game.Hit(4, time);
+                bool accepted = expected == Judgment.Perfect || expected == Judgment.Good;
+                Assert.AreEqual(accepted ? 0 : -1, index);
+                Assert.AreEqual(expected, game.GetJudgment(0),
+                    "Captured at {0}s, quantized to {1}s.", captured, time);
+                Assert.AreEqual(score, game.Score);
+                Assert.AreEqual(combo, game.Combo);
+                Assert.AreEqual(expected == Judgment.Perfect ? 1 : 0, game.PerfectCount);
+                Assert.AreEqual(expected == Judgment.Good ? 1 : 0, game.GoodCount);
+                Assert.AreEqual(expected == Judgment.Miss ? 1 : 0, game.MissCount);
+                Assert.AreEqual(expected != Judgment.Pending, game.Complete);
+            }
+        }
+
+        [Test]
+        public void OffGridPcmAdvancementExpiresNoteExactlyOnce()
+        {
+            double rate = PulseAudioTiming(File.ReadAllText(PulseChartPath)).SampleRate;
+            var game = Session(new TapNote(0, 11), new TapNote(4, 12));
+            Assert.AreEqual(0, game.Hit(0, 11));
+
+            double down = NearestPcmTime(12.110 + .25 / rate, rate);
+            double up = NearestPcmTime(12.110 + .75 / rate, rate);
+            Assert.AreEqual(12.110, down, 1e-12);
+            Assert.AreEqual(12.110 + 1d / rate, up, 1e-12);
+
+            game.Advance(down);
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(1));
+            Assert.AreEqual(0, game.MissCount);
+            Assert.AreEqual(500000, game.Score);
+            Assert.AreEqual(1, game.Combo);
+            Assert.IsFalse(game.Complete);
+
+            game.Advance(up);
+            AssertExpired();
+            game.Advance(up);
+            game.Advance(13);
+            AssertExpired();
+
+            void AssertExpired()
+            {
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+                Assert.AreEqual(Judgment.Miss, game.GetJudgment(1));
+                Assert.AreEqual(1, game.PerfectCount);
+                Assert.AreEqual(0, game.GoodCount);
+                Assert.AreEqual(1, game.MissCount);
+                Assert.AreEqual(500000, game.Score);
+                Assert.AreEqual(0, game.Combo);
+                Assert.IsTrue(game.Complete);
+            }
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void PulsePerfectPlaythroughPreservesEveryJudgment(bool reverseChords, bool quantizeToPcm)
+        {
+            var pulse = File.ReadAllText(PulseChartPath);
+            var chart = SimaiChart.Parse(pulse);
+            Assert.AreEqual(40, chart.Length);
+            var (duration, sampleRate) = PulseAudioTiming(pulse);
+            var game = Session(chart);
+            bool sawChord = false;
+            double frameEnd = 0;
+
+            for (int start = 0; start < chart.Length;)
+            {
+                double time = chart[start].Seconds;
+                if (start > 0)
+                    Assert.Greater(time, chart[start - 1].Seconds);
+                int end = start + 1;
+                while (end < chart.Length && chart[end].Seconds == time)
+                {
+                    for (int prior = start; prior < end; prior++)
+                        Assert.AreNotEqual(chart[prior].Zone, chart[end].Zone);
+                    sawChord = true;
+                    end++;
+                }
+
+                double hitTime = time;
+                if (quantizeToPcm)
+                {
+                    hitTime = NearestPcmTime(time, sampleRate);
+                    // Finish each delayed frame only after submitting all its captured hits.
+                    if (hitTime > frameEnd)
+                    {
+                        if (start > 0) game.Advance(frameEnd);
+                        frameEnd = hitTime + .2;
+                    }
+                }
+
+                // Reverse input order within this timestamp, never the chart itself.
+                for (int offset = 0; offset < end - start; offset++)
+                {
+                    int index = reverseChords ? end - 1 - offset : start + offset;
+                    var note = chart[index];
+                    Assert.IsFalse(game.Complete);
+                    Assert.AreEqual(Judgment.Pending, game.GetJudgment(index));
+                    Assert.AreEqual(index, game.Hit(note.Zone, hitTime),
+                        "Pulse note {0}, zone {1}, time {2}s.", index, note.Zone, hitTime);
+                    Assert.AreEqual(Judgment.Perfect, game.GetJudgment(index));
+                    int hits = start + offset + 1;
+                    Assert.AreEqual(hits, game.PerfectCount);
+                    Assert.AreEqual(0, game.GoodCount);
+                    Assert.AreEqual(0, game.MissCount);
+                    Assert.AreEqual(hits, game.Combo);
+                    Assert.AreEqual(hits * 1000000 / chart.Length, game.Score);
+                    Assert.AreEqual(hits == chart.Length, game.Complete);
+                    if (hits < end)
+                    {
+                        int next = reverseChords ? index - 1 : index + 1;
+                        Assert.AreEqual(Judgment.Pending, game.GetJudgment(next));
+                    }
+                    else if (end < chart.Length)
+                        Assert.AreEqual(Judgment.Pending, game.GetJudgment(end));
+                }
+                start = end;
+            }
+
+            Assert.IsTrue(sawChord, "Pulse must exercise simultaneous notes.");
+            AssertFinalResults();
+            if (quantizeToPcm) game.Advance(frameEnd);
+            game.Advance(duration + 1);
+            AssertFinalResults();
+
+            void AssertFinalResults()
+            {
+                Assert.IsTrue(game.Complete);
+                Assert.AreEqual(40, game.PerfectCount);
+                Assert.AreEqual(0, game.GoodCount);
+                Assert.AreEqual(0, game.MissCount);
+                Assert.AreEqual(40, game.Combo);
+                Assert.AreEqual(1000000, game.Score);
+                for (int i = 0; i < chart.Length; i++)
+                    Assert.AreEqual(Judgment.Perfect, game.GetJudgment(i));
+            }
+        }
+
+        [Test]
+        public void PulseCompletesWithEveryNoteMissedExactlyOnce()
+        {
+            var chart = SimaiChart.Parse(File.ReadAllText(PulseChartPath));
+            Assert.AreEqual(40, chart.Length);
+            var game = Session(chart);
+            double expiredAt = chart[chart.Length - 1].Seconds + .110001;
+            Assert.IsFalse(game.Complete);
+            Assert.AreEqual(0, game.MissCount);
+
+            game.Advance(expiredAt);
+            AssertAllMissed();
+
+            game.Advance(expiredAt);
+            game.Advance(expiredAt + 1);
+            AssertAllMissed();
+
+            for (int zone = 0; zone < 8; zone++)
+                Assert.AreEqual(-1, game.Hit(zone, expiredAt + 1));
+            AssertAllMissed();
+            game.Advance(expiredAt + 2);
+            AssertAllMissed();
+
+            void AssertAllMissed()
+            {
+                Assert.IsTrue(game.Complete);
+                Assert.AreEqual(chart.Length, game.MissCount);
+                Assert.AreEqual(0, game.PerfectCount);
+                Assert.AreEqual(0, game.GoodCount);
+                Assert.AreEqual(0, game.Score);
+                Assert.AreEqual(0, game.Combo);
+                for (int i = 0; i < chart.Length; i++)
+                    Assert.AreEqual(Judgment.Miss, game.GetJudgment(i),
+                        "Pulse note {0} must remain missed.", i);
+            }
+        }
+
+        [Test]
+        public void PulseMixedPlaythroughRecoversAfterMissedChord()
+        {
+            var pulse = File.ReadAllText(PulseChartPath);
+            var chart = SimaiChart.Parse(pulse);
+            Assert.AreEqual(40, chart.Length);
+            double duration = PulseAudioTiming(pulse).Duration;
+            int last = chart.Length - 1;
+            int missed = -1;
+            for (int i = 1; i < last; i++)
+            {
+                if (chart[i].Seconds == chart[i - 1].Seconds &&
+                    chart[i].Zone != chart[i - 1].Zone &&
+                    chart[i + 1].Seconds > chart[i].Seconds + .110001)
+                {
+                    missed = i;
+                    break;
+                }
+            }
+            Assert.Greater(missed, 0, "Pulse needs a distinct-zone chord with time to expire before the next note.");
+            Assert.Less(chart[last].Seconds + .080, duration);
+
+            var snapshot = Array.ConvertAll(chart, note => (note.Zone, note.Seconds));
+            var game = Session(chart);
+            for (int i = 0; i < chart.Length; i++)
+            {
+                if (i > 0)
+                    Assert.GreaterOrEqual(chart[i].Seconds, chart[i - 1].Seconds);
+                Assert.IsFalse(game.Complete);
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(i));
+                if (i == missed)
+                {
+                    double deadline = chart[i].Seconds + .110;
+                    game.Advance(deadline);
+                    Assert.AreEqual(Judgment.Perfect, game.GetJudgment(i - 1));
+                    Assert.AreEqual(Judgment.Pending, game.GetJudgment(i));
+                    Assert.AreEqual(0, game.MissCount);
+                    Assert.AreEqual(i, game.Combo);
+                    Assert.AreEqual(i * 25000, game.Score);
+
+                    game.Advance(deadline + .000001);
+                    AssertExpiredChord();
+                    game.Advance(deadline + .000001);
+                    AssertExpiredChord();
+                    continue;
+                }
+
+                // Delay only the final input so no earlier hit can be reordered.
+                double time = chart[i].Seconds + (i == last ? .080 : 0);
+                Assert.AreEqual(i, game.Hit(chart[i].Zone, time));
+                Assert.AreEqual(i == last ? Judgment.Good : Judgment.Perfect,
+                    game.GetJudgment(i), "Pulse note {0}.", i);
+                Assert.AreEqual(i < missed ? i + 1 : i - missed, game.Combo);
+                Assert.AreEqual(i < missed ? 0 : 1, game.MissCount);
+                Assert.AreEqual(i == last, game.Complete);
+            }
+
+            AssertFinalResults();
+            game.Advance(duration);
+            AssertFinalResults();
+            game.Advance(duration + 1);
+            AssertFinalResults();
+            AssertChartUnchanged();
+
+            var retry = Session(chart);
+            Assert.IsFalse(retry.Complete);
+            Assert.AreEqual(0, retry.Score);
+            Assert.AreEqual(0, retry.Combo);
+            Assert.AreEqual(0, retry.PerfectCount);
+            Assert.AreEqual(0, retry.GoodCount);
+            Assert.AreEqual(0, retry.MissCount);
+            for (int i = 0; i < snapshot.Length; i++)
+                Assert.AreEqual(Judgment.Pending, retry.GetJudgment(i));
+            AssertFinalResults();
+
+            for (int i = 0; i < snapshot.Length; i++)
+            {
+                var note = snapshot[i];
+                Assert.AreEqual(i, retry.Hit(note.Zone, note.Seconds));
+                Assert.AreEqual(Judgment.Perfect, retry.GetJudgment(i));
+                Assert.AreEqual(i + 1, retry.PerfectCount);
+                Assert.AreEqual(i + 1, retry.Combo);
+                Assert.AreEqual((i + 1) * 25000, retry.Score);
+                Assert.AreEqual(i == last, retry.Complete);
+            }
+            Assert.AreEqual(0, retry.GoodCount);
+            Assert.AreEqual(0, retry.MissCount);
+            Assert.AreEqual(40 * 25000, retry.Score);
+            Assert.AreEqual(40, retry.Combo);
+            Assert.IsTrue(retry.Complete);
+            AssertFinalResults();
+            AssertChartUnchanged();
+
+            void AssertChartUnchanged()
+            {
+                for (int i = 0; i < snapshot.Length; i++)
+                {
+                    Assert.AreEqual(snapshot[i].Zone, chart[i].Zone, "Pulse zone at note {0}.", i);
+                    Assert.AreEqual(snapshot[i].Seconds, chart[i].Seconds, "Pulse time at note {0}.", i);
+                }
+            }
+
+            void AssertExpiredChord()
+            {
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(missed - 1));
+                Assert.AreEqual(Judgment.Miss, game.GetJudgment(missed));
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(missed + 1));
+                Assert.AreEqual(missed, game.PerfectCount);
+                Assert.AreEqual(0, game.GoodCount);
+                Assert.AreEqual(1, game.MissCount);
+                Assert.AreEqual(missed * 25000, game.Score);
+                Assert.AreEqual(0, game.Combo);
+                Assert.IsFalse(game.Complete);
+            }
+
+            void AssertFinalResults()
+            {
+                Assert.IsTrue(game.Complete);
+                Assert.AreEqual(38, game.PerfectCount);
+                Assert.AreEqual(1, game.GoodCount);
+                Assert.AreEqual(1, game.MissCount);
+                Assert.AreEqual(38 * 25000 + 15000, game.Score);
+                Assert.AreEqual(last - missed, game.Combo);
+                for (int i = 0; i < chart.Length; i++)
+                {
+                    var expected = i == missed ? Judgment.Miss :
+                        i == last ? Judgment.Good : Judgment.Perfect;
+                    Assert.AreEqual(expected, game.GetJudgment(i), "Pulse note {0}.", i);
+                }
+            }
+        }
+
+        [Test]
+        public void PulseDelayedBatchesPreserveEveryJudgmentAndScore()
+        {
+            var chart = SimaiChart.Parse(File.ReadAllText(PulseChartPath));
+            Assert.AreEqual(40, chart.Length);
+            var game = Session(chart);
+            int next = 0;
+            int perfect = 0;
+            int good = 0;
+            double previous = 0;
+            bool sawChord = false;
+            bool sawDelayedBatch = false;
+
+            // Give simultaneous notes identical capture times, independent of delivery time.
+            static bool IsGood(TapNote note) => (int)note.Seconds % 2 != 0;
+
+            for (double frameEnd = chart[0].Seconds + 1; next < chart.Length; frameEnd += 1)
+            {
+                int start = next;
+                while (next < chart.Length)
+                {
+                    var note = chart[next];
+                    bool expectGood = IsGood(note);
+                    double captured = note.Seconds - (expectGood ? .080 : .020);
+                    if (captured > frameEnd) break;
+                    Assert.GreaterOrEqual(captured, previous);
+                    if (next > start && note.Seconds == chart[next - 1].Seconds)
+                    {
+                        Assert.AreEqual(previous, captured);
+                        Assert.AreNotEqual(chart[next - 1].Zone, note.Zone);
+                        sawChord = true;
+                    }
+                    if (note.Seconds > chart[start].Seconds && frameEnd > note.Seconds + .110)
+                        sawDelayedBatch = true;
+                    previous = captured;
+
+                    Assert.IsFalse(game.Complete);
+                    Assert.AreEqual(Judgment.Pending, game.GetJudgment(next));
+                    Assert.AreEqual(next, game.Hit(note.Zone, captured),
+                        "Pulse note {0} captured at {1}s, delivered at {2}s.", next, captured, frameEnd);
+                    Assert.AreEqual(expectGood ? Judgment.Good : Judgment.Perfect,
+                        game.GetJudgment(next), "Pulse note {0}.", next);
+                    if (expectGood) good++;
+                    else perfect++;
+                    next++;
+                    AssertProgress();
+                }
+
+                // Drain every captured hit before expiring notes, including the final batch.
+                game.Advance(frameEnd);
+                AssertProgress();
+                if (next < chart.Length)
+                    Assert.AreEqual(Judgment.Pending, game.GetJudgment(next));
+            }
+
+            Assert.IsTrue(sawChord, "Pulse must exercise simultaneous inputs.");
+            Assert.IsTrue(sawDelayedBatch, "A batch must span at least two distinct judgment deadlines.");
+            Assert.Greater(perfect, 0);
+            Assert.Greater(good, 0);
+            Assert.AreEqual(40, game.Combo);
+            Assert.IsTrue(game.Complete);
+            game.Advance(chart[chart.Length - 1].Seconds + 2);
+            AssertProgress();
+            for (int i = 0; i < chart.Length; i++)
+                Assert.AreEqual(IsGood(chart[i]) ? Judgment.Good : Judgment.Perfect,
+                    game.GetJudgment(i), "Final judgment for Pulse note {0}.", i);
+
+            void AssertProgress()
+            {
+                Assert.AreEqual(perfect, game.PerfectCount);
+                Assert.AreEqual(good, game.GoodCount);
+                Assert.AreEqual(0, game.MissCount);
+                Assert.AreEqual(perfect * 25000 + good * 15000, game.Score);
+                Assert.AreEqual(next, game.Combo);
+                Assert.AreEqual(next == chart.Length, game.Complete);
+            }
+        }
+
         [TestCase(30)]
         [TestCase(72)]
         [TestCase(90)]
         [TestCase(120)]
         public void ReplayUsesInputTimeAcrossFrameRates(int hz)
         {
-            string path = "Assets/WashingVR/Resources/WashingVR/PulseChart.txt";
-            var chart = SimaiChart.Parse(File.ReadAllText(path));
+            var chart = SimaiChart.Parse(File.ReadAllText(PulseChartPath));
             Assert.AreEqual(40, chart.Length);
             Assert.AreEqual(2, chart[0].Seconds);
             Assert.AreEqual(17.5, chart[39].Seconds);
