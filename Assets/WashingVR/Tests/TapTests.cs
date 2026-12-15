@@ -224,30 +224,58 @@ namespace WashingVR.Tests
         [Test]
         public void DelayedBatchRecoversOnNextSameZoneNoteAfterMiss()
         {
-            var game = Session(
+            var chart = new[]
+            {
                 new TapNote(0, 1), new TapNote(1, 1.2),
-                new TapNote(3, 1.4), new TapNote(3, 1.6));
-            Assert.AreEqual(0, game.Hit(0, 1));
-            Assert.AreEqual(1, game.Hit(1, 1.2));
-            Assert.AreEqual(Judgment.Pending, game.GetJudgment(2));
-            Assert.AreEqual(Judgment.Pending, game.GetJudgment(3));
-            Assert.AreEqual(0, game.MissCount);
-            Assert.AreEqual(500000, game.Score);
-            Assert.AreEqual(2, game.Combo);
-            Assert.IsFalse(game.Complete);
+                new TapNote(3, 1.4), new TapNote(3, 1.6)
+            };
+            var immediate = Session(chart);
+            var delayed = Session(chart);
+            EstablishCombo(immediate);
+            EstablishCombo(delayed);
 
-            // The first zone-3 note is overdue, but the second is still playable.
-            Assert.AreEqual(3, game.Hit(3, 1.52));
-            AssertRecovered();
+            // Only the immediate frame expires the missed note before the recovery hit.
+            immediate.Advance(chart[2].Seconds + .110001);
+            Assert.AreEqual(Judgment.Miss, immediate.GetJudgment(2));
+            Assert.AreEqual(Judgment.Pending, immediate.GetJudgment(3));
+            Assert.AreEqual(1, immediate.MissCount);
+            Assert.AreEqual(500000, immediate.Score);
+            Assert.AreEqual(0, immediate.Combo);
+            Assert.IsFalse(immediate.Complete);
+            Assert.AreEqual(Judgment.Pending, delayed.GetJudgment(2));
+            Assert.AreEqual(0, delayed.MissCount);
+            Assert.AreEqual(2, delayed.Combo);
 
-            game.Advance(1.8);
-            AssertRecovered();
-            game.Advance(1.8);
-            AssertRecovered();
-            game.Advance(2);
-            AssertRecovered();
+            Assert.AreEqual(3, immediate.Hit(3, 1.52));
+            Assert.AreEqual(3, delayed.Hit(3, 1.52));
+            AssertRecovered(immediate);
+            AssertRecovered(delayed);
 
-            void AssertRecovered()
+            AdvanceBoth(1.8);
+            AdvanceBoth(1.8);
+            AdvanceBoth(2);
+
+            static void EstablishCombo(TapSession game)
+            {
+                Assert.AreEqual(0, game.Hit(0, 1));
+                Assert.AreEqual(1, game.Hit(1, 1.2));
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(2));
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(3));
+                Assert.AreEqual(0, game.MissCount);
+                Assert.AreEqual(500000, game.Score);
+                Assert.AreEqual(2, game.Combo);
+                Assert.IsFalse(game.Complete);
+            }
+
+            void AdvanceBoth(double time)
+            {
+                immediate.Advance(time);
+                delayed.Advance(time);
+                AssertRecovered(immediate);
+                AssertRecovered(delayed);
+            }
+
+            static void AssertRecovered(TapSession game)
             {
                 Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
                 Assert.AreEqual(Judgment.Perfect, game.GetJudgment(1));
