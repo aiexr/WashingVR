@@ -13,6 +13,8 @@ namespace WashingVR.Gameplay
         public int Sample(float x, float y, float z, double time, float radius, float sensitivity, out double when)
         {
             when = time;
+            // Compare the endpoints directly: dz can round to z when lastZ is just below zero.
+            bool crossed = lastZ < 0 && z >= 0;
             float dx = x - lastX, dy = y - lastY, dz = z - lastZ;
             double dt = time - previousTime;
             lastX = x;
@@ -21,7 +23,7 @@ namespace WashingVR.Gameplay
             previousTime = time;
             if (dt <= 0 || dt > .08 || dx * dx + dy * dy + dz * dz > .35f * .35f) armed = false;
             if (z < -.028f / sensitivity) armed = true;
-            if (!armed || z < 0 || dz <= z) return -1;
+            if (!armed || !crossed) return -1;
 
             armed = false;
             float back = z / dz;

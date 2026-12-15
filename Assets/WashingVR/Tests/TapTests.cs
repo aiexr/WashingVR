@@ -3,6 +3,7 @@ using System.IO;
 using NUnit.Framework;
 using WashingVR.ChartImport;
 using WashingVR.Core;
+using WashingVR.Gameplay;
 
 namespace WashingVR.Tests
 {
@@ -316,6 +317,45 @@ namespace WashingVR.Tests
             Assert.AreEqual(0, game.MissCount);
             Assert.AreEqual(800000, game.Score);
             Assert.AreEqual(2, game.Combo);
+            Assert.IsTrue(game.Complete);
+        }
+
+        [Test]
+        public void PulseControllerCrossingsScoreEveryNoteIncludingChords()
+        {
+            var chart = SimaiChart.Parse(File.ReadAllText(PulseChartPath));
+            var game = Session(chart);
+            var hands = new ZoneCrossing[2];
+            int emitted = 0, zones = 0;
+            bool playedChord = false;
+            for (int i = 0; i < chart.Length; i++)
+            {
+                var note = chart[i];
+                ref var hand = ref hands[i % 2];
+                double angle = note.Zone * Math.PI / 4;
+                float x = .29f * (float)Math.Sin(angle);
+                float y = .29f * (float)Math.Cos(angle);
+                double time = note.Seconds;
+                Assert.AreEqual(-1, hand.Sample(x, y, -.04f, time - .02, .29f, 1, out _));
+                int zone = hand.Sample(x, y, .04f, time + .02, .29f, 1, out var when);
+                Assert.AreEqual(note.Zone, zone, "Pulse crossing at note {0}.", i);
+                Assert.AreEqual(time, when, 1e-7);
+                ++emitted;
+                zones |= 1 << zone;
+                if (i > 0 && chart[i - 1].Seconds == time) playedChord = true;
+
+                Assert.AreEqual(i, game.Hit(zone, when));
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(i));
+                Assert.AreEqual(emitted * 25000, game.Score);
+                Assert.AreEqual(-1, hand.Sample(x, y, .04f, time + .04, .29f, 1, out _));
+            }
+
+            Assert.AreEqual(40, emitted);
+            Assert.AreEqual(0xff, zones);
+            Assert.IsTrue(playedChord);
+            Assert.AreEqual(40, game.PerfectCount);
+            Assert.AreEqual(40, game.Combo);
+            Assert.AreEqual(1000000, game.Score);
             Assert.IsTrue(game.Complete);
         }
 
