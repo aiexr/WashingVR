@@ -418,15 +418,17 @@ namespace WashingVR.Tests
             }
         }
 
-        [Test]
-        public void DelayedBatchRestartsComboAfterExpiredNote()
+        [TestCase(1, 2)]
+        [TestCase(2, 1)]
+        public void DelayedBatchRestartsComboAfterExpiredNote(int hitIndex, int missedIndex)
         {
-            var game = Session(ChordChart());
+            var chart = ChordChart();
+            var game = Session(chart);
             Assert.AreEqual(0, game.Hit(0, 1));
-            Assert.AreEqual(1, game.Hit(1, 2));
+            Assert.AreEqual(hitIndex, game.Hit(chart[hitIndex].Zone, 2));
             Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
-            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(1));
-            Assert.AreEqual(Judgment.Pending, game.GetJudgment(2));
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(hitIndex));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(missedIndex));
             Assert.AreEqual(Judgment.Pending, game.GetJudgment(3));
             Assert.AreEqual(0, game.MissCount);
             Assert.AreEqual(500000, game.Score);
@@ -446,8 +448,8 @@ namespace WashingVR.Tests
             void AssertRecovered()
             {
                 Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
-                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(1));
-                Assert.AreEqual(Judgment.Miss, game.GetJudgment(2));
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(hitIndex));
+                Assert.AreEqual(Judgment.Miss, game.GetJudgment(missedIndex));
                 Assert.AreEqual(Judgment.Good, game.GetJudgment(3));
                 Assert.AreEqual(2, game.PerfectCount);
                 Assert.AreEqual(1, game.GoodCount);
