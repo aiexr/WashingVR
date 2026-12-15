@@ -841,6 +841,42 @@ namespace WashingVR.Tests
 
 #if UNITY_EDITOR
         [Test]
+        public void AndroidQualityLevelsUseUniversalRenderPipeline()
+        {
+            var levels = UnityEngine.QualitySettings.GetActiveQualityLevelsForPlatform("Android");
+            Assert.IsTrue(levels != null && levels.Length > 0,
+                "No Android quality levels enabled. Enable at least one in Project Settings > Quality.");
+
+            // Avoid requiring a direct URP assembly reference in the portable test fixture.
+            var urpType = Type.GetType(
+                "UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset, Unity.RenderPipelines.Universal.Runtime");
+            Assert.IsNotNull(urpType,
+                "URP is unavailable. Check the Universal RP package installation and compilation errors.");
+
+            var names = UnityEngine.QualitySettings.names;
+            var defaultPipeline = UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline;
+            System.Text.StringBuilder failures = null;
+            foreach (int level in levels)
+            {
+                var qualityPipeline = UnityEngine.QualitySettings.GetRenderPipelineAssetAt(level);
+                var pipeline = qualityPipeline ? qualityPipeline : defaultPipeline;
+                if (pipeline && urpType.IsInstanceOfType(pipeline)) continue;
+
+                failures ??= new System.Text.StringBuilder();
+                failures.Append("Android quality '").Append(names[level]).Append("' (index ").Append(level).Append("): ");
+                if (!pipeline)
+                    failures.AppendLine("no render pipeline asset. Assign a URP asset in Project Settings > Graphics or set a Quality override.");
+                else
+                {
+                    failures.Append(qualityPipeline ? "Quality override" : "Graphics default")
+                        .Append(" '").Append(pipeline.name).Append("' uses ").Append(pipeline.GetType().FullName)
+                        .AppendLine(". Assign a Universal Render Pipeline asset instead.");
+                }
+            }
+            if (failures != null) Assert.Fail(failures.ToString());
+        }
+
+        [Test]
         public void PulseAudioClipPreservesDecodedPlayableFrames()
         {
             var chart = File.ReadAllText(PulseChartPath);
