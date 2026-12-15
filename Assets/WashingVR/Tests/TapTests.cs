@@ -735,10 +735,13 @@ namespace WashingVR.Tests
             Assert.Throws<FormatException>(() => new LocalSong("(120)1,E", new MemoryStream(bytes)));
         }
 
-        static (double Duration, double SampleRate) PulseAudioTiming(string chart)
+        static (double Duration, double SampleRate) PulseAudioTiming(string chart) =>
+            PulseAudioTiming(chart, out _);
+
+        static (double Duration, double SampleRate) PulseAudioTiming(string chart, out LocalSong song)
         {
             using var audio = new MemoryStream(File.ReadAllBytes(PulseAudioPath));
-            var song = new LocalSong(chart, audio);
+            song = new LocalSong(chart, audio);
             Assert.Greater(song.Rate, 0);
             Assert.Greater(song.Channels, 0);
             return (song.Samples.Length / (double)song.Channels / song.Rate, song.Rate);
@@ -748,7 +751,7 @@ namespace WashingVR.Tests
         public void OriginalPulseNotesFallWithinAudioDuration()
         {
             var chart = File.ReadAllText(PulseChartPath);
-            double duration = PulseAudioTiming(chart).Duration;
+            double duration = PulseAudioTiming(chart, out var song).Duration;
             var notes = SimaiChart.Parse(chart);
             Assert.Greater(notes.Length, 0);
             int coveredZones = 0;
@@ -783,6 +786,22 @@ namespace WashingVR.Tests
             double deadline = notes[notes.Length - 1].Seconds + .110;
             Assert.Less(deadline, duration,
                 "Final judgment deadline {0}s must precede audio end {1}s.", deadline, duration);
+
+            // Include every channel of each PCM frame within the playable interval.
+            int firstFrame = (int)Math.Ceiling(notes[0].Seconds * song.Rate);
+            int lastFrame = (int)Math.Floor(notes[notes.Length - 1].Seconds * song.Rate);
+            int firstSample = firstFrame * song.Channels;
+            int endSample = (lastFrame + 1) * song.Channels;
+            var samples = song.Samples;
+            bool heardSignal = false;
+            for (int i = firstSample; i < endSample; i++)
+            {
+                var sample = samples[i];
+                if (double.IsNaN(sample) || double.IsInfinity(sample))
+                    Assert.Fail("Pulse has a non-finite PCM sample at index {0}.", i);
+                if (sample != 0) heardSignal = true;
+            }
+            Assert.IsTrue(heardSignal, "Pulse audio is silent between the first and last notes.");
         }
 
         [TestCase(Judgment.Good, 990000, 40)]
