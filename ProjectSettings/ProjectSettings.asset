@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 28
+  productGUID: cdbe34186c5845b794304258ca0edb42
+  companyName: WashingVR
+  productName: WashingVR
+  bundleVersion: 0.1.0
+  applicationIdentifier:
+    Android: dev.washingvr.rhythm
+    Standalone: dev.washingvr.rhythm
+  overrideDefaultApplicationIdentifier: 1
+  AndroidBundleVersionCode: 1
+  AndroidMinSdkVersion: 32
+  AndroidTargetSdkVersion: 0
+  AndroidTargetArchitectures: 2
+  scriptingBackend:
+    Android: 1
+  m_ActiveColorSpace: 1
+  activeInputHandler: 1
+  runInBackground: 0

@@ -1,0 +1,7 @@
+{
+  "name": "WashingVR.Tests",
+  "references": ["WashingVR.Core", "WashingVR.ChartImport", "WashingVR.Detection"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

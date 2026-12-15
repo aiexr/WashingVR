@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/WashingVR/Core/**/*.cs" />
+    <Compile Include="../../../Assets/WashingVR/ChartImport/**/*.cs" />
+    <Compile Include="../../../Assets/ThirdParty/SimaiSharp/src/**/*.cs" />
+    <Compile Include="../../../Assets/WashingVR/Gameplay/Detection/**/*.cs" />
+  </ItemGroup>
+</Project>

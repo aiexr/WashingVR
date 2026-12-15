@@ -1,0 +1,5 @@
+{
+  "name": "WashingVR.ChartImport",
+  "references": ["WashingVR.Core", "SimaiSharp"],
+  "noEngineReferences": true
+}

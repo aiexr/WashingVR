@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "NUnit": {
+        "type": "Direct",
+        "requested": "[4.3.2, 4.3.2]",
+        "resolved": "4.3.2",
+        "contentHash": "puVXayXNmEu7MFQSUswGmUjOy3M3baprMbkLl5PAutpeDoGTr+jPv33qAYsqxywi2wJCq8l/O3EhHoLulPE1iQ=="
+      },
+      "NUnitLite": {
+        "type": "Direct",
+        "requested": "[4.3.2, 4.3.2]",
+        "resolved": "4.3.2",
+        "contentHash": "fPZm5HuS5zqiH/cIWxQfuwBiqRFFvtYkaAE11autStCTZS1X7D/JUEkvYTRnR4iVDB+EqHfIWRX9EzIUPTooSQ==",
+        "dependencies": {
+          "NUnit": "[4.3.2]"
+        }
+      },
+      "portable": {
+        "type": "Project"
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+# Architecture
+
+The Pulse scene has one entry point, `Gameplay/PulseDirector.cs`. It connects devices, local resources, audio playback, a session and a display. Files live under `Assets/WashingVR` unless otherwise indicated.
+
+| Area | Responsibility |
+| --- | --- |
+| Core | Immutable tap data, ordered input, judgment state, combo and integer score |
+| ChartImport | Validate the supported Simai subset and adapt SimaiSharp collections into zero-based taps |
+| Gameplay | Session lifecycle, sorted controller events, visible note range and hit dispatch |
+| Gameplay/Detection | Swept plane intersections, radial limits and withdrawal threshold |
+| XR | Input System actions for head and hands, controller abstraction and toolkit haptics |
+| Rendering | Reusable dynamic mesh and original stereo shader for all pads, pulses and cursors |
+| Audio | Schedule the song and convert input timestamps into song time |
+| UI | World-space lobby, play instructions, score and results |
+| Storage | Local JSON settings using PlayerPrefs |
+| Tests | Shared NUnit cases for the Unity test runner and portable command-line runner |
+
+## Time and input
+
+`AudioSource.PlayScheduled` uses an absolute start on `AudioSettings.dspTime`. Song time is the current DSP clock minus that start. A controller sample carries its Input System timestamp. The clock subtracts sample age and the selected latency offset. Negative times are valid during count-in.
+
+The board stays fixed in tracking space until recentered. Zone 0 is at the top. Each hand must withdraw behind the board before a forward crossing can register. The intersection between successive positions gives both the strike point and its interpolated timestamp. Long sampling gaps, lost tracking, large position jumps and off-ring crossings invalidate the gesture.
+
+Pending strikes are ordered by timestamp across hands. An input consumes at most one pending note within the good window in its zone. The closest timestamp wins, with earlier chart order breaking ties. The session rounds comparisons to integer microseconds. The default perfect and good windows are inclusive at 45 and 110 ms. A miss breaks the chain. A perfect contributes one unit and a good 0.6 units. The final score is the whole-number fraction of 1,000,000 earned across all notes.
+
+The session never reads a render clock. Input is processed before expiring old notes, with a delay budget for swept samples. A timestamp older than the session watermark cannot change a past decision. Replay tests check identical event streams at multiple presentation rates. Device timestamp jitter and real motion sampling still need measurement.
+
+## Design choices
+
+- Core, Detection, ChartImport and the parser have engine-free assembly boundaries. The .NET host compiles their source against .NET Standard 2.1 and C# 9. Unity-specific code stays in the scene host and editor.
+- SimaiSharp is pinned as source with its notice to allow offline chart conversion. The adapter rejects unsupported syntax and duplicate chord zones before creating a session. The first slice caps input size at 131,072 characters and note times at one hour.
+- The renderer reuses a single dynamic mesh and preallocated lists across frames. There is no per-note GameObject lifecycle. Only the visible portion of the sorted chart is submitted.
+- Project setup creates package-owned URP and OpenXR assets through editor APIs. After first import, review the generated settings, package lock and resolved license files together. Test both platform profiles in a clean checkout.
+- The import slot reads two fixed local filenames with bounded chart and audio sizes. Check chart syntax, PCM layout and the last note against the clip duration before scheduling. Failed imports fall back to Pulse.
+
+## Verification still needed
+
+Measure frame time and allocations during a full run at each target refresh rate. At 90 Hz the total frame budget is about 11.1 ms. Check stereo visibility, reach for seated and standing users, two-hand chords, haptics, pause and tracking recovery, calibrated late and early strikes, and completion on both targets.
