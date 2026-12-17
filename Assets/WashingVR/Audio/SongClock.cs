@@ -14,15 +14,20 @@ namespace WashingVR.Audio
             this.source = source;
             source.playOnAwake = false;
             source.spatialBlend = 0;
+            source.loop = false;
             source.clip = song;
-            song.LoadAudioData();
+            if (song.loadState == AudioDataLoadState.Unloaded) song.LoadAudioData();
         }
 
-        public void Start()
+        public bool TryStart()
         {
+            // Cancel both a pending schedule and an already playing tail before retry.
             source.Stop();
+            if (source.clip.loadState != AudioDataLoadState.Loaded) return false;
+            source.timeSamples = 0;
             start = AudioSettings.dspTime + 1.0;
             source.PlayScheduled(start);
+            return true;
         }
 
         public void Stop() => source.Stop();

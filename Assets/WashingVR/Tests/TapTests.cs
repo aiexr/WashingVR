@@ -321,6 +321,141 @@ namespace WashingVR.Tests
         }
 
         [Test]
+        public void PulsePlaybackCountsBellsScoresBothHandsAndClosesOnceAtAudioEnd()
+        {
+            string text = File.ReadAllText(PulseChartPath);
+            var chart = SimaiChart.Parse(text);
+            double duration = PulseAudioTiming(text).Duration;
+            var playback = new PulsePlayback(chart, duration, true);
+            const double latency = .06;
+            playback.Begin(.045, .110, latency);
+            var game = playback.Input.Session;
+            Assert.IsNull(playback.Advance(-.001));
+            Assert.AreEqual(0, playback.BeatsLeft);
+            for (int beat = 0; beat < 4; ++beat)
+            {
+                Assert.IsNull(playback.Advance(beat * .5));
+                Assert.AreEqual(4 - beat, playback.BeatsLeft);
+                Assert.IsNull(playback.Advance((beat + 1) * .5 - .001));
+                Assert.AreEqual(4 - beat, playback.BeatsLeft);
+            }
+            Assert.IsNull(playback.Advance(2));
+            Assert.AreEqual(0, playback.BeatsLeft);
+            Assert.AreEqual(0, game.Score);
+
+            int zones = 0, feedback = 0;
+            playback.Input.Scored += (zone, judgment, hand) =>
+            {
+                Assert.AreEqual(Judgment.Perfect, judgment);
+                Assert.AreEqual(chart[feedback].Zone, zone);
+                Assert.AreEqual(feedback % 2, hand);
+                zones |= 1 << zone;
+                ++feedback;
+            };
+            for (int i = 0; i < chart.Length; ++i)
+            {
+                var note = chart[i];
+                double angle = note.Zone * Math.PI / 4;
+                float x = .29f * (float)Math.Sin(angle), y = .29f * (float)Math.Cos(angle);
+                double at = note.Seconds + latency;
+                playback.Input.Motion(i % 2, x, y, -.04f, 10 + at - .02, playback.Calibrated(at - .02), .29f, 1);
+                playback.Input.Motion(i % 2, x, y, .04f, 10 + at + .02, playback.Calibrated(at + .02), .29f, 1);
+                if (i + 1 < chart.Length && chart[i + 1].Seconds == note.Seconds) continue;
+                Assert.IsNull(playback.Advance(at + .03));
+                Assert.AreEqual(i + 1, playback.FirstPending);
+                Assert.AreEqual((i + 1) * 25000, game.Score);
+            }
+            Assert.AreEqual(0xff, zones);
+            Assert.AreEqual(40, feedback);
+            Assert.AreEqual(Judgment.Perfect, game.LastJudgment);
+            Assert.IsNull(playback.Advance(duration - .001));
+            var results = playback.Advance(duration);
+            Assert.AreEqual(1000000, results.Score);
+            Assert.AreEqual(40, results.PerfectCount);
+            Assert.IsFalse(playback.Active);
+            Assert.IsNull(playback.Advance(duration));
+            Assert.IsNull(playback.Advance(duration + 1));
+
+            playback.Begin(.045, .110, 0);
+            Assert.IsNull(playback.Advance(0));
+            Assert.AreEqual(4, playback.BeatsLeft);
+            Assert.AreEqual(0, playback.FirstPending);
+            Assert.AreEqual(Judgment.Pending, playback.Input.Session.LastJudgment);
+            Assert.AreEqual(0, playback.Input.Session.Score);
+            Assert.AreEqual(1000000, results.Score);
+        }
+
+        [Test]
+        public void RetryDuringPlaybackDropsPendingTapsAndPreviousJudgment()
+        {
+            var chart = SimaiChart.Parse(File.ReadAllText(PulseChartPath));
+            var playback = new PulsePlayback(chart, 20, true);
+            playback.Begin(.045, .110, 0);
+            playback.Input.PreviewTap(chart[0].Zone, 1.90);
+            playback.Advance(1.93);
+            Assert.AreEqual(0, playback.BeatsLeft);
+            Assert.AreEqual(Judgment.Good, playback.Input.Session.LastJudgment);
+            Assert.AreEqual(15000, playback.Input.Session.Score);
+            playback.Input.PreviewTap(chart[1].Zone, chart[1].Seconds);
+            playback.Begin(.045, .110, 0);
+            var retry = playback.Input.Session;
+            Assert.IsNull(playback.Advance(-1));
+            Assert.AreEqual(Judgment.Pending, retry.LastJudgment);
+            Assert.AreEqual(0, retry.Combo);
+            Assert.AreEqual(0, retry.Score);
+            playback.Advance(2.55);
+            Assert.AreEqual(Judgment.Miss, retry.LastJudgment);
+            Assert.AreEqual(1, retry.MissCount);
+            Assert.AreEqual(Judgment.Pending, retry.GetJudgment(1));
+            Assert.AreEqual(0, retry.Score);
+            playback.Stop();
+            Assert.IsNull(playback.Advance(21));
+            Assert.IsFalse(playback.Active);
+        }
+
+        [Test]
+        public void RetryDuringAudioTailDoesNotCloseTheNewRun()
+        {
+            var chart = SimaiChart.Parse(File.ReadAllText(PulseChartPath));
+            var playback = new PulsePlayback(chart, 20, true);
+            playback.Begin(.045, .110, 0);
+            foreach (var note in chart) playback.Input.PreviewTap(note.Zone, note.Seconds);
+            Assert.IsNull(playback.Advance(18));
+            Assert.IsTrue(playback.Input.Session.Complete);
+            Assert.AreEqual(1000000, playback.Input.Session.Score);
+
+            playback.Begin(.045, .110, 0);
+            Assert.IsNull(playback.Advance(-1));
+            Assert.IsNull(playback.Advance(1)); // When the previous clip would have ended.
+            Assert.AreEqual(2, playback.BeatsLeft);
+            Assert.AreEqual(0, playback.Input.Session.Score);
+            playback.Input.PreviewTap(chart[0].Zone, 2);
+            playback.Advance(2.02);
+            Assert.AreEqual(25000, playback.Input.Session.Score);
+            var results = playback.Advance(20);
+            Assert.AreEqual(1, results.PerfectCount);
+            Assert.AreEqual(39, results.MissCount);
+            Assert.AreEqual(25000, results.Score);
+            Assert.IsNull(playback.Advance(21));
+        }
+
+        [Test]
+        public void LocalPlaybackWaitsForFinalJudgmentAfterClipEndsWithoutPulseBells()
+        {
+            var playback = new PulsePlayback(new[] { new TapNote(2, .99) }, 1, false);
+            playback.Begin(.045, .110, 0);
+            Assert.IsNull(playback.Advance(.5));
+            Assert.AreEqual(0, playback.BeatsLeft);
+            Assert.IsNull(playback.Advance(1));
+            playback.Input.PreviewTap(2, 1.10);
+            Assert.IsNull(playback.Advance(1.11));
+            var results = playback.Advance(1.13);
+            Assert.AreEqual(Judgment.Good, results.LastJudgment);
+            Assert.AreEqual(600000, results.Score);
+            Assert.IsNull(playback.Advance(2));
+        }
+
+        [Test]
         public void PulseControllerCrossingsScoreEveryNoteIncludingChords()
         {
             var chart = SimaiChart.Parse(File.ReadAllText(PulseChartPath));

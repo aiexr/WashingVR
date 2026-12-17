@@ -56,6 +56,8 @@ namespace WashingVR.Rendering
             }
         }
 
+        public void ClearFeedback() => Array.Clear(impacts, 0, impacts.Length);
+
         public void Flash(int zone, Judgment result)
         {
             impacts[zone] = 1;

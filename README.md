@@ -20,11 +20,13 @@ WashingVR is a VR rhythm game about tapping an eight-zone ring in time with musi
 
 | Action | Controller | Keyboard preview |
 | --- | --- | --- |
-| Start or retry | Right trigger | Space |
+| Start or retry at any time | Right trigger | Space |
 | Stop and recenter | Left trigger | R |
 | Set reach and height | Left stick, horizontal and vertical | Arrow keys |
 | Ring radius and approach speed | Right stick, horizontal and vertical | Inspector |
 | Hit a pad | Move through it, then withdraw | 1–8 clockwise from the top |
+
+Pulse shows **Ready** before playback, then counts down **4–3–2–1** with the four bells. The display shows your latest judgment, score and chain. Results appear after the music ends and every tap is judged. Retry keeps the board in place, stops the current audio and starts a fresh count-in.
 
 On the WashingVR scene object, adjust sensitivity, horizontal offset, timing windows and latency in Play Settings. Positive latency values subtract milliseconds from the measured input time. Saved placement preferences take precedence over inspector defaults. Approach speed changes only what you see.
 

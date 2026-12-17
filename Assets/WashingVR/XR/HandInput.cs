@@ -12,6 +12,7 @@ namespace WashingVR.XR
         bool Tracked { get; }
         Vector3 Position { get; }
         void Pulse();
+        void StopPulse();
     }
 
     public sealed class HandInput : IHandInput
@@ -49,6 +50,13 @@ namespace WashingVR.XR
 
         public void Pulse() => HapticsUtility.SendHapticImpulse(.42f, .025f,
             right ? HapticsUtility.Controller.Right : HapticsUtility.Controller.Left);
+
+        public void StopPulse()
+        {
+            var node = right ? UnityEngine.XR.XRNode.RightHand : UnityEngine.XR.XRNode.LeftHand;
+            var device = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(node);
+            if (device.isValid) device.StopHaptics();
+        }
 
         public void Dispose() => motion.Dispose();
     }

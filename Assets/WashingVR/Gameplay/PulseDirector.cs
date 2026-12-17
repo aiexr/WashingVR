@@ -14,18 +14,16 @@ namespace WashingVR.Gameplay
     {
         [SerializeField] PlaySettings settings = new PlaySettings();
         readonly IHandInput[] hands = new IHandInput[2];
-        readonly StrikeInput strikes = new StrikeInput();
+        PulsePlayback playback;
         PlayerControls controls;
         Camera head;
         OrbitView view;
         OrbitHud hud;
         SongClock song;
         TapNote[] chart;
-        int first;
         bool centered, adjusted;
         Vector3 origin;
         Quaternion facing;
-        double Offset => settings.latencyMs * .001;
 
         AudioClip importedClip;
         bool importFailed;
@@ -62,6 +60,7 @@ namespace WashingVR.Gameplay
             settings.Load();
             var clip = LoadTrack();
             song = new SongClock(gameObject.AddComponent<AudioSource>(), clip);
+            playback = new PulsePlayback(chart, song.Duration, clip != importedClip);
             head = new GameObject("Viewer", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
             head.tag = "MainCamera";
             head.transform.SetParent(transform, false);
@@ -70,8 +69,8 @@ namespace WashingVR.Gameplay
             head.backgroundColor = new Color32(5, 13, 27, 255);
             head.fieldOfView = 100;
             controls = new PlayerControls(head);
-            controls.PreviewTap += (zone, time) => strikes.PreviewTap(zone, song.AtInput(time) - Offset);
-            strikes.Scored += (zone, judgment, hand) =>
+            controls.PreviewTap += (zone, time) => playback.Input.PreviewTap(zone, playback.Calibrated(song.AtInput(time)));
+            playback.Input.Scored += (zone, judgment, hand) =>
             {
                 view.Flash(zone, judgment);
                 if (hand >= 0) hands[hand].Pulse();
@@ -89,10 +88,17 @@ namespace WashingVR.Gameplay
             Center();
         }
 
+        void ClearFeedback()
+        {
+            view.ClearFeedback();
+            foreach (var hand in hands) hand.StopPulse();
+        }
+
         void Center()
         {
             song.Stop();
-            strikes.Reset(null);
+            playback.Stop();
+            ClearFeedback();
             origin = head.transform.localPosition;
             facing = Quaternion.Euler(0, head.transform.localEulerAngles.y, 0);
             Place();
@@ -128,10 +134,15 @@ namespace WashingVR.Gameplay
                 settings.Save();
                 adjusted = false;
             }
-            first = 0;
-            strikes.Reset(new TapSession(chart, settings.perfectMs * .001, settings.goodMs * .001));
+            ClearFeedback();
+            if (!song.TryStart())
+            {
+                playback.Stop();
+                hud.AudioUnavailable();
+                return;
+            }
+            playback.Begin(settings.perfectMs * .001, settings.goodMs * .001, settings.latencyMs * .001);
             hud.Begin();
-            song.Start();
         }
 
         Vector3 ToBoard(Vector3 localPose) =>
@@ -139,32 +150,22 @@ namespace WashingVR.Gameplay
 
         void Motion(int hand, Vector3 position, double eventTime)
         {
-            if (strikes.Session == null) return;
+            if (!playback.Active) return;
             Vector3 p = ToBoard(position);
-            strikes.Motion(hand, p.x, p.y, p.z, eventTime, song.AtInput(eventTime) - Offset,
+            playback.Input.Motion(hand, p.x, p.y, p.z, eventTime, playback.Calibrated(song.AtInput(eventTime)),
                 settings.radius, settings.sensitivity);
         }
 
-        void Play()
+        void DrawNotes(double now)
         {
-            var session = strikes.Session;
-            double now = song.Seconds;
-            strikes.Advance(now - Offset);
-            hud.Update(session);
-            while (first < chart.Length && session.GetJudgment(first) != Judgment.Pending)
-                ++first;
-            for (int i = first; i < chart.Length; ++i)
+            var session = playback.Input.Session;
+            for (int i = playback.FirstPending; i < chart.Length; ++i)
             {
                 double remaining = chart[i].Seconds - now;
                 if (remaining > settings.approachSeconds) break;
                 if (session.GetJudgment(i) != Judgment.Pending) continue;
                 float progress = Mathf.Clamp01(1 - (float)remaining / settings.approachSeconds);
                 view.Note(chart[i].Zone, settings.radius, progress);
-            }
-            if (now >= song.Duration && session.Complete)
-            {
-                hud.Results(session);
-                strikes.Reset(null);
             }
         }
 
@@ -177,18 +178,23 @@ namespace WashingVR.Gameplay
                 Center();
             }
             if (controls.Center) Center();
-            else if (strikes.Session == null)
-            {
-                Adjust();
-                if (controls.Start) Begin();
-            }
+            else if (controls.Start) Begin();
+            else if (!playback.Active) Adjust();
 
+            // Resolve input before building the mesh so flashes and HUD share this frame.
+            double now = playback.Active ? song.Seconds : 0;
+            if (playback.Active)
+            {
+                var results = playback.Advance(now);
+                if (results != null) hud.Results(results);
+                else hud.Update(playback.Input.Session, now, playback.BeatsLeft);
+            }
             view.Begin(settings.radius);
-            if (strikes.Session != null) Play();
+            if (playback.Active) DrawNotes(now);
             for (int hand = 0; hand < 2; ++hand)
             {
                 if (hands[hand].Tracked) view.Hand(hand, ToBoard(hands[hand].Position));
-                else strikes.LostTracking(hand);
+                else playback.Input.LostTracking(hand);
             }
             view.Submit();
         }
@@ -198,6 +204,11 @@ namespace WashingVR.Gameplay
             if (!paused || view == null) return;
             centered = false;
             Center();
+        }
+
+        void OnDisable()
+        {
+            if (view != null) Center();
         }
 
         void OnDestroy()

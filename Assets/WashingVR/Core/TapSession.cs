@@ -29,6 +29,7 @@ namespace WashingVR.Core
         int first;
         long watermark = long.MinValue;
 
+        public Judgment LastJudgment { get; private set; }
         public int Combo { get; private set; }
         public int PerfectCount { get; private set; }
         public int GoodCount { get; private set; }
@@ -84,6 +85,7 @@ namespace WashingVR.Core
                 results[best] = Judgment.Good;
                 ++GoodCount;
             }
+            LastJudgment = results[best];
             ++Combo;
             return best;
         }
@@ -100,6 +102,7 @@ namespace WashingVR.Core
                 {
                     if (Micros(notes[first].Seconds) + good >= now) break;
                     results[first] = Judgment.Miss;
+                    LastJudgment = Judgment.Miss;
                     ++MissCount;
                     Combo = 0;
                 }

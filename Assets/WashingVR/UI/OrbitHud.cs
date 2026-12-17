@@ -9,7 +9,7 @@ namespace WashingVR.UI
         readonly Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         readonly RectTransform panel;
         readonly Text header, value, detail, action, hint;
-        int previousScore = -1, previousCombo = -1, previousMiss = -1;
+        int previousBeat, previousScore, previousCombo, previousMiss;
 
         readonly string title, subtitle;
 
@@ -57,28 +57,53 @@ namespace WashingVR.UI
             hint.text = "Left stick   Reach & height      Right stick   Size & speed";
         }
 
-        public void Begin()
+        public void AudioUnavailable()
         {
-            previousMiss = previousScore = previousCombo = -1;
-            header.text = title;
-            action.text = "Tap outward as each pulse reaches the ring";
-            hint.text = "Left trigger to stop and center";
+            Ready();
+            detail.text = "Audio not ready";
+            action.text = "Check the audio clip and press the right trigger to retry";
         }
 
-        public void Update(TapSession session)
+        public void Begin()
         {
-            if (previousScore == session.Score && previousCombo == session.Combo &&
+            previousBeat = previousMiss = previousScore = previousCombo = -1;
+            header.text = title;
+            value.text = "Ready";
+            detail.text = "Pull hands back";
+            action.text = "Tap outward as each pulse reaches the ring";
+            hint.text = "Right trigger to retry   /   Left trigger to center";
+        }
+
+        public void Update(TapSession session, double seconds, int beatsLeft)
+        {
+            if (seconds < 0 && session.LastJudgment == Judgment.Pending) return;
+            int score = session.Score;
+            if (previousBeat == beatsLeft && previousScore == score && previousCombo == session.Combo &&
                 previousMiss == session.MissCount) return;
-            previousScore = session.Score;
+            previousBeat = beatsLeft;
+            previousScore = score;
             previousCombo = session.Combo;
             previousMiss = session.MissCount;
-            value.text = session.Score.ToString("N0");
+            if (beatsLeft > 0)
+            {
+                value.text = beatsLeft.ToString();
+                detail.text = "Count in";
+                return;
+            }
+            value.text = score.ToString("N0");
             detail.text = session.Combo + " chain";
+            switch (session.LastJudgment)
+            {
+                case Judgment.Perfect: action.text = "PERFECT"; break;
+                case Judgment.Good: action.text = "GOOD"; break;
+                case Judgment.Miss: action.text = "MISS"; break;
+            }
         }
 
         public void Results(TapSession session)
         {
             header.text = title + "   /   RESULTS";
+            value.text = session.Score.ToString("N0");
             detail.text = session.MissCount + " missed";
             action.text = session.PerfectCount + " perfect      " + session.GoodCount + " good";
             hint.text = "Right trigger to retry   /   Left trigger to center";
