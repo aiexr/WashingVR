@@ -873,7 +873,7 @@ namespace WashingVR.Tests
             {
                 var sample = samples[i];
                 if (double.IsNaN(sample) || double.IsInfinity(sample))
-                    Assert.Fail("Pulse has a non-finite PCM sample at index {0}.", i);
+                    Assert.Fail($"Pulse has a non-finite PCM sample at index {i}.");
                 if (sample != 0) heardSignal = true;
             }
             Assert.IsTrue(heardSignal, "Pulse audio is silent between the first and last notes.");
@@ -984,7 +984,7 @@ namespace WashingVR.Tests
             {
                 foreach (var type in types)
                     if (type.FullName == fullName) return type;
-                Assert.Fail("Missing {0}. Check XR Plug-in Management and OpenXR package installation and compilation.", fullName);
+                Assert.Fail($"Missing {fullName}. Check XR Plug-in Management and OpenXR package installation and compilation.");
                 return null;
             }
 

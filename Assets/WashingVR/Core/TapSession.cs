@@ -25,7 +25,7 @@ namespace WashingVR.Core
     {
         readonly TapNote[] notes;
         readonly Judgment[] results;
-        readonly long perfect, good;
+        readonly long perfect, good, firstPlayable;
         int first;
         long watermark = long.MinValue;
 
@@ -45,11 +45,14 @@ namespace WashingVR.Core
                 throw new ArgumentException("Expected 0 < perfect <= good < 1 second");
             perfect = Micros(perfectSeconds);
             good = Micros(goodSeconds);
+            firstPlayable = Micros(notes[0].Seconds) - good;
             this.notes = (TapNote[])notes.Clone();
             results = new Judgment[notes.Length];
             for (int i = 1; i < notes.Length; ++i)
                 if (notes[i].Seconds < notes[i-1].Seconds) throw new ArgumentException("Unsorted chart");
         }
+
+        public bool InCountIn(double songSeconds) => Micros(songSeconds) < firstPlayable;
 
         public Judgment GetJudgment(int index) => results[index];
 

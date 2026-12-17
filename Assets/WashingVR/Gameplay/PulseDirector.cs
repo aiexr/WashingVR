@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem.XR;
 using WashingVR.Audio;
@@ -15,15 +14,13 @@ namespace WashingVR.Gameplay
     {
         [SerializeField] PlaySettings settings = new PlaySettings();
         readonly IHandInput[] hands = new IHandInput[2];
-        readonly ZoneCrossing[] crossing = new ZoneCrossing[2];
-        readonly List<(int zone, double time, int hand)> pending = new List<(int, double, int)>(16);
+        readonly StrikeInput strikes = new StrikeInput();
         PlayerControls controls;
         Camera head;
         OrbitView view;
         OrbitHud hud;
         SongClock song;
         TapNote[] chart;
-        TapSession session;
         int first;
         bool centered, adjusted;
         Vector3 origin;
@@ -73,7 +70,12 @@ namespace WashingVR.Gameplay
             head.backgroundColor = new Color32(5, 13, 27, 255);
             head.fieldOfView = 100;
             controls = new PlayerControls(head);
-            controls.PreviewTap += (zone, time) => Queue(zone, time, -1);
+            controls.PreviewTap += (zone, time) => strikes.PreviewTap(zone, song.AtInput(time) - Offset);
+            strikes.Scored += (zone, judgment, hand) =>
+            {
+                view.Flash(zone, judgment);
+                if (hand >= 0) hands[hand].Pulse();
+            };
             for (int i = 0; i < 2; ++i)
             {
                 int hand = i;
@@ -90,9 +92,7 @@ namespace WashingVR.Gameplay
         void Center()
         {
             song.Stop();
-            session = null;
-            pending.Clear();
-            crossing[0] = crossing[1] = default;
+            strikes.Reset(null);
             origin = head.transform.localPosition;
             facing = Quaternion.Euler(0, head.transform.localEulerAngles.y, 0);
             Place();
@@ -129,9 +129,7 @@ namespace WashingVR.Gameplay
                 adjusted = false;
             }
             first = 0;
-            crossing[0] = crossing[1] = default;
-            pending.Clear();
-            session = new TapSession(chart, settings.perfectMs * .001, settings.goodMs * .001);
+            strikes.Reset(new TapSession(chart, settings.perfectMs * .001, settings.goodMs * .001));
             hud.Begin();
             song.Start();
         }
@@ -141,40 +139,17 @@ namespace WashingVR.Gameplay
 
         void Motion(int hand, Vector3 position, double eventTime)
         {
-            if (session == null) return;
+            if (strikes.Session == null) return;
             Vector3 p = ToBoard(position);
-            int zone = crossing[hand].Sample(p.x, p.y, p.z, eventTime,
-                settings.radius, settings.sensitivity, out double crossed);
-            if (zone >= 0) Queue(zone, crossed, hand);
-        }
-
-        void Queue(int zone, double eventTime, int hand)
-        {
-            if (session == null) return;
-            // Interpolation can reverse delivery order between controllers.
-            double time = song.AtInput(eventTime) - Offset;
-            int index = pending.Count;
-            while (index > 0 && pending[index - 1].time > time) --index;
-            pending.Insert(index, (zone, time, hand));
+            strikes.Motion(hand, p.x, p.y, p.z, eventTime, song.AtInput(eventTime) - Offset,
+                settings.radius, settings.sensitivity);
         }
 
         void Play()
         {
+            var session = strikes.Session;
             double now = song.Seconds;
-            double calibrated = now - Offset;
-            int consumed = 0;
-            // Hold one typical sample interval for the other hand. Expiry
-            // trails the longest valid swept contact by the full 80 ms.
-            while (consumed < pending.Count && pending[consumed].time <= calibrated - .014)
-            {
-                var hit = pending[consumed++];
-                int index = session.Hit(hit.zone, hit.time);
-                if (index < 0) continue;
-                view.Flash(hit.zone, session.GetJudgment(index));
-                if (hit.hand >= 0) hands[hit.hand].Pulse();
-            }
-            pending.RemoveRange(0, consumed);
-            session.Advance(calibrated - .08);
+            strikes.Advance(now - Offset);
             hud.Update(session);
             while (first < chart.Length && session.GetJudgment(first) != Judgment.Pending)
                 ++first;
@@ -189,7 +164,7 @@ namespace WashingVR.Gameplay
             if (now >= song.Duration && session.Complete)
             {
                 hud.Results(session);
-                session = null;
+                strikes.Reset(null);
             }
         }
 
@@ -202,18 +177,18 @@ namespace WashingVR.Gameplay
                 Center();
             }
             if (controls.Center) Center();
-            else if (session == null)
+            else if (strikes.Session == null)
             {
                 Adjust();
                 if (controls.Start) Begin();
             }
 
             view.Begin(settings.radius);
-            if (session != null) Play();
+            if (strikes.Session != null) Play();
             for (int hand = 0; hand < 2; ++hand)
             {
                 if (hands[hand].Tracked) view.Hand(hand, ToBoard(hands[hand].Position));
-                else crossing[hand] = default;
+                else strikes.LostTracking(hand);
             }
             view.Submit();
         }

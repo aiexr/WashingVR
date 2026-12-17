@@ -16,7 +16,7 @@ WashingVR is a VR rhythm game about tapping an eight-zone ring in time with musi
 1. Open this folder in Unity and let Package Manager resolve the pinned manifest.
 2. The interactive editor configures URP and OpenXR on first import. **WashingVR → Configure project** repeats setup. Check Project Settings → XR Plug-in Management → Project Validation for the active target.
 3. Open `Assets/WashingVR/Gameplay/Pulse.unity` and enter Play Mode. For a PC headset, select the intended OpenXR runtime, such as SteamVR, before launching the player.
-4. Face forward with your hands between you and the ring. Press the left trigger to place the board. Adjust it in the lobby, then press the right trigger. Listen for four beats before the first tap.
+4. Face forward with your hands between you and the ring. Press the left trigger to place the board. Adjust it in the lobby, then press the right trigger. Listen for four beats before the first tap. On start or retry, pull each hand clear of the ring toward you before striking. Holding a hand against a pad through the count-in does not tap it.
 
 | Action | Controller | Keyboard preview |
 | --- | --- | --- |

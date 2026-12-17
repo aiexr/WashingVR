@@ -1,4 +1,5 @@
 {
   "name": "WashingVR.Detection",
+  "references": ["WashingVR.Core"],
   "noEngineReferences": true
 }
