@@ -1,4 +1,5 @@
 using UnityEngine;
+using static WashingVR.Rendering.CabinetPalette;
 using UnityEngine.UI;
 using WashingVR.Core;
 using WashingVR.ChartImport;
@@ -16,8 +17,6 @@ namespace WashingVR.UI
         int selected;
         public SongEntry Track => songs[selected];
         readonly ControlLayout bindings;
-        static readonly Color Mint = new Color32(110, 254, 225, 255);
-        static readonly Color Gold = new Color32(255, 231, 166, 255);
         TapMode mode;
         bool xr, movingLights;
         int previousBeat, previousScore, previousCombo, previousMiss;
@@ -33,10 +32,10 @@ namespace WashingVR.UI
             panel.SetParent(parent, false);
             panel.localPosition = new Vector3(0, 0, -.006f);
             panel.sizeDelta = new Vector2(1600, 1600);
-            header = Line("Title", 682, 54, Gold);
-            value = Line("Score", 34, 74, Color.white);
-            detail = Line("Combo", -45, 34, Mint);
-            judgment = Line("Judgment", -696, 62, Color.white);
+            header = Line("Title", 682, 54, Pearl);
+            value = Line("Score", 34, 74, Pearl);
+            detail = Line("Combo", -45, 34, Aqua);
+            judgment = Line("Judgment", -696, 62, Ink);
         }
 
         Text Line(string name, int y, int size, Color color)

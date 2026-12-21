@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using static WashingVR.Rendering.CabinetPalette;
 using WashingVR.Core;
 using Point2 = System.Numerics.Vector2;
 
@@ -18,7 +19,7 @@ namespace WashingVR.Rendering
             float length = (float)Math.Sqrt(dx * dx + dy * dy);
             if (length <= 0) return;
             var side = new Vector3(-dy, dx, 0) * (width / length);
-            Quad(a + side, a + side * -1, b + side, b + side * -1, color, color);
+            Quad(a + side, a + side * -1, b + side, b + side * -1, color);
         }
 
         void Track(TapNote note, float r, float width, Color32 tint)
@@ -53,7 +54,7 @@ namespace WashingVR.Rendering
                         }
                     }
                 }
-                Quad(point + side, point + side * -1, next + join, next + join * -1, tint, tint);
+                Quad(point + side, point + side * -1, next + join, next + join * -1, tint);
                 point = next;
                 side = outgoing;
             }
@@ -62,10 +63,9 @@ namespace WashingVR.Rendering
 
         void Slider(TapNote note, float r, double elapsed)
         {
-            Track(note, r, .105f * r, Pearl);
-            Track(note, r, .094f * r, Purple);
-            Track(note, r, .075f * r, new Color32(64, 52, 153, 255));
-            Track(note, r, .055f * r, new Color32(43, 39, 114, 255));
+            Track(note, r, .108f * r, Ink);
+            Track(note, r, .098f * r, Aqua);
+            Track(note, r, .074f * r, Tint(0x005558));
             // Arrows preview the path's actual speed during the waiting beat.
             const float spacing = .26f;
             float length = note.Length;
@@ -94,13 +94,14 @@ namespace WashingVR.Rendering
             if (vertices.Count > 53000) return;
             bool slide = note.Kind == NoteKind.Slide;
             bool hold = note.Kind == NoteKind.Hold || note.Kind == NoteKind.TouchHold;
-            Color32 color = slide ? Cyan : hold ? Rose : note.Kind == NoteKind.Break ? Amber : Mint;
+            Color32 color = slide ? Aqua : hold ? Vermilion : note.Kind == NoteKind.Break ? Gold : Pearl;
             float t = started ? (float)Math.Clamp((elapsed - note.Delay) / note.Duration, 0, 1) : 0;
             if (slide) Slider(note, r, elapsed - note.Delay);
             var point = Position(note.Point(t), r);
-            Arc(point, r * .123f, r * .123f, 0, 360, 36, Ink, Pearl);
-            Arc(point, r * .112f, r * .112f, 0, 360, 36, Ink, color);
+            Arc(point, r * .123f, r * .123f, 0, 360, 36, Ink);
+            Arc(point, r * .112f, r * .112f, 0, 360, 36, color);
             Arc(point, r * .121f, r * .012f, 0, 360, 36, Pearl);
+            Arc(point, r * .082f, r * .082f, 0, 360, 32, Ink);
             if (hold)
             {
                 for (int side = -1; side <= 1; side += 2)

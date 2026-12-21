@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static WashingVR.Rendering.CabinetPalette;
 using UnityEngine.UI;
 using WashingVR.Core;
 using WashingVR.Gameplay;
@@ -12,7 +13,7 @@ namespace WashingVR.UI
     // rectangles drive the labels, drawn faces and pointer hit tests.
     public sealed partial class OrbitHud
     {
-        enum Page { Lobby, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Playing, Results, Details }
+        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Playing, Results, Details }
         readonly List<Text> lines = new List<Text>();
         readonly List<(int x, int y, int width, int height, bool primary, bool sleeve, Action select)> buttons =
             new List<(int, int, int, int, bool, bool, Action)>();
@@ -57,11 +58,16 @@ namespace WashingVR.UI
         void Button(string caption, int x, int y, int width, Action select, bool primary = false, int height = 86)
         {
             buttons.Add((x, y, width, height, primary, false, select));
-            Label(caption, x, y, primary ? 52 : 40, primary ? new Color32(5, 30, 51, 255) : Color.white);
+            Label(caption, x, y, primary ? 52 : 40, Ink);
         }
 
         void Show(Page next)
         {
+            if (next == Page.Lobby || next == Page.Controls || next == Page.Tutorial)
+            {
+                Practicing = false;
+                PracticeStart = 0;
+            }
             page = next;
             foreach (var text in lines) text.text = "";
             buttons.Clear();
@@ -71,6 +77,9 @@ namespace WashingVR.UI
             {
                 case Page.Lobby:
                     SongSelect();
+                    break;
+                case Page.Practice:
+                    PracticePage();
                     break;
                 case Page.Results:
                     Scorecard();
@@ -82,14 +91,14 @@ namespace WashingVR.UI
                     TutorialPage();
                     break;
                 case Page.Notes:
-                    Label("Notes", 0, 363, 64, Color.white);
-                    Label("Touch", 0, 245, 44, Mint);
-                    Label(xr ? "Tap the circle as the ring closes" : "Click the circle as the ring closes", 0, 185, 34, Color.white);
-                    Label("Hold", 0, 88, 44, Pink);
-                    Label("Stay on the two bars until the ring empties", 0, 28, 34, Color.white);
-                    Label("Slide", 0, -74, 44, Blue);
-                    Label("Tap the head, wait one beat, then follow it", 0, -135, 34, Color.white);
-                    Label("Faster arrows mean a faster slide", 0, -193, 32, Blue);
+                    Label("Notes", 0, 363, 64, Pearl);
+                    Label("Touch", 0, 245, 44, Pearl);
+                    Label(xr ? "Tap the circle as the ring closes" : "Click the circle as the ring closes", 0, 185, 34, Pearl);
+                    Label("Hold", 0, 88, 44, Coral);
+                    Label("Stay on the two bars until the ring empties", 0, 28, 34, Pearl);
+                    Label("Slide", 0, -74, 44, Aqua);
+                    Label("Tap the head, wait one beat, then follow it", 0, -135, 34, Pearl);
+                    Label("Faster arrows mean a faster slide", 0, -193, 32, Paper);
                     Button("Back", 0, -325, 220, Tutorial);
                     break;
                 case Page.Shortcuts:
@@ -99,17 +108,17 @@ namespace WashingVR.UI
                     EditPage();
                     break;
                 case Page.Capture:
-                    Label(actionName, 0, 155, 62, Color.white);
+                    Label(actionName, 0, 155, 62, Pearl);
                     Label(device == ControlDevice.Keyboard ? "Press a letter, number or Space" :
                         "Press a button on the " + (device == ControlDevice.Left ? "left" : "right") + " hand",
-                        0, 50, 34, Mint);
+                        0, 50, 34, Aqua);
                     Label("Assigned buttons swap actions", 0, -20, 32, Gold);
                     Button("Cancel", 0, -172, 268, Back);
                     break;
                 case Page.Reset:
-                    Label("Restore defaults?", 0, 106, 56, Color.white);
+                    Label("Restore defaults?", 0, 106, 56, Pearl);
                     Label(device == ControlDevice.Keyboard ? "All keyboard shortcuts and dots" :
-                        device + " controller only", 0, 20, 34, Mint);
+                        device + " controller only", 0, 20, 34, Aqua);
                     Button("Cancel", -150, -125, 270, Back);
                     Button("Reset", 150, -125, 270, () => { bindings.Reset(device); Save(); });
                     break;
@@ -130,26 +139,26 @@ namespace WashingVR.UI
 
         void TutorialPage()
         {
-            Label(xr ? ModeName : "Tap the beat", 0, 225, 66, Color.white);
-            Label("Match the arc to the dot", 0, 120, 42, Gold);
+            Label(xr ? ModeName : "Tap the beat", 0, 225, 66, Pearl);
+            Label("Tap when the circle lines up with the dot", 0, 120, 42, Gold);
             if (xr)
             {
                 if (mode == TapMode.Hit)
-                    Label("Touch the dot, then pull back", 0, 28, 34, Mint);
+                    Label("Touch the dot, then pull back", 0, 28, 34, Aqua);
                 else
                 {
-                    Label(Hands(ControlLayout.HandTap), 0, 32, 38, Mint);
+                    Label(Hands(ControlLayout.HandTap), 0, 32, 38, Aqua);
                     Label(mode == TapMode.Trigger ? "Aim from any distance and press" :
-                        "Hold while touching the dot", 0, -32, 34, Color.white);
+                        "Hold while touching the dot", 0, -32, 34, Pearl);
                 }
-                Label(mode == TapMode.Hit ? "Trace the ring to slide" : "Keep holding to slide", 0, -105, 34, Color.white);
+                Label(mode == TapMode.Hit ? "Trace the ring to slide" : "Keep holding to slide", 0, -105, 34, Pearl);
             }
             else
             {
-                Label("Clockwise from the top right", 0, 20, 34, Color.white);
+                Label("Clockwise from the top right", 0, 20, 34, Pearl);
                 var keys = new string[8];
                 for (int i = 0; i < 8; ++i) keys[i] = Key(ControlLayout.FirstDot + i);
-                Label(string.Join("  ", keys), 0, -68, 42, Mint);
+                Label(string.Join("  ", keys), 0, -68, 42, Aqua);
             }
             Button("Back", -235, -240, 180, Back);
             Button("Notes", -28, -240, 200, () => Show(Page.Notes));
@@ -162,11 +171,11 @@ namespace WashingVR.UI
 
         void Shortcuts()
         {
-            Label("Shortcuts", 0, 310, 58, Color.white);
+            Label("Shortcuts", 0, 310, 58, Pearl);
             void Row(int y, string name, string binding)
             {
-                Label(name, -166, y, 36, Color.white);
-                Label(binding, 150, y, 34, Mint);
+                Label(name, -166, y, 36, Pearl);
+                Label(binding, 150, y, 34, Aqua);
             }
             Row(202, "Play / retry", xr ? "Right " + bindings.Label(ControlDevice.Right, ControlLayout.HandShortcut) : Key(ControlLayout.Play));
             Row(130, "Center", xr ? "Left " + bindings.Label(ControlDevice.Left, ControlLayout.HandShortcut) : Key(ControlLayout.Center));
@@ -180,7 +189,7 @@ namespace WashingVR.UI
 
         void EditPage()
         {
-            Label("Controls", 0, 353, 54, Color.white);
+            Label("Controls", 0, 353, 54, Pearl);
             Button(ModeName, -150, 252, 298, ChangeMode);
             Button(movingLights ? "Moving lights" : "Steady lights", 160, 252, 280, ChangeLights);
             string tab = xr ? device + " hand" : dots ? "Dots" : "Keyboard";
@@ -198,7 +207,7 @@ namespace WashingVR.UI
                 int y = 38 - (i % 4) * 87;
                 string name = dots ? "Dot " + (i + 1) : actions[i];
                 int x = dots ? (i < 4 ? -167 : 167) : 0;
-                if (!dots) Label(name, -156, y, 38, Color.white);
+                if (!dots) Label(name, -156, y, 38, Pearl);
                 string caption = (dots ? name + "    " : "") + bindings.Label(device, id);
                 Button(caption, dots ? x : 154, y, 298, () =>
                 {
@@ -244,6 +253,8 @@ namespace WashingVR.UI
         {
             float scale = radius / 500;
             if (page == Page.Lobby) DrawSelection(view, scale);
+            if (ChoosingPractice)
+                view.Timeline(scale, SeekHalfWidth, SeekY, lastStart > 0 ? (float)(PracticeStart / lastStart) : 0);
             if (page == Page.Results) DrawScorecard(view, scale);
             if (page == Page.Details) DrawTable(view, scale);
             if (page == Page.Tutorial)

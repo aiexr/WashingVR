@@ -45,6 +45,11 @@ namespace WashingVR.Core
                 throw new ArgumentOutOfRangeException(nameof(delay));
         }
 
+        // Practice runs keep the original geometry, including repeat spans.
+        public TapNote Retime(double start, float speed) =>
+            new TapNote(Zone, Math.Max(0, Seconds - start) / speed, Kind, Duration / speed,
+                EndZone, Delay / speed, Shape, route);
+
         static Vector2 Polar(double zone, float radius)
         {
             double angle = (zone + .5) * Math.PI / 4;

@@ -80,10 +80,13 @@ namespace WashingVR.XR
             PlayerPrefs.Save();
         }
 
-        public static bool Pressed(int hand, string control)
+        public static bool Pressed(int hand, string control) => Button(hand, control)?.wasPressedThisFrame == true;
+        public static bool Held(int hand, string control) => Button(hand, control)?.isPressed == true;
+
+        static ButtonControl Button(int hand, string control)
         {
             var device = hand == 0 ? XRController.leftHand : XRController.rightHand;
-            return device != null && device.TryGetChildControl<ButtonControl>(control)?.wasPressedThisFrame == true;
+            return device != null ? device.TryGetChildControl<ButtonControl>(control) : null;
         }
 
         public static string Capture(ControlDevice target)

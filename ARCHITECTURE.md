@@ -11,13 +11,15 @@ The Pulse scene has one entry point, `Gameplay/PulseDirector.cs`. It connects de
 | XR | Input System actions for head and hands, controller abstraction and toolkit haptics |
 | Rendering | Dynamic ring, two static booth meshes and separate stereo shaders for scenery and gameplay |
 | Audio | Schedule the song and convert input timestamps into song time |
-| UI | Song carousel, tutorial, control bindings, score and results |
+| UI | Song carousel, practice controls, tutorial, control bindings, score and results |
 | Storage | Local JSON settings using PlayerPrefs |
 | Tests | Shared NUnit cases for the Unity test runner and portable command-line runner |
 
 ## Time and input
 
 `AudioSource.PlayScheduled` uses an absolute start on `AudioSettings.dspTime`. Song time is the current DSP clock minus that start. A controller sample carries its Input System timestamp. The clock subtracts sample age and the selected latency offset. Negative times are valid during count-in.
+
+Practice seeks the audio source by sample and sets its pitch. The song clock still measures elapsed DSP seconds. At the start of a run, playback skips notes whose heads precede the selected position and divides remaining offsets, holds, slider delays and travel times by the speed multiplier. Input timestamps, tracking velocity, latency and hit windows stay in real time. Practice results bypass the personal best store.
 
 The board stays fixed in tracking space until recentered. Zone 0 is centered 22.5° clockwise from the top. The eight targets and gesture detector use the same 45° sectors. For a physical tap each hand must withdraw behind the board before a forward crossing can register. Placement and retry clear both hands and queued strikes. A hand pulled back during count-in can strike across the opening edge in one continuous sweep. Inside the withdrawal threshold, a hand can keep braking smoothly through contact. A stop, reversal or sudden drop to half the expected forward speed or less requires a fresh withdrawal. Prior braking can explain a slowdown only if the hand is still predicted to move forward at the end of the current sample interval. This check applies only to gestures armed during count-in. The first good window is inclusive at the interpolated crossing time. The intersection between successive positions gives both the strike point and its interpolated timestamp. Long sampling gaps, lost tracking, large position jumps and off-ring crossings invalidate the gesture.
 
@@ -34,7 +36,7 @@ The session never reads a render clock. Input is processed before expiring old n
 - Core, Detection, ChartImport and the parser have engine-free assembly boundaries. The .NET host compiles their source against .NET Standard 2.1 and C# 9. Unity-specific code stays in the scene host and editor.
 - SimaiSharp is pinned as source with its notice to allow offline chart conversion. The adapter rejects unsupported syntax and duplicate chord zones before creating a session. The first slice caps input size at 131,072 characters and note times at one hour.
 - The renderer reuses a single dynamic mesh and preallocated lists across frames. There is no per-note GameObject lifecycle. Only the visible portion of the sorted chart is submitted.
-- Recenter aligns the booth to the viewer in tracking space. Reach and radius changes move the cabinet with the ring, leaving the room stationary. The cabinet glass is recessed behind the input plane. The room and cabinet share one depth-writing material. The booth shader uses smooth bevel normals, cel shading, per-eye reflections and a separate phase for the passing trains and blinking mascot. Steady lighting stops these animations. Gameplay feedback uses a separate material. The mode and lighting preferences are stored separately from placement.
+- Recenter aligns the booth to the viewer in tracking space. Reach and radius changes move the cabinet with the ring, leaving the room stationary. The cabinet glass is recessed behind the input plane. The room and cabinet share one depth-writing material. The booth shader uses smooth bevel normals, cel shading, per-eye reflections and a separate phase for the washer drums and blinking mascot. Steady lighting stops these animations. Gameplay feedback uses a separate material. The mode and lighting preferences are stored separately from placement.
 - Project setup creates package-owned URP and OpenXR assets through editor APIs. After first import, review the generated settings, package lock and resolved license files together. Test both platform profiles in a clean checkout.
 - The desktop importer converts supported audio with a separately installed FFmpeg. It looks up files within the input set and writes fixed filenames to a new song folder. The player validates chart syntax, PCM layout and all note end times before scheduling one selected local track.
 - The same normalized paths drive the slider mesh and contact test. Travel begins one beat after the recorded head hit. A trace tolerates a contact gap of 80 ms. A hold ends on the chart clock. One note earns one judgment, including each member of a pair.

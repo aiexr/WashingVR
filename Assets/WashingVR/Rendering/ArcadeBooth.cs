@@ -19,7 +19,7 @@ namespace WashingVR.Rendering
         public ArcadeBooth(Transform trackingSpace, Transform board)
         {
             paint = new Material(Resources.Load<Material>("WashingVR/Booth"));
-            room = new GameObject("Night arcade").transform;
+            room = new GameObject("Spin room").transform;
             room.SetParent(trackingSpace, false);
             cabinet = new GameObject("Bubble cabinet").transform;
             cabinet.SetParent(board, false);
@@ -62,17 +62,21 @@ namespace WashingVR.Rendering
     // Each wall is drawn facing the player. Positive depth goes away from them.
     sealed class BoothGeometry
     {
-        const int Ink = 0x191835, Plum = 0x47345f, Teal = 0x257289, Mint = 0x65f5d4;
-        const int Pink = 0xff719a, Cream = 0xffeac0, Gold = 0xffbe55, Ice = 0xd8fff5;
+        const int Ink = 0x1c2224, Steel = 0x909993, Teal = 0x126363;
+        const int Red = CabinetPalette.Paint, Cream = CabinetPalette.Enamel, Aqua = CabinetPalette.Lamp;
+        const int Ice = 0xe3fffb, Gold = CabinetPalette.Prize;
         readonly List<Vector3> positions = new List<Vector3>();
         readonly List<Color32> colors = new List<Color32>();
         readonly List<Vector2> bulbs = new List<Vector2>();
         readonly List<int> triangles = new List<int>();
         // UV.x stores lamp phase, UV.y selects the surface in Booth.shader.
-        enum Surface { Cabinet, Mascot, Interior, Sky, Tower, Rail }
+        // Drum windows pack local XY into UV.x and the low part of UV.y.
+        const float WindowRadius = .188f;
+        enum Surface { Cabinet, Mascot, Interior, Drum, TileWall, Faceplate }
         Surface surface;
         readonly List<Vector3> normals = new List<Vector3>();
         int wall;
+        float drumX, drumY;
 
         public Mesh Build(string name)
         {
@@ -95,8 +99,10 @@ namespace WashingVR.Rendering
         {
             positions.Add(Rotate(x, y, z));
             normals.Add(Rotate(nx, ny, nz));
-            colors.Add(new Color32((byte)(color >> 16), (byte)(color >> 8), (byte)color, 255));
-            bulbs.Add(new Vector2(phase, (float)surface));
+            colors.Add(CabinetPalette.Tint(color));
+            bulbs.Add(surface == Surface.Drum
+                ? new Vector2((x - drumX) / WindowRadius, (float)surface + (y - drumY) / (4 * WindowRadius))
+                : new Vector2(phase, (float)surface));
         }
 
         void Quad(int a, int b, int c, int d)
@@ -107,9 +113,9 @@ namespace WashingVR.Rendering
 
         // A rounded face with a shaded return. Depth is measured from the front surface.
         void Panel(float x, float y, float z, float w, float h, int color,
-            float radius = 0, float depth = 0, int side = Plum, float phase = -1)
+            float radius = 0, float depth = 0, int side = Ink, float phase = -1)
         {
-            int steps = radius == 0 ? 1 : radius > .5f ? 24 : 6;
+            int steps = radius == 0 ? 1 : radius > .5f ? 24 : radius > .15f ? 14 : 6;
             int center = positions.Count;
             Point(x, y, z, color, phase);
             int stride = depth > 0 ? 2 : 1;
@@ -173,8 +179,9 @@ namespace WashingVR.Rendering
         {
             // Each pair is a radius and a depth behind the strike plane.
             var profile = new (float radius, float z, int color)[] {
-                (1.34f, .085f, Ink), (1.331f, .048f, 0x646388), (1.315f, .018f, Cream),
-                (1.29f, .003f, Ice), (1.275f, .003f, 0xb5b6d6), (1.249f, .025f, Teal),
+                (1.34f, .085f, Ink), (1.331f, .048f, Steel), (1.315f, .018f, Cream),
+                (1.30f, .003f, Cream), (1.29f, .003f, Red), (1.276f, .003f, Red),
+                (1.265f, .009f, Cream), (1.246f, .022f, Steel), (1.24f, .034f, Ink),
                 (1.227f, .055f, Ink), (1.215f, .084f, Ink)
             };
             for (int i = 0; i <= 96; i++)
@@ -196,7 +203,7 @@ namespace WashingVR.Rendering
         void Bubble(float x, float y, float z, float r)
         {
             Dot(x, y, z, r, Ice);
-            Dot(x, y, z - .004f, r * .87f, 0x54cddd);
+            Dot(x, y, z - .004f, r * .87f, Aqua);
             Dot(x - r * .31f, y + r * .4f, z - .008f, r * .25f, Ice);
         }
 
@@ -204,12 +211,15 @@ namespace WashingVR.Rendering
         {
             var g = new BoothGeometry();
             // Recessed pedestal, enamel case and the raised circular gasket.
-            g.Panel(0, -5.4f, .23f, 2.54f, 8.2f, Teal, .12f, .43f, Ink);
-            g.Panel(0, -.13f, .29f, 3.16f, 4.10f, Plum, .32f, .39f, Ink);
-            g.Enamel(0, -.13f, .16f, 3.16f, 4.10f, .32f, .13f, 0xff749b);
+            g.Panel(0, -5.4f, .23f, 2.54f, 8.2f, Ink, .12f, .43f, Ink);
+            g.Panel(0, -.13f, .29f, 3.16f, 4.10f, Ink, .32f, .39f, Ink);
+            g.Enamel(0, -.13f, .16f, 3.16f, 4.10f, .32f, .13f, Red);
             g.Enamel(0, -.12f, .115f, 3.00f, 3.94f, .28f, .06f, Cream);
-            g.Enamel(0, -.12f, .085f, 2.89f, 3.82f, .27f, .05f, 0x52c5c2);
-            g.Enamel(0, 0, .072f, 2.78f, 3.22f, .26f, .025f, 0x25516d);
+            g.Enamel(0, -.12f, .085f, 2.89f, 3.82f, .27f, .05f, Cream);
+            g.surface = Surface.Faceplate;
+            g.Enamel(0, 0, .072f, 2.78f, 3.22f, .26f, .025f, 0xf9f2e6);
+            g.surface = Surface.Cabinet;
+            g.Panel(0, 1.405f, .063f, 1.59f, .276f, Steel, .12f);
             g.Enamel(0, 1.405f, .032f, 1.51f, .23f, .10f, .055f, Ink);
 
             g.Bezel();
@@ -220,29 +230,30 @@ namespace WashingVR.Rendering
                 {
                     float y = (i - 5) * .17f;
                     float x = s * (1.368f - .28f * y * y);
-                    g.Enamel(x, y, .024f, .044f, .123f, .022f, .021f, s < 0 ? Mint : Pink, i * .08f);
+                    g.Panel(x, y, .056f, .062f, .145f, Ink, .031f);
+                    g.Enamel(x, y, .024f, .044f, .123f, .022f, .021f, s < 0 ? Aqua : Red, i * .08f);
                 }
                 for (int i = 0; i < 5; i++)
                 {
-                    g.Panel(s * (.86f + i * .088f), 1.37f, .048f, .045f, .18f, Ink, .022f);
+                    g.Vent(s * (.86f + i * .088f), 1.37f, .18f);
                     float lamp = s * (.41f + i * .17f);
                     g.Dot(lamp, 1.66f, .067f, .068f, Ice);
-                    g.Dot(lamp, 1.66f, .066f, .059f, Teal);
+                    g.Dot(lamp, 1.66f, .066f, .059f, Ink);
                     g.Dome(lamp, 1.66f, .012f, .055f, i % 2 == 0 ? Gold : Ice, i * .10f);
                 }
-                for (int i = 0; i < 3; i++)
-                    g.Panel(s * (1.23f - i * .09f), -1.82f, .06f, .05f, .18f, Teal, .025f);
+                g.Panel(s * .91f, -1.752f, .07f, .70f, .045f, Red);
+                g.Panel(s * .91f, -1.814f, .07f, .70f, .018f, Red);
                 g.Bubble(s * 1.15f, 1.04f, .045f, .11f);
                 g.Bubble(s * .99f, 1.15f, .043f, .052f);
             }
 
             // The bubble leans out over the marquee. Set the face on its curved surface.
-            g.Enamel(0, 1.69f, .074f, .48f, .26f, .125f, .12f, 0x8ae4e5);
+            g.Enamel(0, 1.69f, .074f, .48f, .26f, .125f, .12f, Aqua);
             g.surface = Surface.Mascot;
-            g.Dome(0, 1.985f, .008f, .335f, 0x53dfe4);
+            g.Dome(0, 1.985f, .008f, .335f, 0x43dad0);
             g.surface = Surface.Cabinet;
 
-            g.Dome(.29f, 2.26f, .17f, .094f, 0x66d2ee);
+            g.Dome(.29f, 2.26f, .17f, .094f, Aqua);
             g.Dome(.405f, 2.356f, .22f, .043f, Ice);
             for (int s = -1; s <= 1; s += 2)
                 g.Enamel(.153f * s, 1.665f, -.013f, .146f, .125f, .062f, .060f, Ice);
@@ -251,9 +262,15 @@ namespace WashingVR.Rendering
             for (int i = -6; i <= 6; ++i)
             {
                 float h = .19f - .016f * Math.Abs(i);
-                g.Panel(.076f * i, -1.76f, .073f, .038f, h, Teal, .019f);
+                g.Vent(.076f * i, -1.76f, h);
             }
             return g;
+        }
+
+        void Vent(float x, float y, float h)
+        {
+            Panel(x, y - .009f, .065f, .05f, h, Steel, .025f);
+            Panel(x, y, .060f, .046f, h, Ink, .023f);
         }
 
         public static BoothGeometry Room()
@@ -262,44 +279,91 @@ namespace WashingVR.Rendering
             for (int side = 0; side < 4; side++)
             {
                 g.wall = side;
+                g.surface = Surface.TileWall;
+                g.Panel(0, 0, 1.32f, 2.65f, 3.12f, 0x427b76);
                 g.surface = Surface.Interior;
-                g.Panel(0, -1.04f, 1.10f, 2.24f, 1.04f, 0x34335f);
-                g.Enamel(0, .919f, .98f, 2.21f, .30f, .045f, .044f, Plum);
-                g.Panel(0, .05f, 1.00f, .08f, 1.64f, Ink, .015f, .08f, Teal);
-                g.Panel(0, -.85f, 1.07f, 2.22f, .15f, Teal, depth: .04f);
-                g.Panel(0, -.80f, 1.061f, 2.22f, .024f, Mint);
-                for (int i = 0; i < 9; i++)
-                {
-                    float x = .235f * (i - 4);
-                    g.Panel(x, -1.24f, 1.09f, .21f, .55f, 0x2a234c, .03f);
-                    int tint = i % 2 == 0 ? Pink : Cream;
-                    g.Panel(x, .88f, .977f, .225f, .115f, Ink, .052f);
-                    g.Enamel(x, .88f, .95f, .18f, .038f, .019f, .018f, tint, i / 9f);
-                }
+                g.Panel(0, -1.41f, 1.28f, 2.62f, .28f, Ink, depth: .042f);
+                g.Panel(0, 1.10f, 1.23f, 2.64f, .20f, Teal, depth: .09f);
+                g.Panel(0, 1.01f, 1.22f, 2.62f, .036f, Red);
                 for (int s = -1; s <= 1; s += 2)
                 {
-                    g.Panel(s * 1.077f, -.24f, 1.06f, .080f, 2.60f, Ink, depth: .04f, side: Plum);
-                    g.Enamel(s * 1.064f, -.24f, 1.033f, .065f, 2.60f, .032f, .031f, Teal);
-                    g.Panel(s * 1.064f, -.24f, 1.028f, .018f, 2.52f, Mint, phase: .55f);
-                    float x = s * .541f;
-                    g.Panel(x, -.563f, .916f, 1.04f, .083f, Plum, .025f, .20f);
-                    g.Panel(x, .76f, .982f, .90f, .064f, Teal, .014f, .10f);
-                    g.Panel(x, .74f, .971f, .86f, .015f, Pink, phase: .35f);
-                    g.Panel(x, -.53f, .910f, .85f, .016f, Pink, phase: .65f);
+                    float x = .594f * s;
+                    g.Panel(x, 1.10f, 1.19f, 1.13f, .13f, Ink, .04f, .05f);
+                    g.Enamel(x, 1.10f, 1.15f, 1.06f, .066f, .033f, .032f, Cream, side * .25f + .1f * s + .1f);
+                    g.Panel(1.21f * s, -.14f, 1.20f, .06f, 2.38f, Teal, .025f, .12f);
                 }
-                g.City();
+                if (side % 2 == 0)
+                {
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        float x = .875f * s;
+                        g.Panel(x, -.34f, 1.165f, .648f, 1.96f, Ink, .04f, .15f);
+                        g.Panel(x, -1.06f, 1.15f, .63f, .47f, Teal, .018f);
+                        for (int i = 0; i < 5; ++i)
+                            g.Panel(x, -1.05f + .034f * i, 1.14f, .41f, .013f, Ink);
+                        g.Washer(x, .26f, s < 0 ? Red : Aqua);
+                        g.Washer(x, -.46f, s < 0 ? Aqua : Red);
+                    }
+                }
+                if (side != 0) g.Shelf(side == 2 ? .48f : .90f);
             }
             g.surface = Surface.Interior;
             g.wall = 0;
             // Checker tiles underfoot and an inset luminous ceiling.
-            for (int i = -4; i < 4; i++)
-                for (int j = -4; j < 4; j++)
-                    g.Tile(i * .28f, j * .28f, -1.55f, .28f, (i + j) % 2 == 0 ? 0x272344 : 0x343359);
-            g.Tile(-1.12f, -1.12f, 1.06f, 2.24f, Ink);
-            g.Tile(-.8f, -.8f, 1.05f, 1.6f, Teal);
-            g.Tile(-.77f, -.77f, 1.04f, 1.54f, 0x7dd8d6);
-            g.Tile(-.74f, -.74f, 1.03f, 1.48f, Plum);
+            for (int i = -5; i < 5; i++)
+                for (int j = -5; j < 5; j++)
+                    g.Tile(i * .264f, j * .264f, -1.55f, .264f, (i + j) % 2 == 0 ? 0x44716a : 0xbec9b8);
+            g.Tile(-1.32f, -1.32f, 1.33f, 2.64f, Teal);
+            g.Tile(-.98f, -.98f, 1.32f, 1.96f, Ink);
+            g.Tile(-.92f, -.92f, 1.31f, 1.84f, Cream);
+            g.Tile(-.85f, -.85f, 1.30f, 1.70f, 0x53867d);
             return g;
+        }
+
+        void Washer(float x, float y, int accent)
+        {
+            Panel(x, y, 1.14f, .63f, .705f, 0xe0dccb, .025f, .032f);
+            Panel(x, y + .285f, 1.133f, .626f, .095f, Ink, .01f);
+            Panel(x - .205f, y + .285f, 1.13f, .18f, .075f, accent, .008f);
+            Panel(x - .205f, y + .29f, 1.128f, .105f, .013f, Ink);
+            Dot(x, y + .285f, 1.125f, .034f, Cream);
+            Dot(x + .215f, y + .284f, 1.125f, .017f, accent, y + .5f);
+            for (int i = 0; i < 3; i++)
+                Panel(x + .078f + .024f * i, y + .284f, 1.125f, .011f, .032f, Ice);
+            y -= .047f;
+            Dot(x, y - .014f, 1.135f, .271f, Steel);
+            Dot(x, y, 1.13f, .267f, Ink);
+            Enamel(x, y, 1.076f, .51f, .51f, .255f, .043f, Steel);
+            Dot(x, y, 1.073f, .22f, Ink);
+            Dot(x, y, 1.069f, .201f, accent);
+            drumX = x; drumY = y;
+            surface = Surface.Drum;
+            Enamel(x, y, 1.045f, 2 * WindowRadius, 2 * WindowRadius, WindowRadius, .018f, accent);
+            surface = Surface.Interior;
+            Panel(x + .239f, y, 1.031f, .049f, .145f, Ink, .018f, .05f);
+            Panel(x + .239f, y, 1.028f, .029f, .107f, Cream, .012f);
+        }
+
+        void Shelf(float width)
+        {
+            // A folding counter, detergent bottles and neatly stacked towels.
+            Panel(0, -.56f, 1.025f, width * 2, .077f, 0xce8853, .02f, .29f);
+            Panel(0, -.52f, 1.019f, width * 2, .016f, 0xffd197);
+            for (int i = -1; i <= 1; ++i)
+            {
+                float x = -.48f * width + i * .132f;
+                float h = i == 0 ? .29f : .21f;
+                int color = i < 0 ? Red : i == 0 ? Cream : Aqua;
+                Panel(x, -.513f + h / 2, 1.13f, .11f, h, color, .036f, .105f);
+                Panel(x, -.506f + h, 1.152f, .062f, .054f, Ink, .009f, .06f);
+                Panel(x, -.42f, 1.128f, .11f, .07f, Teal);
+                Dot(x, -.42f, 1.124f, .024f, Cream);
+                Panel(width * .47f, -.401f + .078f * i, 1.10f, .35f, .077f,
+                    i == 0 ? Red : Cream, .037f, .18f);
+                Panel(width * .47f, -.405f + .078f * i, 1.097f, .28f, .009f, Steel);
+            }
+            for (int s = -1; s <= 1; s += 2)
+                Panel(s * width * .8f, -1.074f, 1.12f, .065f, .95f, Ink, .016f, .12f);
         }
 
         void Tile(float x, float z, float y, float size, int color)
@@ -310,65 +374,5 @@ namespace WashingVR.Rendering
             Quad(n, n + 1, n + 2, n + 3);
         }
 
-        void City()
-        {
-            surface = Surface.Sky;
-            Panel(0, 0, 14, 28.1f, 28, Ink);
-            surface = Surface.Tower;
-            var random = new System.Random(155 + wall);
-            for (int row = 0; row < 3; row++)
-            {
-                float spacing = row == 0 ? .81f : row == 1 ? 1.04f : 1.35f;
-                int count = row == 0 ? 3 : row == 1 ? 5 : 7;
-                for (int i = -count; i <= count; i++)
-                {
-                    float x = (i + (row % 2) * .48f) * spacing;
-                    float z = count + (float)random.NextDouble() * .72f + row;
-                    float w = spacing * (.57f + .34f * (float)random.NextDouble());
-                    float roof = z * (.18f * row - .31f + .46f * (float)random.NextDouble());
-                    int trim = random.Next(3) == 0 ? Mint : Pink;
-                    Tower(x, z, w, roof, trim, random);
-                }
-            }
-            // The elevated line runs between the booth and the first block.
-            Panel(0, -.85f, 2.43f, 4.90f, .13f, Ink, depth: .18f);
-            Panel(0, -.84f, 2.42f, 4.88f, .014f, Pink);
-            for (int i = -2; i <= 2; i++)
-                Panel(i, -1.52f, 2.48f, .11f, 1.26f, Ink, depth: .18f);
-            surface = Surface.Rail;
-            Panel(0, -.695f, 2.46f, 4.94f, .18f, Ice);
-        }
-
-        void Tower(float x, float z, float w, float roof, int trim, System.Random random)
-        {
-            // Return walls and rooftop equipment are visible when leaning sideways.
-            Panel(x, (roof - 8) * .5f, z, w, roof + 8, 0x252048, depth: w, side: 0x100e2e);
-            Panel(x, roof + .06f, z + .12f, w * .57f, .13f, 0x211e45, depth: .26f);
-            Panel(x, roof - .025f, z - .01f, w, .036f, trim);
-            if (random.Next(3) == 0)
-            {
-                Panel(x, roof + .35f, z + .18f, .03f, .48f, Ink);
-                Dot(x, roof + .59f, z + .17f, .035f, Pink);
-                Panel(x + w * .42f, roof - .59f, z - .02f, .046f, 1.10f, trim);
-            }
-            float edge = x + (x < 0 ? 1 : -1) * (w * .5f + .008f);
-            int glass = random.Next(2) == 0 ? 0xffbd86 : 0x7fbbef;
-            for (int floor = 0; floor < 12; floor++)
-            {
-                float y = roof - .16f - floor * .155f;
-                for (int col = -1; col <= 1; col++)
-                {
-                    if (random.Next(5) < 2)
-                        Panel(x + col * w * .24f, y, z - .012f, w * .15f, .064f, glass);
-                }
-                if (random.Next(3) == 0) continue;
-                int n = positions.Count;
-                Point(edge, y, z + .08f, Teal);
-                Point(edge, y, z + w * .75f, Teal);
-                Point(edge, y + .04f, z + w * .75f, Teal);
-                Point(edge, y + .04f, z + .08f, Teal);
-                Quad(n, n + 1, n + 2, n + 3);
-            }
-        }
     }
 }

@@ -23,9 +23,19 @@ Use Windows x64 and the Mono backend. Build to `Builds/Windows/WashingVR.exe`. C
 
 Use a controller trigger or mouse click to choose a record or press a button. On a keyboard, **Tab** changes focus, **Enter** selects, and **Esc** goes back. **F1** opens the tutorial and **F2** opens Controls. Select an action and press its new key or controller button. Choosing a button that's already in use swaps the two actions. Changes persist per device. The physical trigger still selects menu buttons.
 
-**Pulse** and **Redline** use the eight dots. **Drift** also has touch targets, holds, sliders and orange breaks. Hit a circle as its outer ring closes. Stay on a hold until its ring runs out. Trace a slider with the same hand after a one-beat wait. On desktop use the mouse for these gestures and the number keys for a second dot. Two simultaneous traces require controllers.
+**Pulse** and **Redline** use the eight white dots. Tap as a moving circle lines up with its dot. **Drift** also has touch targets, holds, sliders and yellow breaks. Hit a circle as its outer ring closes. Stay on a hold until its ring runs out. Trace a slider with the same hand after a one-beat wait. On desktop use the mouse for these gestures and the number keys for a second dot. Two simultaneous traces require controllers.
 
 Choose **Details** after a song to see timing by note type. Critical and Perfect both earn full points. Great and Good earn 60%. A miss breaks the chain. Fast and Late count successful hits outside the critical window. Lost shows the percentage points each row cost you. **Next** returns to song select.
+
+## Practice
+
+Select **Practice** under **Play**. Squeeze a trigger or hold the mouse button and drag along the timeline. It runs from the beginning of the song to the last note head. Each change previews up to three seconds of audio. Press **Listen** to hear it again.
+
+- **Left / Right** move the start point by a second. **Up / Down** change speed by five percentage points. The on-screen buttons do the same.
+- **Start** plays from there to the end. Speed ranges from 50% to 150% and changes the pitch. Holds and slides that began before your start point are skipped.
+- **Retry** repeats the section. Choose **Adjust** on the practice scorecard to change the settings, then **Back** to leave practice. Normal play always starts at the beginning at 100%.
+
+![Practice controls on the cabinet](practice.png)
 
 ## Import songs
 

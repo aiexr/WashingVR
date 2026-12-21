@@ -30,6 +30,71 @@ namespace WashingVR.Tests
                     Assert.IsTrue(song.Notes.Any(n => n.Kind == kind), kind.ToString());
         }
 
+        [TestCase(.5f)]
+        [TestCase(.85f)]
+        [TestCase(1f)]
+        [TestCase(1.5f)]
+        public void PracticeSeeksWithRealTimeHitWindowsAndRestoresFullChart(float speed)
+        {
+            var chart = new[] {
+                new TapNote(2, 1, NoteKind.Hold, 2), new TapNote(4, 1.999999999), new TapNote(7, 2),
+                new TapNote(0, 4)
+            };
+            var run = new PulsePlayback(chart, 6, false);
+            run.Begin(.045, .11, .015, start: 2, speed: speed);
+            Assert.AreEqual(3, run.Notes.Length);
+            Assert.AreEqual(0, run.Notes[0].Seconds);
+            Assert.AreEqual(2.0 / speed, run.Notes[2].Seconds, .00001);
+            Assert.AreEqual(4, run.SongPosition(run.Notes[2].Seconds), .00001);
+            run.Input.PreviewTap(4, run.Calibrated(.015));
+            run.Input.PreviewTap(7, run.Calibrated(.065));
+            run.Input.PreviewTap(0, run.Notes[2].Seconds);
+            Assert.IsNull(run.Advance(4.0 / speed - .001));
+            var result = run.Advance(4.0 / speed);
+            Assert.AreEqual(2, result.PerfectCount);
+            Assert.AreEqual(1, result.GoodCount);
+            Assert.AreEqual(0, result.MissCount);
+            Assert.AreEqual(3, result.NoteCount);
+            run.Begin(.045, .11, 0);
+            Assert.AreSame(chart, run.Notes);
+            Assert.AreEqual(4, run.Input.Session.NoteCount);
+            Assert.IsNull(run.Advance(5.99));
+            Assert.AreEqual(4, run.Advance(6).MissCount);
+        }
+
+        [Test]
+        public void PracticeKeepsSliderRepeatsAndRescalesHoldAndDelay()
+        {
+            var route = new SlideRoute(new[] { Vector2.UnitX, Vector2.Zero, Vector2.UnitY }, 2);
+            var slide = new TapNote(0, 2, NoteKind.Slide, 2, delay: .5, route: route);
+            var run = new PulsePlayback(new[] { slide, new TapNote(3, 6, NoteKind.Hold, 1) }, 8, true);
+            run.Begin(.045, .11, 0, start: 1, speed: .5f);
+            run.Advance(-.1);
+            Assert.AreEqual(0, run.BeatsLeft);
+            run.Advance(0);
+            Assert.AreEqual(2, run.BeatsLeft);
+            Assert.AreEqual(2, run.Notes[0].Seconds);
+            Assert.AreEqual(1, run.Notes[0].Delay);
+            Assert.AreEqual(4, run.Notes[0].Duration);
+            Assert.AreEqual(2, run.Notes[0].Spans);
+            Assert.AreEqual(slide.Point(.75f), run.Notes[0].Point(.75f));
+            Assert.AreEqual(2, run.Notes[1].Duration);
+            run.Begin(.045, .11, 0, start: run.LastStart);
+            Assert.AreEqual(1, run.Notes.Length);
+            Assert.AreEqual(0, run.Notes[0].Seconds);
+        }
+
+        [TestCase(-1, 1f)]
+        [TestCase(2.1, 1f)]
+        [TestCase(0, 0f)]
+        [TestCase(0, 1.51f)]
+        public void InvalidPracticeRangeCannotStart(double start, float speed)
+        {
+            var run = new PulsePlayback(new[] { new TapNote(0, 2) }, 3, false);
+            Assert.Throws<ArgumentOutOfRangeException>(() => run.Begin(.045, .11, 0, start: start, speed: speed));
+            Assert.IsFalse(run.Active);
+        }
+
         [TestCase(72)]
         [TestCase(90)]
         [TestCase(120)]

@@ -19,12 +19,27 @@ namespace WashingVR.Audio
             if (song.loadState == AudioDataLoadState.Unloaded) song.LoadAudioData();
         }
 
-        public bool TryStart()
+        bool Seek(double position, float speed)
         {
-            // Cancel both a pending schedule and an already playing tail before retry.
             source.Stop();
             if (source.clip.loadState != AudioDataLoadState.Loaded) return false;
-            source.timeSamples = 0;
+            source.pitch = speed;
+            source.timeSamples = (int)(position * source.clip.frequency);
+            return true;
+        }
+
+        public bool Preview(double position, float speed)
+        {
+            if (!Seek(position, speed)) return false;
+            source.Play();
+            source.SetScheduledEndTime(AudioSettings.dspTime + 3.0);
+            return true;
+        }
+
+        public bool TryStart(double position = 0, float speed = 1)
+        {
+            // Cancel both a pending schedule and an already playing tail before retry.
+            if (!Seek(position, speed)) return false;
             start = AudioSettings.dspTime + 1.0;
             source.PlayScheduled(start);
             return true;

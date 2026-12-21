@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static WashingVR.Rendering.CabinetPalette;
 using WashingVR.Core;
 using WashingVR.Gameplay;
 
@@ -10,11 +11,6 @@ namespace WashingVR.Rendering
     // stream. Dot centers and the strike detector share the same clockwise layout.
     public sealed partial class OrbitView : IDisposable
     {
-        static readonly Color32 Mint = new Color32(26, 245, 173, 255);
-        static readonly Color32 Amber = new Color32(255, 125, 29, 255);
-        static readonly Color32 Pearl = new Color32(231, 255, 247, 255);
-        static readonly Color32 Rail = new Color32(9, 34, 55, 255);
-        static readonly Color32 Ink = new Color32(3, 9, 22, 255);
         readonly List<Vector3> vertices = new List<Vector3>(8192);
         readonly List<Color32> colors = new List<Color32>(8192);
         readonly List<int> indices = new List<int>(12288);
@@ -41,8 +37,7 @@ namespace WashingVR.Rendering
         static Vector3 Radial(float angle) =>
             new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), Mathf.Cos(angle * Mathf.Deg2Rad), 0);
 
-        void Arc(Vector3 center, float r, float thickness, float start, float span, int steps, Color32 tint,
-            Color32? edge = null)
+        void Arc(Vector3 center, float r, float thickness, float start, float span, int steps, Color32 tint)
         {
             for (int i = 0; i <= steps; ++i)
             {
@@ -52,7 +47,7 @@ namespace WashingVR.Rendering
                 vertices.Add(inner);
                 vertices.Add(outer);
                 colors.Add(tint);
-                colors.Add(edge ?? tint);
+                colors.Add(tint);
                 if (i == 0) continue;
                 indices.Add(next - 2); indices.Add(next - 1); indices.Add(next);
                 indices.Add(next); indices.Add(next - 1); indices.Add(next + 1);
@@ -64,7 +59,7 @@ namespace WashingVR.Rendering
         public void Flash(int zone, Judgment result)
         {
             impacts[zone] = 1;
-            feedback[zone] = result == Judgment.Perfect ? Mint : Amber;
+            feedback[zone] = result == Judgment.Perfect ? Aqua : Vermilion;
         }
 
         public void Begin(float r, bool playing, bool showDots = true)
@@ -74,79 +69,80 @@ namespace WashingVR.Rendering
             colors.Clear();
             // Sink the glass behind the targets. Markers stay on the hit plane.
             Vector3 glass = new Vector3(0, 0, r * .056f);
-            Arc(glass, r * 1.22f, r * 1.22f, 0, 360, 96, Ink, edge: new Color32(18, 22, 50, 255));
+            Arc(glass, r * 1.22f, r * 1.22f, 0, 360, 96, Charcoal);
             Arc(glass, r * 1.22f, r * .008f, 0, 360, 96, Rail);
             if (!showDots)
             {
-                for (int i = 0; i < 24; ++i)
-                    Arc(glass, r * 1.168f, r * .013f, i * 15 + 1, 13, 6, i % 3 == 0 ? Cyan : Purple);
+                // Printed scale around the glass. Eight long marks line up with the dots.
+                for (int i = 0; i < 128; ++i)
+                {
+                    bool major = i % 16 == 8;
+                    Arc(glass, r * 1.183f, r * (major ? .055f : .022f),
+                        i * 360f / 128 - .35f, .7f, 1, major ? Vermilion : Rail);
+                }
                 return;
             }
             if (playing) Arc(glass, r * .37f, r * .009f, 0, 360, 64, Rail);
-            Arc(glass, r * 1.005f, r * .01f, 0, 360, 128, new Color32(55, 83, 121, 255));
+            Arc(glass, r * 1.005f, r * .01f, 0, 360, 128, Tint(0x697376));
             for (int i = 0; i < 8; ++i)
             {
                 float a = ZoneCrossing.CenterDegrees(i);
                 float flash = impacts[i];
                 impacts[i] = Mathf.Max(0, flash - Time.unscaledDeltaTime * 5);
-                Color32 accent = i % 2 == 0 ? Mint : Amber;
                 Vector3 target = Radial(a) * r;
-                Color32 glow = Color.Lerp(accent, feedback[i], flash);
-                Arc(target, r * .145f, r * .145f, 0, 360, 32,
-                    new Color32(glow.r, glow.g, glow.b, 110), new Color32(glow.r, glow.g, glow.b, 0));
-                Arc(target, r * .063f, r * .063f, 0, 360, 32, Pearl, glow);
+                Arc(target, r * .050f, r * .050f, 0, 360, 32, Ink);
+                Arc(target, r * .040f, r * .040f, 0, 360, 32, Pearl);
                 if (flash > 0)
+                {
+                    Color32 hit = feedback[i];
                     Arc(target, r * (.245f - flash * .16f), r * .015f, 0, 360, 32,
-                        new Color32(glow.r, glow.g, glow.b, (byte)(flash * 255)));
+                        new Color32(hit.r, hit.g, hit.b, (byte)(flash * 255)));
+                }
             }
         }
 
         // Menu faces share the playfield mesh and sit just behind the HUD text.
         public void MenuButton(float scale, int x, int y, int width, int height, bool primary, bool focused)
         {
-            Vector3 center = new Vector3(x * scale, y * scale, 0);
-            float r = height * scale / 2, half = width * scale / 2 - r;
-            void Face(float radius, Color32 color)
+            float r = 14 * scale;
+            float dx = width * scale / 2 - r, dy = height * scale / 2 - r;
+            void Face(float radius, float offset, Color32 color)
             {
-                Vector3 left = center + new Vector3(-half, 0, 0);
-                Vector3 right = center + new Vector3(half, 0, 0);
-                Vector3 up = new Vector3(0, radius, 0);
-                Vector3 down = new Vector3(0, -radius, 0);
-                int first = vertices.Count;
-                vertices.Add(left + up); vertices.Add(right + up);
-                vertices.Add(left + down); vertices.Add(right + down);
-                for (int j = 0; j < 4; ++j) colors.Add(color);
-                indices.Add(first); indices.Add(first + 1); indices.Add(first + 2);
-                indices.Add(first + 2); indices.Add(first + 1); indices.Add(first + 3);
-                Arc(left, radius, radius, 180, 180, 20, color);
-                Arc(right, radius, radius, 0, 180, 20, color);
+                var center = new Vector3(x * scale, (y + offset) * scale, 0);
+                var a = center + new Vector3(-dx, dy, 0);
+                var b = center + new Vector3(-dx, -dy, 0);
+                var c = center + new Vector3(dx, dy, 0);
+                var d = center + new Vector3(dx, -dy, 0);
+                var up = new Vector3(0, radius, 0);
+                var right = new Vector3(radius, 0, 0);
+                Quad(a + up, b + up * -1, c + up, d + up * -1, color);
+                Quad(a + right * -1, b + right * -1, a, b, color);
+                Quad(c, d, c + right, d + right, color);
+                Arc(a, radius, radius, 270, 90, 6, color);
+                Arc(b, radius, radius, 180, 90, 6, color);
+                Arc(c, radius, radius, 0, 90, 6, color);
+                Arc(d, radius, radius, 90, 90, 6, color);
             }
-            if (focused) Face(r + 6 * scale, Pearl);
-            Face(r, primary ? Mint : focused ? new Color32(34, 109, 132, 255) : new Color32(39, 59, 94, 255));
+            if (focused) Face(r + 6 * scale, -3, Aqua);
+            Face(r, -6, primary ? Tint(0xa12d23) : Tint(0x92978e));
+            Face(r, 0, primary ? Vermilion : Pearl);
         }
 
         public void Note(int zone, float r, float progress)
         {
             if (vertices.Count > 53000) return;
-            float a = ZoneCrossing.CenterDegrees(zone);
             float distance = r * (.38f + .62f * progress);
-            Color32 accent = zone % 2 == 0 ? Mint : Amber;
-            float halfWidth = 3 + 5 * progress;
-            Arc(Vector3.zero, distance + r * .075f, r * .15f, a - halfWidth,
-                halfWidth * 2, 8, new Color32(accent.r, accent.g, accent.b, 62));
-            Arc(Vector3.zero, distance + r * .044f, r * .088f, a - halfWidth, halfWidth * 2, 8, accent);
-            Arc(Vector3.zero, distance + r * .014f, r * .028f, a - halfWidth, halfWidth * 2, 8, Pearl);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 end = Radial(a + side * halfWidth) * distance;
-                Arc(end, r * .044f, r * .044f, a + (side < 0 ? 180 : 0), 180, 12, accent);
-                Arc(end, r * .014f, r * .014f, a + (side < 0 ? 180 : 0), 180, 8, Pearl);
-            }
+            Vector3 center = Radial(ZoneCrossing.CenterDegrees(zone)) * distance;
+            Color32 accent = zone % 2 == 0 ? Aqua : Vermilion;
+            // Leave the center clear so the white target stays visible at impact.
+            Arc(center, r * .113f, r * .056f, 0, 360, 36, Ink);
+            Arc(center, r * .105f, r * .040f, 0, 360, 36, accent);
+            Arc(center, r * .105f, r * .009f, 0, 360, 36, Pearl);
         }
 
         public void Hand(int hand, Vector3 tip, bool projected)
         {
-            Color32 color = hand == 0 ? Mint : Amber;
+            Color32 color = hand == 0 ? Aqua : Vermilion;
             if (projected) tip.z = 0;
             Arc(tip, .025f, .006f, 0, 360, 24, color);
             Arc(tip, .008f, .008f, 0, 360, 16, Pearl);

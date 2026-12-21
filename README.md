@@ -1,6 +1,6 @@
 # WashingVR
 
-WashingVR is a rhythm game for a one-person VR arcade. Tap the eight dots around the cabinet, hold notes on the glass and follow moving sliders. Start with **Pulse**, try the touch targets in **Drift**, or take on **Redline** at 150 BPM.
+WashingVR is a VR rhythm game set in a tiny laundromat arcade. Tap the eight dots around the cabinet, hold notes on the glass and follow moving sliders. Start with **Pulse**, try the touch targets in **Drift**, or take on **Redline** at 150 BPM.
 
 ![Song select in the WashingVR arcade](Docs/lobby.png)
 
@@ -16,11 +16,15 @@ WashingVR is a rhythm game for a one-person VR arcade. Tap the eight dots around
 
 Choose a record with the mouse or **Page Up / Page Down**. Press **Space** to play or retry. Keys **1–8** run clockwise from the upper right. Click and drag for screen notes, holds and sliders. **R** returns to song select and recenters the board. Use the arrow keys there to adjust reach and height.
 
+## Practice a section
+
+Choose [Practice](Docs/practice.png) under **Play**. Drag the timeline with a trigger or mouse to hear the song at that point. Set the speed from 50% to 150% and press **Start**. Pitch changes with speed. **Retry** repeats your settings. Practice scores stay out of your personal bests.
+
 ## Playing in VR
 
-Line up either cursor with a record and squeeze the trigger. Choose **Play** or use the right grip. The left grip recenters the ring. In song select, use the left stick for reach and height and the right stick for size and speed. **Tutorial** shows your current bindings. **Controls** lets you change them, choose a hit mode and switch the moving lights on or off.
+Line up either cursor with a record and squeeze the trigger. Choose **Play** or use the right grip. The left grip recenters the ring. In song select, use the left stick for reach and height and the right stick for size and speed. **Tutorial** shows your current bindings. **Controls** lets you change them, choose a hit mode and switch between moving and steady lights. Steady lights also pause the washer drums and mascot.
 
-| Mode | When the arc reaches the dot |
+| Mode | When the circle reaches the dot |
 | --- | --- |
 | Hit (default) | Tap through the dot. Pull back before another tap. |
 | Trigger | Line up the cursor and squeeze the trigger. You can keep your hands close to you. |

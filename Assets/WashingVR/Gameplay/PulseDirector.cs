@@ -27,7 +27,9 @@ namespace WashingVR.Gameplay
         float lightPhase;
         OrbitHud hud;
         SongClock song;
-        TapNote[] chart;
+        int scrubber = -1;
+        bool previewPending, previewing;
+        double nextPreview;
         bool centered, adjusted;
         Vector3 origin;
         Quaternion facing;
@@ -40,6 +42,7 @@ namespace WashingVR.Gameplay
         bool LoadTrack(SongEntry track)
         {
             if (track == loaded) return true;
+            TapNote[] chart;
             AudioClip clip;
             string id;
             if (track.Local)
@@ -98,7 +101,7 @@ namespace WashingVR.Gameplay
             head.transform.SetParent(transform, false);
             head.nearClipPlane = .04f;
             head.clearFlags = CameraClearFlags.SolidColor;
-            head.backgroundColor = new Color32(5, 13, 27, 255);
+            head.backgroundColor = CabinetPalette.Charcoal;
             head.fieldOfView = 100;
             controls = new PlayerControls(head);
             controls.PreviewTap += (zone, time) => playback.Input.PreviewTap(zone, playback.Calibrated(song.AtInput(time)));
@@ -125,6 +128,13 @@ namespace WashingVR.Gameplay
             hud = new OrbitHud(board, head, songs, controls.Layout);
             LoadTrack(hud.Track);
             hud.Play += Begin;
+            hud.OpenPractice += () =>
+            {
+                if (!LoadTrack(hud.Track)) { hud.AudioUnavailable("Import failed"); return; }
+                nextPreview = 0;
+                hud.Practice(playback.LastStart);
+            };
+            hud.Preview += () => previewPending = true;
             hud.ChangeMode += NextMode;
             hud.ChangeLights += ToggleLights;
             hud.BindingsChanged += device => controls.SaveBindings(device, hands);
@@ -188,13 +198,14 @@ namespace WashingVR.Gameplay
                 hud.AudioUnavailable("Import failed");
                 return;
             }
-            if (!song.TryStart())
+            if (!song.TryStart(hud.PracticeStart, hud.Speed))
             {
                 playback.Stop();
                 hud.AudioUnavailable("Audio unavailable");
                 return;
             }
-            playback.Begin(settings.perfectMs * .001, settings.goodMs * .001, settings.latencyMs * .001, mode);
+            playback.Begin(settings.perfectMs * .001, settings.goodMs * .001, settings.latencyMs * .001, mode,
+                hud.PracticeStart, hud.Speed);
             hud.Begin();
         }
 
@@ -211,6 +222,7 @@ namespace WashingVR.Gameplay
 
         void DrawNotes(double now)
         {
+            var chart = playback.Notes;
             var session = playback.Input.Session;
             for (int i = playback.FirstPending; i < chart.Length; ++i)
             {
@@ -255,6 +267,24 @@ namespace WashingVR.Gameplay
             return false;
         }
 
+        // Limit restarts while dragging so each preview gets audible playback.
+        // Always play the last requested position once the drag settles.
+        void UpdatePreview()
+        {
+            if (!hud.ChoosingPractice)
+            {
+                if (previewing && !playback.Active) song.Stop();
+                previewPending = previewing = false;
+                scrubber = -1;
+                return;
+            }
+            if (!previewPending || AudioSettings.dspTime < nextPreview) return;
+            previewPending = false;
+            previewing = song.Preview(hud.PracticeStart, hud.Speed);
+            if (!previewing) hud.AudioUnavailable("Audio unavailable");
+            nextPreview = AudioSettings.dspTime + .12;
+        }
+
         // Menu navigation remains available even after changing every song binding.
         // An assignment or a button click consumes the whole frame.
         bool MenuInput()
@@ -267,6 +297,13 @@ namespace WashingVR.Gameplay
             }
             if (!hud.Capturing && keyboard != null)
             {
+                if (hud.ChoosingPractice)
+                {
+                    if (keyboard.leftArrowKey.wasPressedThisFrame) hud.Nudge(-1, 0);
+                    if (keyboard.rightArrowKey.wasPressedThisFrame) hud.Nudge(1, 0);
+                    if (keyboard.downArrowKey.wasPressedThisFrame) hud.Nudge(0, -5);
+                    if (keyboard.upArrowKey.wasPressedThisFrame) hud.Nudge(0, 5);
+                }
                 if (hud.Browsing && keyboard.pageUpKey.wasPressedThisFrame) { hud.Browse(-1); return true; }
                 if (hud.Browsing && keyboard.pageDownKey.wasPressedThisFrame) { hud.Browse(1); return true; }
                 if (keyboard.f1Key.wasPressedThisFrame) { hud.Tutorial(); return true; }
@@ -276,11 +313,35 @@ namespace WashingVR.Gameplay
             }
 
             float scale = 500 / settings.radius;
+            var mouse = Mouse.current;
+            if (hud.ChoosingPractice)
+            {
+                if (scrubber >= 0)
+                {
+                    if (scrubber == 2)
+                    {
+                        if (mouse != null && mouse.leftButton.isPressed && PointerPosition(mouse, out var point))
+                            return hud.Seek(point.x * scale, point.y * scale, true);
+                    }
+                    else if (hands[scrubber].Tracked && PlayerControls.Held(scrubber, "triggerPressed"))
+                    {
+                        var point = ToBoard(hands[scrubber].Position);
+                        return hud.Seek(point.x * scale, point.y * scale, true);
+                    }
+                    scrubber = -1;
+                }
+            }
             int hover = -1;
             for (int hand = 0; hand < 2; hand++)
             {
                 if (!hands[hand].Tracked) continue;
                 Vector3 p = ToBoard(hands[hand].Position);
+                if (hud.ChoosingPractice && PlayerControls.Pressed(hand, "triggerPressed") &&
+                    hud.Seek(p.x * scale, p.y * scale, false))
+                {
+                    scrubber = hand;
+                    return true;
+                }
                 int hit = hud.Hit(p.x * scale, p.y * scale);
                 if (hit < 0) continue;
                 hover = hit;
@@ -290,12 +351,16 @@ namespace WashingVR.Gameplay
                     return true;
                 }
             }
-            var mouse = Mouse.current;
             if (mouse != null)
             {
                 if (PointerPosition(mouse, out var p))
                 {
                     int hit = hud.Hit(p.x * scale, p.y * scale);
+                    if (mouse.leftButton.wasPressedThisFrame && hud.Seek(p.x * scale, p.y * scale, false))
+                    {
+                        scrubber = 2;
+                        return true;
+                    }
                     if (hit >= 0 && mouse.leftButton.wasPressedThisFrame)
                     {
                         hud.Select(hit);
@@ -310,6 +375,7 @@ namespace WashingVR.Gameplay
                 hud.Capture(PlayerControls.Capture(hud.Target), Time.unscaledDeltaTime);
                 return true;
             }
+            if (hud.ChoosingPractice && controls.Start) { Begin(); return true; }
             return hud.InMenu;
         }
 
@@ -331,12 +397,14 @@ namespace WashingVR.Gameplay
                 if (controls.ToggleLights) ToggleLights();
             }
 
+            UpdatePreview();
+
             // Resolve input before building the mesh so flashes and HUD share this frame.
             double now = playback.Active ? song.Seconds : 0;
             // One sweep per four beats. Local tracks have no fixed tempo.
             if (movingLights)
                 lightPhase = playback.Active && !loaded.Local && now >= 0
-                    ? (float)(now * loaded.Bpm / 240 % 1)
+                    ? (float)(playback.SongPosition(now) * loaded.Bpm / 240 % 1)
                     : Mathf.Repeat(lightPhase + Time.unscaledDeltaTime * .24f, 1);
             booth.Lights(movingLights, lightPhase);
             if (playback.Active)
@@ -351,8 +419,8 @@ namespace WashingVR.Gameplay
                 var results = playback.Advance(now);
                 if (results != null)
                 {
-                    int previous = PlayerPrefs.GetInt(bestKey, -1);
-                    if (results.Score > previous)
+                    int previous = hud.Practicing ? -1 : PlayerPrefs.GetInt(bestKey, -1);
+                    if (!hud.Practicing && results.Score > previous)
                     {
                         PlayerPrefs.SetInt(bestKey, results.Score);
                         PlayerPrefs.Save();
