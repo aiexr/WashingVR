@@ -19,6 +19,15 @@ namespace WashingVR.Core
             else Good++;
         }
 
-        public double LostPercent(int chartLength) => (40.0 * (Great + Good) + 100.0 * Miss) / chartLength;
+        readonly int weight;
+        readonly long totalWeight;
+
+        internal TimingRow(int weight, long totalWeight)
+        {
+            this.weight = weight;
+            this.totalWeight = totalWeight;
+        }
+
+        public double LostPercent => (40.0 * (Great + Good) + 100.0 * Miss) * weight / totalWeight;
     }
 }

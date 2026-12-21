@@ -23,7 +23,16 @@ Use Windows x64 and the Mono backend. Build to `Builds/Windows/WashingVR.exe`. C
 
 Use a controller trigger or mouse click to choose a record or press a button. On a keyboard, **Tab** changes focus, **Enter** selects, and **Esc** goes back. **F1** opens the tutorial and **F2** opens Controls. Select an action and press its new key or controller button. Choosing a button that's already in use swaps the two actions. Changes persist per device. The physical trigger still selects menu buttons.
 
-**Pulse** and **Redline** use the eight white dots. Tap as a moving circle lines up with its dot. **Drift** also has touch targets, holds, sliders and yellow breaks. Hit a circle as its outer ring closes. Stay on a hold until its ring runs out. Trace a slider with the same hand after a one-beat wait. On desktop use the mouse for these gestures and the number keys for a second dot. Two simultaneous traces require controllers.
+**Pulse** and **Redline** use the eight white dots. **Drift** adds touches, holds, sliders and breaks.
+
+| Color | How to play |
+| --- | --- |
+| Red | Tap when the circle reaches its dot. For a hold, keep contact with the two-bar symbol until the ring empties. |
+| Blue | Touch as the ring closes. For a slider, tap the head, wait one beat and follow the arrows. |
+| Yellow | Start both notes together, even if they’re different types. |
+| Orange | Tap the diamond as the ring closes. A break is worth five regular notes and counts once toward combo. A paired break has a yellow ring and an orange diamond. |
+
+On desktop use the mouse for gestures and the number keys for a second dot. Two simultaneous traces require controllers.
 
 Choose **Details** after a song to see timing by note type. Critical and Perfect both earn full points. Great and Good earn 60%. A miss breaks the chain. Fast and Late count successful hits outside the critical window. Lost shows the percentage points each row cost you. **Next** returns to song select.
 

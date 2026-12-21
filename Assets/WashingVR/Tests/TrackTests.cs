@@ -167,9 +167,45 @@ namespace WashingVR.Tests
             Assert.AreEqual(1, game.Late);
             Assert.AreEqual(4, game.MaxCombo);
             Assert.AreEqual(1, game.Combo);
-            Assert.AreEqual(30, row.LostPercent(game.NoteCount));
-            Assert.AreEqual(700000, game.Score);
-            Assert.AreEqual("C", game.Rank);
+            Assert.AreEqual(18, row.LostPercent);
+            Assert.AreEqual(820000, game.Score);
+            Assert.AreEqual("B", game.Rank);
+        }
+
+        [TestCase(0, 1000000, 0, 2)]
+        [TestCase(.09, 666666, 33.333333, 2)]
+        [TestCase(.20, 166666, 83.333333, 1)]
+        public void BreakWeightsPointsButCountsOnce(double delay, int score, double lost, int combo)
+        {
+            var game = new TapSession(new[] { new TapNote(0, 1), new TapNote(1, 1, NoteKind.Break) }, .045, .11);
+            game.Hit(0, 1);
+            Assert.AreEqual(166666, game.Score);
+            Assert.IsTrue(game.IsPaired(1));
+            game.Hit(1, 1 + delay);
+            Assert.IsTrue(game.Complete);
+            Assert.AreEqual(score, game.Score);
+            Assert.AreEqual(combo, game.MaxCombo);
+            Assert.AreEqual(1, game.Row(NoteKind.Break).Count);
+            Assert.AreEqual(lost, game.Row(NoteKind.Break).LostPercent, .000001);
+        }
+
+        [Test]
+        public void PairColorFollowsSimultaneousHeadsAcrossKindsAndPractice()
+        {
+            var chart = new[] {
+                new TapNote(0, 1, NoteKind.Slide, 1, 4, .5), new TapNote(5, 1),
+                new TapNote(2, 1.01), new TapNote(3, 2.5),
+                new TapNote(16, 3, NoteKind.Touch), new TapNote(24, 3, NoteKind.TouchHold, 1)
+            };
+            var run = new PulsePlayback(chart, 5, false);
+            run.Begin(.045, .11, 0, start: 1, speed: .75f);
+            var session = run.Input.Session;
+            Assert.IsTrue(session.IsPaired(0));
+            Assert.IsTrue(session.IsPaired(1));
+            Assert.IsFalse(session.IsPaired(2));
+            Assert.IsFalse(session.IsPaired(3)); // Coincides with the tail of the slide.
+            Assert.IsTrue(session.IsPaired(4));
+            Assert.IsTrue(session.IsPaired(5));
         }
 
         [TestCase("1-5", 120)]

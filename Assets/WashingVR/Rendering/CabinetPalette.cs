@@ -1,4 +1,5 @@
 using UnityEngine;
+using WashingVR.Core;
 
 namespace WashingVR.Rendering
 {
@@ -15,11 +16,20 @@ namespace WashingVR.Rendering
         public static readonly Color32 Pearl = Tint(Enamel);
         public static readonly Color32 Charcoal = Tint(Glass);
         public static readonly Color32 Vermilion = Tint(Paint);
+        public static readonly Color32 NoteBlue = Tint(0x389bff);
+        public static readonly Color32 BreakOrange = Tint(0xff8526);
         public static readonly Color32 Aqua = Tint(Lamp);
         public static readonly Color32 Gold = Tint(Prize);
         public static readonly Color32 Ink = Tint(0x101416);
         public static readonly Color32 Rail = Tint(0x434b4d);
         public static readonly Color32 Paper = Tint(0xd5d8ce);
         public static readonly Color32 Coral = Tint(0xff8673);
+
+        public static Color32 NoteColor(NoteKind kind, bool paired)
+        {
+            if (paired) return Gold;
+            if (kind == NoteKind.Break) return BreakOrange;
+            return kind == NoteKind.Slide || kind == NoteKind.Touch ? NoteBlue : Vermilion;
+        }
     }
 }

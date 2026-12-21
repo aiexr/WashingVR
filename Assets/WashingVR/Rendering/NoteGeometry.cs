@@ -61,11 +61,11 @@ namespace WashingVR.Rendering
             Arc(point, width, width, 0, 360, 24, tint);
         }
 
-        void Slider(TapNote note, float r, double elapsed)
+        void Slider(TapNote note, float r, double elapsed, bool paired)
         {
             Track(note, r, .108f * r, Ink);
-            Track(note, r, .098f * r, Aqua);
-            Track(note, r, .074f * r, Tint(0x005558));
+            Track(note, r, .098f * r, NoteColor(note.Kind, paired));
+            Track(note, r, .074f * r, paired ? Tint(0x75530a) : Tint(0x124782));
             // Arrows preview the path's actual speed during the waiting beat.
             const float spacing = .26f;
             float length = note.Length;
@@ -88,15 +88,15 @@ namespace WashingVR.Rendering
             }
         }
 
-        public void Special(TapNote note, float r, float approach, bool started, double elapsed)
+        public void Special(TapNote note, float r, float approach, bool started, double elapsed, bool paired = false)
         {
             // Bound geometry from dense imported charts on the 16-bit mesh.
             if (vertices.Count > 53000) return;
             bool slide = note.Kind == NoteKind.Slide;
             bool hold = note.Kind == NoteKind.Hold || note.Kind == NoteKind.TouchHold;
-            Color32 color = slide ? Aqua : hold ? Vermilion : note.Kind == NoteKind.Break ? Gold : Pearl;
+            Color32 color = NoteColor(note.Kind, paired);
             float t = started ? (float)Math.Clamp((elapsed - note.Delay) / note.Duration, 0, 1) : 0;
-            if (slide) Slider(note, r, elapsed - note.Delay);
+            if (slide) Slider(note, r, elapsed - note.Delay, paired);
             var point = Position(note.Point(t), r);
             Arc(point, r * .123f, r * .123f, 0, 360, 36, Ink);
             Arc(point, r * .112f, r * .112f, 0, 360, 36, color);
@@ -110,6 +110,8 @@ namespace WashingVR.Rendering
                     Stroke(point + new Vector3(x, -.05f * r, 0), point + new Vector3(x, .05f * r, 0), .012f * r, Pearl);
                 }
             }
+            else if (note.Kind == NoteKind.Break)
+                Arc(point, r * .058f, r * .058f, 0, 360, 4, BreakOrange);
             else Arc(point, r * .042f, r * .042f, 0, 360, 20, color);
             float outer = started ? .16f : .14f + .18f * (1 - approach);
             float fraction = started && slide && elapsed < note.Delay ? (float)(1 - elapsed / note.Delay) :

@@ -11,6 +11,9 @@ namespace WashingVR.Core
     {
         readonly TapNote[] notes;
         readonly Judgment[] results;
+        readonly bool[] paired;
+        readonly long totalWeight;
+        long earned;
         readonly long perfect, good, firstPlayable;
         int first;
         long watermark = long.MinValue;
@@ -37,12 +40,13 @@ namespace WashingVR.Core
         public int PerfectCount { get; private set; }
         public int GoodCount { get; private set; }
         public int MissCount { get; private set; }
-        public int Score => (int)((PerfectCount * 1000000L + GoodCount * 600000L) / notes.Length);
+        public int Score => (int)(earned / totalWeight);
         public string Rank => Score >= 1000000 ? "SSS" : Score >= 980000 ? "SS" :
             Score >= 950000 ? "S" : Score >= 900000 ? "A" : Score >= 800000 ? "B" : Score >= 700000 ? "C" : "D";
         public bool Complete => PerfectCount + GoodCount + MissCount == notes.Length;
 
         static long Micros(double time) => checked((long)Math.Round(time * 1000000, MidpointRounding.AwayFromZero));
+        static int Weight(NoteKind kind) => kind == NoteKind.Break ? 5 : 1;
 
         public TapSession(TapNote[] notes, double perfectSeconds, double goodSeconds)
         {
@@ -54,21 +58,29 @@ namespace WashingVR.Core
             firstPlayable = Micros(notes[0].Seconds) - good;
             this.notes = (TapNote[])notes.Clone();
             results = new Judgment[notes.Length];
+            paired = new bool[notes.Length];
             starts = new long[notes.Length];
             Array.Fill(starts, long.MinValue);
             foreach (var note in notes)
             {
+                totalWeight += Weight(note.Kind);
                 HasScreenNotes |= note.Screen;
                 UsesCenter |= note.Screen || note.Kind == NoteKind.Slide;
             }
-            for (int i = 0; i < rows.Length; i++) rows[i] = new TimingRow();
+            for (int i = 0; i < rows.Length; i++) rows[i] = new TimingRow(Weight((NoteKind)i), totalWeight);
+            // Group heads once so hitting one note never recolors its partner.
             for (int i = 1; i < notes.Length; ++i)
+            {
                 if (notes[i].Seconds < notes[i-1].Seconds) throw new ArgumentException("Unsorted chart");
+                if (Micros(notes[i].Seconds) == Micros(notes[i-1].Seconds))
+                    paired[i] = paired[i - 1] = true;
+            }
         }
 
         public bool InCountIn(double songSeconds) => Micros(songSeconds) < firstPlayable;
 
         public Judgment GetJudgment(int index) => results[index];
+        public bool IsPaired(int index) => paired[index];
 
         public bool Started(int index) => starts[index] != long.MinValue;
         public double StartTime(int index) => Started(index) ? starts[index] / 1000000.0 : notes[index].Seconds;
@@ -133,6 +145,7 @@ namespace WashingVR.Core
                 ++GoodCount;
             }
             LastJudgment = results[best];
+            earned += Weight(notes[best].Kind) * (LastJudgment == Judgment.Perfect ? 1000000L : 600000L);
             Row(notes[best].Kind).Record(nearest, perfect, good);
             if (nearest > perfect / 2)
             {

@@ -82,6 +82,8 @@ namespace WashingVR.Gameplay
             if (importedClip) Destroy(importedClip);
             importedClip = track.Local ? clip : null;
             loaded = track;
+            // Keep existing records for unaffected charts. Break charts now use weighted scores.
+            if (System.Array.Exists(chart, n => n.Kind == NoteKind.Break)) id += "\nbreak-weight-5";
             bestKey = "WashingVR.best." + Hash128.Compute(id);
             playback = new PulsePlayback(chart, song.Duration, !track.Local, track.Bpm);
             playback.Input.Scored += (zone, judgment, hand) =>
@@ -231,9 +233,10 @@ namespace WashingVR.Gameplay
                 if (session.GetJudgment(i) != Judgment.Pending) continue;
                 float progress = Mathf.Clamp01(1 - (float)remaining / settings.approachSeconds);
                 var note = chart[i];
-                if (note.Kind == NoteKind.Tap) view.Note(note.Zone, settings.radius, progress);
+                bool paired = session.IsPaired(i);
+                if (note.Kind == NoteKind.Tap) view.Note(note.Zone, settings.radius, progress, paired);
                 else view.Special(note, settings.radius, progress, session.Started(i),
-                    playback.Calibrated(now) - session.StartTime(i));
+                    playback.Calibrated(now) - session.StartTime(i), paired);
             }
         }
 

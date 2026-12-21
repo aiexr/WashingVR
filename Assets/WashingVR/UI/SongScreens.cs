@@ -129,7 +129,7 @@ namespace WashingVR.UI
                 Label(row.Great.ToString(), 29, y, 38, Paper);
                 Label(row.Good.ToString(), 149, y, 38, Aqua);
                 Label(row.Miss.ToString(), 259, y, 38, Coral);
-                Label(Percent(row.LostPercent(results.NoteCount)), 393, y, 29, Pearl);
+                Label(Percent(row.LostPercent), 393, y, 29, Pearl);
             }
             Label("Max combo    " + results.MaxCombo + " / " + results.NoteCount, 0, -264, 38, Aqua);
             Button("Back", 0, -381, 262, Back, true, 98);

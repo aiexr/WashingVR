@@ -91,15 +91,17 @@ namespace WashingVR.UI
                     TutorialPage();
                     break;
                 case Page.Notes:
-                    Label("Notes", 0, 363, 64, Pearl);
-                    Label("Touch", 0, 245, 44, Pearl);
-                    Label(xr ? "Tap the circle as the ring closes" : "Click the circle as the ring closes", 0, 185, 34, Pearl);
-                    Label("Hold", 0, 88, 44, Coral);
-                    Label("Stay on the two bars until the ring empties", 0, 28, 34, Pearl);
-                    Label("Slide", 0, -74, 44, Aqua);
-                    Label("Tap the head, wait one beat, then follow it", 0, -135, 34, Pearl);
-                    Label("Faster arrows mean a faster slide", 0, -193, 32, Paper);
-                    Button("Back", 0, -325, 220, Tutorial);
+                    Label("Notes", 0, 411, 64, Pearl);
+                    Label("Tap / Hold", 0, 304, 44, Vermilion);
+                    Label("Tap on the dot. Hold the bars until the ring empties.", 0, 246, 32, Pearl);
+                    Label("Touch / Slide", 0, 147, 44, NoteBlue);
+                    Label("Touch as the ring closes. For slides, tap the head,", 0, 89, 32, Pearl);
+                    Label("wait one beat and follow the arrows.", 0, 45, 32, Pearl);
+                    Label("Pair", 0, -47, 44, Gold);
+                    Label("Hit both yellow notes together.", 0, -102, 32, Pearl);
+                    Label("Break", 0, -194, 44, BreakOrange);
+                    Label("An orange diamond is worth five taps.", 0, -249, 32, Pearl);
+                    Button("Back", 0, -370, 220, Tutorial);
                     break;
                 case Page.Shortcuts:
                     Shortcuts();

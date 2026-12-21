@@ -128,15 +128,14 @@ namespace WashingVR.Rendering
             Face(r, 0, primary ? Vermilion : Pearl);
         }
 
-        public void Note(int zone, float r, float progress)
+        public void Note(int zone, float r, float progress, bool paired = false)
         {
             if (vertices.Count > 53000) return;
             float distance = r * (.38f + .62f * progress);
             Vector3 center = Radial(ZoneCrossing.CenterDegrees(zone)) * distance;
-            Color32 accent = zone % 2 == 0 ? Aqua : Vermilion;
             // Leave the center clear so the white target stays visible at impact.
             Arc(center, r * .113f, r * .056f, 0, 360, 36, Ink);
-            Arc(center, r * .105f, r * .040f, 0, 360, 36, accent);
+            Arc(center, r * .105f, r * .040f, 0, 360, 36, NoteColor(NoteKind.Tap, paired));
             Arc(center, r * .105f, r * .009f, 0, 360, 36, Pearl);
         }
 

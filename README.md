@@ -30,6 +30,8 @@ Line up either cursor with a record and squeeze the trigger. Choose **Play** or 
 | Trigger | Line up the cursor and squeeze the trigger. You can keep your hands close to you. |
 | Trigger + hit | Touch the dot with the trigger squeezed on that hand. |
 
+Red notes are taps or holds. Blue notes are touches or sliders. Start yellow notes together. An orange diamond marks a break worth five taps.
+
 For a slider, hit the head and wait one beat. Follow the moving circle with the same hand. The arrows show how fast it will travel. Keep the trigger down in either trigger mode.
 
 ![Two sliders with different travel times](Docs/sliders.gif)
