@@ -1,14 +1,14 @@
 using System;
 using UnityEngine;
 using WashingVR.Core;
+using Point2 = System.Numerics.Vector2;
 
 namespace WashingVR.Rendering
 {
     public sealed partial class OrbitView
     {
-        static Vector3 Position(TapNote note, float radius, float t)
+        static Vector3 Position(Point2 p, float radius)
         {
-            var p = note.Point(t);
             return new Vector3(p.X * radius, p.Y * radius, 0);
         }
 
@@ -23,16 +23,41 @@ namespace WashingVR.Rendering
 
         void Track(TapNote note, float r, float width, Color32 tint)
         {
-            int segments = note.Shape == SlideShape.Line ? 1 : note.Shape == SlideShape.Fold ? 2 : 48;
-            var point = Position(note, r, 0);
+            var point = Position(note.TrackVertex(0), r);
             Arc(point, width, width, 0, 360, 24, tint);
-            for (int i = 1; i <= segments; ++i)
+            Vector3 side = default;
+            for (int i = 1; i <= note.TrackSegments; ++i)
             {
-                var next = Position(note, r, (float)i / segments);
-                Stroke(point, next, width, tint);
-                Arc(next, width, width, 0, 360, i == segments ? 24 : 12, tint);
+                var next = Position(note.TrackVertex(i), r);
+                var edge = new Point2(point.y - next.y, next.x - point.x);
+                if (edge.LengthSquared() == 0) continue;
+                var normal = Point2.Normalize(edge);
+                if (i == 1) side = Position(normal, width);
+                var join = Position(normal, width);
+                var outgoing = join;
+                if (i < note.TrackSegments)
+                {
+                    var after = Position(note.TrackVertex(i + 1), r);
+                    var turn = new Point2(next.y - after.y, after.x - next.x);
+                    if (turn.LengthSquared() > 0)
+                    {
+                        turn = Point2.Normalize(turn);
+                        float dot = Point2.Dot(normal, turn);
+                        // Share a miter across adjacent strips. Cap hairpins
+                        // where the intersection would extend past the board.
+                        if (dot > -.5f) outgoing = join = Position(normal + turn, width / (1 + dot));
+                        else
+                        {
+                            Arc(next, width, width, 0, 360, 24, tint);
+                            outgoing = Position(turn, width);
+                        }
+                    }
+                }
+                Quad(point + side, point + side * -1, next + join, next + join * -1, tint, tint);
                 point = next;
+                side = outgoing;
             }
+            Arc(point, width, width, 0, 360, 24, tint);
         }
 
         void Slider(TapNote note, float r, double elapsed)
@@ -44,11 +69,13 @@ namespace WashingVR.Rendering
             // Arrows preview the path's actual speed during the waiting beat.
             const float spacing = .26f;
             float length = note.Length;
+            int pass = (int)(Math.Clamp(elapsed / note.Duration, 0, 1) * note.Spans);
+            bool reverse = (Math.Min(pass, note.Spans - 1) & 1) != 0;
             for (float d = note.ArrowOffset(elapsed, spacing); d < length - .06f; d += spacing)
             {
                 if (d <= .1f) continue;
-                var tip = Position(note, r, d / length);
-                var tail = Position(note, r, (d - .048f) / length);
+                var tip = Position(note.TrackPoint(d / length, reverse), r);
+                var tail = Position(note.TrackPoint((d - .048f) / length, reverse), r);
                 var side = new Vector3(tip.y - tail.y, tail.x - tip.x, 0);
                 float width = .013f * r;
                 Arc(tip, width, width, 0, 360, 10, Pearl);
@@ -70,7 +97,7 @@ namespace WashingVR.Rendering
             Color32 color = slide ? Cyan : hold ? Rose : note.Kind == NoteKind.Break ? Amber : Mint;
             float t = started ? (float)Math.Clamp((elapsed - note.Delay) / note.Duration, 0, 1) : 0;
             if (slide) Slider(note, r, elapsed - note.Delay);
-            var point = Position(note, r, t);
+            var point = Position(note.Point(t), r);
             Arc(point, r * .123f, r * .123f, 0, 360, 36, Ink, Pearl);
             Arc(point, r * .112f, r * .112f, 0, 360, 36, Ink, color);
             Arc(point, r * .121f, r * .012f, 0, 360, 36, Pearl);

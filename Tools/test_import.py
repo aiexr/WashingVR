@@ -66,10 +66,12 @@ class AstroImport(unittest.TestCase):
         audio = ROOT / "Assets/WashingVR/Resources/WashingVR/Pulse.wav"
         header = "osu file format v14\n[General]\nAudioFilename: Pulse.wav\n"
         mapfile = self.root / "demo.osu"
-        standard = header + "Mode: 0\n[Metadata]\nTitle: Demo\nVersion: Normal\n[HitObjects]\n200,190,1500,1,0"
+        standard = (header + "Mode: 0\n[Metadata]\nTitle: Demo\nVersion: Normal\n"
+                    "[TimingPoints]\n0,500,4,0,0,90,1,0\n[HitObjects]\n200,190,1500,1,0\n"
+                    "256,192,2000,2,0,B|320:48|448:192,2,245")
         mapfile.write_text(standard, encoding="utf-8")
         shutil.copy(audio, self.root)
-        self.convert(mapfile)
+        self.assertIn("(2 notes)", self.convert(mapfile).stdout)
         self.assertTrue((self.output / "Demo [Normal]/audio.wav").is_file())
         pack = self.root / "demo.osz"
         with zipfile.ZipFile(pack, "w") as archive:

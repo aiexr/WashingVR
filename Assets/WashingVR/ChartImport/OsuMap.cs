@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Numerics;
 using WashingVR.Core;
 
 namespace WashingVR.ChartImport
@@ -95,33 +96,28 @@ namespace WashingVR.ChartImport
             int type = Integer(parts[3]) & 139;
             double time = ms / 1000;
             if (time < 0 || time > 3600) throw new FormatException("Unsupported hit time.");
-            int zone = Sector(x, y);
             if (mode == 3)
             {
                 int lane = Math.Clamp((int)Math.Floor(x * keys / 512), 0, keys - 1);
                 // Spread columns left to right around the ring, starting at the bottom left.
-                zone = (4 + (int)((lane + .5) * 8 / keys)) % 8;
+                int zone = (4 + (int)((lane + .5) * 8 / keys)) % 8;
                 if (type == 128 && parts.Length >= 6)
                     return new TapNote(zone, time, NoteKind.Hold, (Number(parts[5].Split(':')[0]) - ms) / 1000);
                 if (type == 1) return new TapNote(zone, time);
             }
             else
             {
-                if (type == 1)
-                {
-                    double distance = Math.Sqrt((x-256)*(x-256) + (y-192)*(y-192));
-                    if (distance < 40) return new TapNote(24, time, NoteKind.Touch);
-                    if (distance < 113) return new TapNote(16 + zone, time, NoteKind.Touch);
-                    return new TapNote(zone, time);
-                }
+                double distance = Math.Sqrt((x-256)*(x-256) + (y-192)*(y-192));
+                int zone = distance < 40 ? 24 : Sector(x, y) + (distance < 113 ? 16 : 0);
+                if (type == 1) return new TapNote(zone, time, zone >= 8 ? NoteKind.Touch : NoteKind.Tap);
                 if (type == 8 && parts.Length >= 6)
                     return new TapNote(24, time, NoteKind.TouchHold, (Number(parts[5]) - ms) / 1000);
-                if (type == 2 && parts.Length >= 8) return Slider(parts, ms, zone);
+                if (type == 2 && parts.Length >= 8) return Slider(parts, ms, zone, new Vector2((float)x, (float)y));
             }
             throw new FormatException("Unsupported object for this mode.");
         }
 
-        TapNote Slider(string[] parts, double ms, int zone)
+        TapNote Slider(string[] parts, double ms, int zone, Vector2 head)
         {
             while (timingIndex < timing.Count && timing[timingIndex].time <= ms)
             {
@@ -134,14 +130,14 @@ namespace WashingVR.ChartImport
             double length = Number(parts[7]);
             if (beat <= 0 || spans < 1 || length <= 0) throw new FormatException("Invalid slider timing.");
             double duration = length * spans * beat / (100 * multiplier * speed);
-            string[] end = parts[5].Substring(parts[5].LastIndexOf('|') + 1).Split(':');
-            if (end.Length != 2) throw new FormatException("Missing slider endpoint.");
-            int target = Sector(Number(end[0]), Number(end[1]));
-            // Reserve one beat for the head while preserving the original end.
-            // A return or short slide has no single playable outward trace.
-            if (spans != 1 || duration < beat + 120 || zone == target)
-                return new TapNote(zone, ms / 1000, NoteKind.Hold, duration / 1000);
-            return new TapNote(zone, ms / 1000, NoteKind.Slide, (duration - beat) / 1000, target, beat / 1000);
+            // Reserve a beat for the head, keeping the mapped finish on the song clock.
+            var target = new TapNote(zone, ms / 1000, zone >= 8 ? NoteKind.Touch : NoteKind.Tap);
+            var path = OsuSlider.Flatten(head, parts[5], (float)length, target.Point(0));
+            var route = new SlideRoute(path, spans);
+            if (duration - beat < 120 * spans || route.Length < .25f)
+                return new TapNote(zone, ms / 1000, zone >= 8 ? NoteKind.TouchHold : NoteKind.Hold, duration / 1000);
+            return new TapNote(zone, ms / 1000, NoteKind.Slide, (duration - beat) / 1000,
+                delay: beat / 1000, route: route);
         }
     }
 }

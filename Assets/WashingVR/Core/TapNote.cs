@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Numerics;
 
@@ -13,11 +14,15 @@ namespace WashingVR.Core
         public readonly double Seconds, Duration, Delay;
         public readonly NoteKind Kind;
         public readonly SlideShape Shape;
-        public bool Screen => Kind == NoteKind.Touch || Kind == NoteKind.TouchHold;
+        readonly SlideRoute? route;
+        public bool Screen => Kind == NoteKind.Touch || Kind == NoteKind.TouchHold ||
+            (route != null && Zone >= 8);
+        public int Spans => route?.Spans ?? 1;
+        public int TrackSegments => route?.Segments ?? (Shape == SlideShape.Line ? 1 : Shape == SlideShape.Fold ? 2 : 48);
         public double End => Seconds + Delay + Duration;
 
         public TapNote(int zone, double seconds, NoteKind kind = NoteKind.Tap, double duration = 0,
-            int endZone = 0, double delay = 0, SlideShape shape = SlideShape.Line)
+            int endZone = 0, double delay = 0, SlideShape shape = SlideShape.Line, SlideRoute? route = null)
         {
             Zone = zone;
             Seconds = seconds;
@@ -26,6 +31,8 @@ namespace WashingVR.Core
             EndZone = endZone;
             Delay = delay;
             Shape = shape;
+            this.route = route;
+            if (route != null && kind != NoteKind.Slide) throw new ArgumentException(nameof(route));
             if (Screen ? zone < 8 || zone >= 48 : (uint)zone >= 8)
                 throw new ArgumentOutOfRangeException(nameof(zone));
             if (!(seconds >= 0 && End < double.PositiveInfinity))
@@ -47,11 +54,25 @@ namespace WashingVR.Core
         int Sweep => Shape == SlideShape.Clockwise ?
             (EndZone - Zone + 7) % 8 + 1 : -((Zone - EndZone + 7) % 8 + 1);
 
-        public float Length => Shape == SlideShape.Line ? Vector2.Distance(Polar(Zone, 1), Polar(EndZone, 1)) :
+        public float Length => route != null ? route.Length : Shape == SlideShape.Line ? Vector2.Distance(Polar(Zone, 1), Polar(EndZone, 1)) :
             Shape == SlideShape.Fold ? 2 : Math.Abs(Sweep) * (float)Math.PI / 4;
 
         public Vector2 Point(float progress)
         {
+            if (route != null)
+            {
+                float span = Math.Clamp(progress, 0, 1) * Spans;
+                int pass = Math.Min((int)span, Spans - 1);
+                return TrackPoint(span - pass, (pass & 1) != 0);
+            }
+            return TrackPoint(progress);
+        }
+
+        public Vector2 TrackVertex(int index) => route?.Vertex(index) ?? TrackPoint((float)index / TrackSegments);
+
+        public Vector2 TrackPoint(float progress, bool reverse = false)
+        {
+            if (route != null) return route.Point(reverse ? 1 - progress : progress);
             int index = Zone % 8;
             switch (Zone / 8)
             {
@@ -71,6 +92,6 @@ namespace WashingVR.Core
         }
 
         public float ArrowOffset(double elapsed, float spacing) =>
-            (float)((elapsed * Length / Duration % spacing + spacing) % spacing);
+            (float)((elapsed * Length * Spans / Duration % spacing + spacing) % spacing);
     }
 }
