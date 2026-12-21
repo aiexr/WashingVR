@@ -8,18 +8,18 @@ namespace WashingVR.Gameplay
     {
         readonly TapNote[] chart;
         readonly double duration;
-        readonly bool bundled;
+        readonly int bpm;
         double latency;
         public StrikeInput Input { get; } = new StrikeInput();
         public int FirstPending { get; private set; }
         public int BeatsLeft { get; private set; }
         public bool Active => Input.Session != null;
 
-        public PulsePlayback(TapNote[] chart, double duration, bool bundled)
+        public PulsePlayback(TapNote[] chart, double duration, bool bundled, int bpm = 120)
         {
             this.chart = chart;
             this.duration = duration;
-            this.bundled = bundled;
+            this.bpm = bundled ? bpm : 0;
         }
 
         public void Begin(double perfect, double good, double latencySeconds, TapMode mode = TapMode.Hit)
@@ -46,9 +46,9 @@ namespace WashingVR.Gameplay
             while (FirstPending < chart.Length && session.GetJudgment(FirstPending) != Judgment.Pending)
                 ++FirstPending;
 
-            // The four half-second bells are part of Pulse's PCM, not the scheduling lead-in.
-            BeatsLeft = bundled && seconds >= 0 && seconds < 2 && FirstPending == 0
-                ? 4 - (int)(seconds * 2) : 0;
+            // All bundled tracks open with four audible beats after the scheduling lead-in.
+            double beats = seconds * bpm / 60;
+            BeatsLeft = bpm > 0 && beats >= 0 && beats < 4 && FirstPending == 0 ? 4 - (int)beats : 0;
             if (seconds < duration || !session.Complete) return null;
             Stop();
             return session;

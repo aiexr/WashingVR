@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
 using WashingVR.Audio;
 using WashingVR.ChartImport;
@@ -31,42 +32,67 @@ namespace WashingVR.Gameplay
         Vector3 origin;
         Quaternion facing;
 
+        AudioSource source;
         AudioClip importedClip;
-        bool importFailed;
+        SongEntry loaded;
+        string bestKey;
 
-        AudioClip LoadTrack()
+        bool LoadTrack(SongEntry track)
         {
-            try
+            if (track == loaded) return true;
+            AudioClip clip;
+            string id;
+            if (track.Local)
             {
-                var local = LocalSong.Load(System.IO.Path.Combine(Application.persistentDataPath, "Import"));
-                if (local != null)
+                AudioClip candidate = null;
+                try
                 {
-                    importedClip = AudioClip.Create("Local", local.Samples.Length / local.Channels,
+                    var local = LocalSong.Load(track.Folder);
+                    if (local == null) return false;
+                    candidate = AudioClip.Create("Local", local.Samples.Length / local.Channels,
                         local.Channels, local.Rate, false);
-                    if (importedClip && importedClip.SetData(local.Samples, 0))
-                    {
-                        chart = local.Notes;
-                        return importedClip;
-                    }
-                    throw new System.FormatException("Unable to create the local audio clip.");
+                    if (!candidate || !candidate.SetData(local.Samples, 0))
+                        throw new System.FormatException("Unable to create local clip.");
+                    clip = candidate;
+                    chart = local.Notes;
+                    id = track.Folder + "\n" + local.ChartBody;
+                }
+                catch (System.Exception e) when (e is System.FormatException || e is System.IO.IOException ||
+                    e is System.UnauthorizedAccessException || e is System.ArgumentException)
+                {
+                    if (candidate) Destroy(candidate);
+                    Debug.LogWarning("Unable to read chart.txt or audio.wav.");
+                    return false;
                 }
             }
-            catch (System.Exception e) when (e is System.FormatException || e is System.IO.IOException ||
-                e is System.UnauthorizedAccessException || e is System.ArgumentException)
+            else
             {
-                Debug.LogWarning("Local import skipped. " + e.Message);
-                importFailed = true;
+                string path = "WashingVR/" + track.Title;
+                string body = Resources.Load<TextAsset>(path + "Chart").text;
+                chart = SimaiChart.Parse(body);
+                clip = Resources.Load<AudioClip>(path);
+                id = path + "\n" + body;
             }
-            chart = SimaiChart.Parse(Resources.Load<TextAsset>("WashingVR/PulseChart").text);
-            return Resources.Load<AudioClip>("WashingVR/Pulse");
+
+            source.Stop();
+            song = new SongClock(source, clip);
+            if (importedClip) Destroy(importedClip);
+            importedClip = track.Local ? clip : null;
+            loaded = track;
+            bestKey = "WashingVR.best." + Hash128.Compute(id);
+            playback = new PulsePlayback(chart, song.Duration, !track.Local, track.Bpm);
+            playback.Input.Scored += (zone, judgment, hand) =>
+            {
+                if (zone < 8) view.Flash(zone, judgment);
+                if ((uint)hand < hands.Length) hands[hand].Pulse();
+            };
+            return true;
         }
 
         void Awake()
         {
             settings.Load();
-            var clip = LoadTrack();
-            song = new SongClock(gameObject.AddComponent<AudioSource>(), clip);
-            playback = new PulsePlayback(chart, song.Duration, clip != importedClip);
+            source = gameObject.AddComponent<AudioSource>();
             head = new GameObject("Viewer", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
             head.tag = "MainCamera";
             head.transform.SetParent(transform, false);
@@ -76,15 +102,12 @@ namespace WashingVR.Gameplay
             head.fieldOfView = 100;
             controls = new PlayerControls(head);
             controls.PreviewTap += (zone, time) => playback.Input.PreviewTap(zone, playback.Calibrated(song.AtInput(time)));
-            playback.Input.Scored += (zone, judgment, hand) =>
-            {
-                view.Flash(zone, judgment);
-                if (hand >= 0) hands[hand].Pulse();
-            };
             for (int i = 0; i < 2; ++i)
             {
                 int hand = i;
                 hands[i] = new HandInput(i == 1);
+                hands[i].BindTap(controls.Layout.Path(i == 0 ? ControlDevice.Left : ControlDevice.Right,
+                    ControlLayout.HandTap));
                 hands[i].TriggerChanged += (pressed, position, time) =>
                 {
                     if (!playback.Active) return;
@@ -98,11 +121,16 @@ namespace WashingVR.Gameplay
             board.SetParent(transform, false);
             view = new OrbitView(board);
             booth = new ArcadeBooth(transform, board);
-            hud = new OrbitHud(board, head, clip == importedClip, importFailed);
+            var songs = SongEntry.Discover(System.IO.Path.Combine(Application.persistentDataPath, "Import"));
+            hud = new OrbitHud(board, head, songs, controls.Layout);
+            LoadTrack(hud.Track);
+            hud.Play += Begin;
+            hud.ChangeMode += NextMode;
+            hud.ChangeLights += ToggleLights;
+            hud.BindingsChanged += device => controls.SaveBindings(device, hands);
             mode = (TapMode)Mathf.Clamp(PlayerPrefs.GetInt(ModeKey, 0), 0, (int)TapMode.TriggerAndHit);
-            hud.Mode(mode);
             movingLights = PlayerPrefs.GetInt(LightsKey, 1) != 0;
-            hud.Lights(movingLights);
+            hud.Settings(mode, movingLights);
             Center();
         }
 
@@ -155,10 +183,15 @@ namespace WashingVR.Gameplay
                 adjusted = false;
             }
             ClearFeedback();
+            if (!LoadTrack(hud.Track))
+            {
+                hud.AudioUnavailable("Import failed");
+                return;
+            }
             if (!song.TryStart())
             {
                 playback.Stop();
-                hud.AudioUnavailable();
+                hud.AudioUnavailable("Audio unavailable");
                 return;
             }
             playback.Begin(settings.perfectMs * .001, settings.goodMs * .001, settings.latencyMs * .001, mode);
@@ -185,8 +218,99 @@ namespace WashingVR.Gameplay
                 if (remaining > settings.approachSeconds) break;
                 if (session.GetJudgment(i) != Judgment.Pending) continue;
                 float progress = Mathf.Clamp01(1 - (float)remaining / settings.approachSeconds);
-                view.Note(chart[i].Zone, settings.radius, progress);
+                var note = chart[i];
+                if (note.Kind == NoteKind.Tap) view.Note(note.Zone, settings.radius, progress);
+                else view.Special(note, settings.radius, progress, session.Started(i),
+                    playback.Calibrated(now) - session.StartTime(i));
             }
+        }
+
+        void NextMode()
+        {
+            mode = (TapMode)(((int)mode + 1) % 3);
+            PlayerPrefs.SetInt(ModeKey, (int)mode);
+            PlayerPrefs.Save();
+            hud.Settings(mode, movingLights);
+        }
+
+        void ToggleLights()
+        {
+            movingLights = !movingLights;
+            PlayerPrefs.SetInt(LightsKey, movingLights ? 1 : 0);
+            PlayerPrefs.Save();
+            hud.Settings(mode, movingLights);
+        }
+
+        bool PointerPosition(Mouse mouse, out Vector3 p)
+        {
+            var ray = head.ScreenPointToRay(mouse.position.ReadValue());
+            var board = view.Root;
+            var plane = new Plane(board.forward, board.position - board.forward * .006f);
+            if (plane.Raycast(ray, out float distance))
+            {
+                p = board.InverseTransformPoint(ray.GetPoint(distance));
+                return true;
+            }
+            p = default;
+            return false;
+        }
+
+        // Menu navigation remains available even after changing every song binding.
+        // An assignment or a button click consumes the whole frame.
+        bool MenuInput()
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !hud.Browsing)
+            {
+                hud.Back();
+                return true;
+            }
+            if (!hud.Capturing && keyboard != null)
+            {
+                if (hud.Browsing && keyboard.pageUpKey.wasPressedThisFrame) { hud.Browse(-1); return true; }
+                if (hud.Browsing && keyboard.pageDownKey.wasPressedThisFrame) { hud.Browse(1); return true; }
+                if (keyboard.f1Key.wasPressedThisFrame) { hud.Tutorial(); return true; }
+                if (keyboard.f2Key.wasPressedThisFrame) { hud.Controls(); return true; }
+                if (keyboard.tabKey.wasPressedThisFrame) { hud.Tab(); return true; }
+                if (keyboard.enterKey.wasPressedThisFrame) { hud.Confirm(); return true; }
+            }
+
+            float scale = 500 / settings.radius;
+            int hover = -1;
+            for (int hand = 0; hand < 2; hand++)
+            {
+                if (!hands[hand].Tracked) continue;
+                Vector3 p = ToBoard(hands[hand].Position);
+                int hit = hud.Hit(p.x * scale, p.y * scale);
+                if (hit < 0) continue;
+                hover = hit;
+                if (PlayerControls.Pressed(hand, "triggerPressed"))
+                {
+                    hud.Select(hit);
+                    return true;
+                }
+            }
+            var mouse = Mouse.current;
+            if (mouse != null)
+            {
+                if (PointerPosition(mouse, out var p))
+                {
+                    int hit = hud.Hit(p.x * scale, p.y * scale);
+                    if (hit >= 0 && mouse.leftButton.wasPressedThisFrame)
+                    {
+                        hud.Select(hit);
+                        return true;
+                    }
+                    if (mouse.delta.ReadValue().sqrMagnitude > 0) hud.Hover(hit);
+                }
+            }
+            if (hover >= 0) hud.Hover(hover);
+            if (hud.Capturing)
+            {
+                hud.Capture(PlayerControls.Capture(hud.Target), Time.unscaledDeltaTime);
+                return true;
+            }
+            return hud.InMenu;
         }
 
         void LateUpdate()
@@ -197,46 +321,52 @@ namespace WashingVR.Gameplay
                 centered = true;
                 Center();
             }
-            if (controls.Center) Center();
-            else if (controls.Start) Begin();
-            else if (!playback.Active) Adjust();
-
-            if (!playback.Active && controls.NextMode)
+            if (playback.Active || !MenuInput())
             {
-                mode = (TapMode)(((int)mode + 1) % 3);
-                PlayerPrefs.SetInt(ModeKey, (int)mode);
-                PlayerPrefs.Save();
-                hud.Mode(mode);
-            }
+                if (controls.Center) Center();
+                else if (controls.Start) Begin();
+                else if (!playback.Active) Adjust();
 
-            if (controls.ToggleLights)
-            {
-                movingLights = !movingLights;
-                PlayerPrefs.SetInt(LightsKey, movingLights ? 1 : 0);
-                PlayerPrefs.Save();
-                hud.Lights(movingLights);
+                if (!playback.Active && controls.NextMode) NextMode();
+                if (controls.ToggleLights) ToggleLights();
             }
 
             // Resolve input before building the mesh so flashes and HUD share this frame.
             double now = playback.Active ? song.Seconds : 0;
-            // One sweep per four beats of Pulse. Local tracks have no fixed tempo.
+            // One sweep per four beats. Local tracks have no fixed tempo.
             if (movingLights)
-                lightPhase = playback.Active && !importedClip && now >= 0
-                    ? (float)(now * .5 % 1)
+                lightPhase = playback.Active && !loaded.Local && now >= 0
+                    ? (float)(now * loaded.Bpm / 240 % 1)
                     : Mathf.Repeat(lightPhase + Time.unscaledDeltaTime * .24f, 1);
             booth.Lights(movingLights, lightPhase);
             if (playback.Active)
             {
+                for (int hand = 0; hand < hands.Length; ++hand)
+                    if (!hands[hand].Tracked) playback.Input.LostTracking(hand);
+                var mouse = Mouse.current;
+                if (mouse != null && PointerPosition(mouse, out var p))
+                    playback.Input.Pointer(p.x / settings.radius, p.y / settings.radius,
+                        mouse.leftButton.isPressed, playback.Calibrated(now));
+                else playback.Input.Pointer(0, 0, false, playback.Calibrated(now));
                 var results = playback.Advance(now);
-                if (results != null) hud.Results(results);
+                if (results != null)
+                {
+                    int previous = PlayerPrefs.GetInt(bestKey, -1);
+                    if (results.Score > previous)
+                    {
+                        PlayerPrefs.SetInt(bestKey, results.Score);
+                        PlayerPrefs.Save();
+                    }
+                    hud.Results(results, previous);
+                }
                 else hud.Update(playback.Input.Session, now, playback.BeatsLeft);
             }
-            view.Begin(settings.radius);
+            view.Begin(settings.radius, playback.Active, hud.ShowDots);
             if (playback.Active) DrawNotes(now);
+            else hud.DrawMenu(view, settings.radius);
             for (int hand = 0; hand < 2; ++hand)
             {
-                if (hands[hand].Tracked) view.Hand(hand, ToBoard(hands[hand].Position), mode == TapMode.Trigger);
-                else playback.Input.LostTracking(hand);
+                if (hands[hand].Tracked) view.Hand(hand, ToBoard(hands[hand].Position), !playback.Active || mode == TapMode.Trigger);
             }
             view.Submit();
         }

@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using WashingVR.Core;
+using WashingVR.Gameplay;
+using WashingVR.Rendering;
+
+namespace WashingVR.UI
+{
+    // All menu positions use the HUD's 500 units per board radius. The same
+    // rectangles drive the labels, drawn faces and pointer hit tests.
+    public sealed partial class OrbitHud
+    {
+        enum Page { Lobby, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Playing, Results, Details }
+        readonly List<Text> lines = new List<Text>();
+        readonly List<(int x, int y, int width, int height, bool primary, bool sleeve, Action select)> buttons =
+            new List<(int, int, int, int, bool, bool, Action)>();
+        Page page;
+        TapSession results;
+        ControlDevice device;
+        bool dots;
+        string error;
+        int previousBest;
+        int line, focus, slot;
+        float timeout;
+        string actionName;
+
+        public event Action Play, ChangeMode, ChangeLights;
+        public event Action<ControlDevice> BindingsChanged;
+        public bool Browsing => page == Page.Lobby;
+        public bool ShowDots => page == Page.Playing || page == Page.Tutorial;
+        public bool InMenu => page != Page.Playing && page != Page.Lobby && page != Page.Results;
+        public bool Capturing => page == Page.Capture;
+        public ControlDevice Target => device;
+        string ModeName => mode == TapMode.Hit ? "Hit" : mode == TapMode.Trigger ? "Trigger" : "Trigger + hit";
+
+        public void Settings(TapMode selected, bool moving)
+        {
+            mode = selected;
+            movingLights = moving;
+            if (page == Page.Controls || page == Page.Lobby) Show(page);
+        }
+
+        void Label(string caption, int x, int y, int size, Color color)
+        {
+            if (line == lines.Count) lines.Add(Line("Menu", y, size, color));
+            var text = lines[line++];
+            text.rectTransform.anchoredPosition = new Vector2(x, y);
+            text.font = size >= 36 ? display : labels;
+            text.rectTransform.sizeDelta = new Vector2(1400, Math.Max(120, size * 2));
+            text.fontSize = size;
+            text.color = color;
+            text.text = caption;
+        }
+
+        void Button(string caption, int x, int y, int width, Action select, bool primary = false, int height = 86)
+        {
+            buttons.Add((x, y, width, height, primary, false, select));
+            Label(caption, x, y, primary ? 52 : 40, primary ? new Color32(5, 30, 51, 255) : Color.white);
+        }
+
+        void Show(Page next)
+        {
+            page = next;
+            foreach (var text in lines) text.text = "";
+            buttons.Clear();
+            line = 0;
+            focus = -1;
+            switch (page)
+            {
+                case Page.Lobby:
+                    SongSelect();
+                    break;
+                case Page.Results:
+                    Scorecard();
+                    break;
+                case Page.Details:
+                    Breakdown();
+                    break;
+                case Page.Tutorial:
+                    TutorialPage();
+                    break;
+                case Page.Notes:
+                    Label("Notes", 0, 363, 64, Color.white);
+                    Label("Touch", 0, 245, 44, Mint);
+                    Label(xr ? "Tap the circle as the ring closes" : "Click the circle as the ring closes", 0, 185, 34, Color.white);
+                    Label("Hold", 0, 88, 44, Pink);
+                    Label("Stay on the two bars until the ring empties", 0, 28, 34, Color.white);
+                    Label("Slide", 0, -74, 44, Blue);
+                    Label("Tap the head, wait one beat, then follow it", 0, -135, 34, Color.white);
+                    Label("Faster arrows mean a faster slide", 0, -193, 32, Blue);
+                    Button("Back", 0, -325, 220, Tutorial);
+                    break;
+                case Page.Shortcuts:
+                    Shortcuts();
+                    break;
+                case Page.Controls:
+                    EditPage();
+                    break;
+                case Page.Capture:
+                    Label(actionName, 0, 155, 62, Color.white);
+                    Label(device == ControlDevice.Keyboard ? "Press a letter, number or Space" :
+                        "Press a button on the " + (device == ControlDevice.Left ? "left" : "right") + " hand",
+                        0, 50, 34, Mint);
+                    Label("Assigned buttons swap actions", 0, -20, 32, Gold);
+                    Button("Cancel", 0, -172, 268, Back);
+                    break;
+                case Page.Reset:
+                    Label("Restore defaults?", 0, 106, 56, Color.white);
+                    Label(device == ControlDevice.Keyboard ? "All keyboard shortcuts and dots" :
+                        device + " controller only", 0, 20, 34, Mint);
+                    Button("Cancel", -150, -125, 270, Back);
+                    Button("Reset", 150, -125, 270, () => { bindings.Reset(device); Save(); });
+                    break;
+            }
+        }
+
+        public void Tutorial() => Show(Page.Tutorial);
+
+        public void Controls()
+        {
+            device = xr ? ControlDevice.Right : ControlDevice.Keyboard;
+            dots = false;
+            Show(Page.Controls);
+        }
+
+        public void Back() => Show(page == Page.Capture || page == Page.Reset ? Page.Controls :
+            page == Page.Details ? Page.Results : page == Page.Notes ? Page.Tutorial : Page.Lobby);
+
+        void TutorialPage()
+        {
+            Label(xr ? ModeName : "Tap the beat", 0, 225, 66, Color.white);
+            Label("Match the arc to the dot", 0, 120, 42, Gold);
+            if (xr)
+            {
+                if (mode == TapMode.Hit)
+                    Label("Touch the dot, then pull back", 0, 28, 34, Mint);
+                else
+                {
+                    Label(Hands(ControlLayout.HandTap), 0, 32, 38, Mint);
+                    Label(mode == TapMode.Trigger ? "Aim from any distance and press" :
+                        "Hold while touching the dot", 0, -32, 34, Color.white);
+                }
+                Label(mode == TapMode.Hit ? "Trace the ring to slide" : "Keep holding to slide", 0, -105, 34, Color.white);
+            }
+            else
+            {
+                Label("Clockwise from the top right", 0, 20, 34, Color.white);
+                var keys = new string[8];
+                for (int i = 0; i < 8; ++i) keys[i] = Key(ControlLayout.FirstDot + i);
+                Label(string.Join("  ", keys), 0, -68, 42, Mint);
+            }
+            Button("Back", -235, -240, 180, Back);
+            Button("Notes", -28, -240, 200, () => Show(Page.Notes));
+            Button("Shortcuts", 213, -240, 246, () => Show(Page.Shortcuts));
+        }
+
+        string Key(int index) => bindings.Label(ControlDevice.Keyboard, index);
+        string Hands(int index) => "L  " + bindings.Label(ControlDevice.Left, index) +
+            "     R  " + bindings.Label(ControlDevice.Right, index);
+
+        void Shortcuts()
+        {
+            Label("Shortcuts", 0, 310, 58, Color.white);
+            void Row(int y, string name, string binding)
+            {
+                Label(name, -166, y, 36, Color.white);
+                Label(binding, 150, y, 34, Mint);
+            }
+            Row(202, "Play / retry", xr ? "Right " + bindings.Label(ControlDevice.Right, ControlLayout.HandShortcut) : Key(ControlLayout.Play));
+            Row(130, "Center", xr ? "Left " + bindings.Label(ControlDevice.Left, ControlLayout.HandShortcut) : Key(ControlLayout.Center));
+            Row(58, "Mode", xr ? Hands(ControlLayout.HandMode) : Key(ControlLayout.Mode));
+            Row(-14, "Lights", xr ? Hands(ControlLayout.HandLights) : Key(ControlLayout.Lights));
+            Row(-86, "Reach / height", xr ? "Left stick" : "Arrow keys");
+            if (xr) Row(-158, "Size / speed", "Right stick");
+            Button("Done", -127, -286, 216, Back);
+            Button("Edit", 127, -286, 216, Controls);
+        }
+
+        void EditPage()
+        {
+            Label("Controls", 0, 353, 54, Color.white);
+            Button(ModeName, -150, 252, 298, ChangeMode);
+            Button(movingLights ? "Moving lights" : "Steady lights", 160, 252, 280, ChangeLights);
+            string tab = xr ? device + " hand" : dots ? "Dots" : "Keyboard";
+            Button("<   " + tab + "   >", 0, 142, 484, () =>
+            {
+                if (xr) device = device == ControlDevice.Left ? ControlDevice.Right : ControlDevice.Left;
+                else dots = !dots;
+                Show(Page.Controls);
+            });
+            string[] actions = xr ? new[] { device == ControlDevice.Left ? "Center" : "Play / retry", "Mode", "Lights", "Tap" }
+                : new[] { "Play / retry", "Center", "Mode", "Lights" };
+            for (int i = 0; i < (dots ? 8 : 4); i++)
+            {
+                int id = dots ? ControlLayout.FirstDot + i : i;
+                int y = 38 - (i % 4) * 87;
+                string name = dots ? "Dot " + (i + 1) : actions[i];
+                int x = dots ? (i < 4 ? -167 : 167) : 0;
+                if (!dots) Label(name, -156, y, 38, Color.white);
+                string caption = (dots ? name + "    " : "") + bindings.Label(device, id);
+                Button(caption, dots ? x : 154, y, 298, () =>
+                {
+                    actionName = name;
+                    slot = id;
+                    timeout = 10;
+                    Show(Page.Capture);
+                }, height: 74);
+            }
+            Button("Done", -125, -333, 222, Back);
+            Button("Reset", 125, -333, 222, () => Show(Page.Reset));
+        }
+
+        public void Capture(string control, float elapsed)
+        {
+            if (!Capturing) return;
+            if (control != null && bindings.Assign(device, slot, control)) Save();
+            else if ((timeout -= elapsed) <= 0) Back();
+        }
+
+        void Save()
+        {
+            BindingsChanged?.Invoke(device);
+            Show(Page.Controls);
+        }
+
+        public int Hit(float x, float y)
+        {
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                var b = buttons[i];
+                if (Math.Abs(x - b.x) <= b.width / 2 && Math.Abs(y - b.y) <= b.height / 2) return i;
+            }
+            return -1;
+        }
+
+        public void Hover(int index) => focus = index;
+        public void Tab() => focus = (focus + 1) % buttons.Count;
+        public void Select(int index) => buttons[index].select?.Invoke();
+        public void Confirm() => Select(Math.Max(0, focus));
+
+        public void DrawMenu(OrbitView view, float radius)
+        {
+            float scale = radius / 500;
+            if (page == Page.Lobby) DrawSelection(view, scale);
+            if (page == Page.Results) DrawScorecard(view, scale);
+            if (page == Page.Details) DrawTable(view, scale);
+            if (page == Page.Tutorial)
+                view.Note(0, radius, .50f + .50f * Mathf.Min(1, Mathf.Repeat(Time.unscaledTime * .65f, 1) * 1.4f));
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                var b = buttons[i];
+                if (b.sleeve) continue; // Record sleeves have their own focus border.
+                view.MenuButton(scale, b.x, b.y, b.width, b.height, b.primary, i == focus);
+            }
+        }
+    }
+}

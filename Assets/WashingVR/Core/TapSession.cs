@@ -1,23 +1,9 @@
 using System;
+using System.Numerics;
 
 namespace WashingVR.Core
 {
     public enum Judgment { Pending, Perfect, Good, Miss }
-
-    public readonly struct TapNote
-    {
-        public readonly int Zone;
-        public readonly double Seconds;
-
-        public TapNote(int zone, double seconds)
-        {
-            if ((uint)zone >= 8) throw new ArgumentOutOfRangeException(nameof(zone));
-            if (!(seconds >= 0 && seconds < double.PositiveInfinity))
-                throw new ArgumentOutOfRangeException(nameof(seconds));
-            Zone = zone;
-            Seconds = seconds;
-        }
-    }
 
     // All arithmetic at judgment boundaries uses integer microseconds. Callers
     // provide song-relative input timestamps, never a rendered frame number.
@@ -31,10 +17,29 @@ namespace WashingVR.Core
 
         public Judgment LastJudgment { get; private set; }
         public int Combo { get; private set; }
+        public int MaxCombo { get; private set; }
+        public int Fast { get; private set; }
+        public int Late { get; private set; }
+        public int NoteCount => notes.Length;
+        readonly TimingRow[] rows = new TimingRow[6];
+        public TimingRow Row(NoteKind kind) => rows[(int)kind];
+        public bool UsesCenter { get; }
+        bool HasScreenNotes { get; }
+        // Left hand, right hand and desktop pointer each own at most one trace.
+        sealed class Trace
+        {
+            public int Index = -1;
+            public long Hit, LastContact;
+        }
+        readonly Trace[] traces = { new Trace(), new Trace(), new Trace() };
+        readonly long[] starts;
+        int expiry;
         public int PerfectCount { get; private set; }
         public int GoodCount { get; private set; }
         public int MissCount { get; private set; }
         public int Score => (int)((PerfectCount * 1000000L + GoodCount * 600000L) / notes.Length);
+        public string Rank => Score >= 1000000 ? "SSS" : Score >= 980000 ? "SS" :
+            Score >= 950000 ? "S" : Score >= 900000 ? "A" : Score >= 800000 ? "B" : Score >= 700000 ? "C" : "D";
         public bool Complete => PerfectCount + GoodCount + MissCount == notes.Length;
 
         static long Micros(double time) => checked((long)Math.Round(time * 1000000, MidpointRounding.AwayFromZero));
@@ -49,6 +54,14 @@ namespace WashingVR.Core
             firstPlayable = Micros(notes[0].Seconds) - good;
             this.notes = (TapNote[])notes.Clone();
             results = new Judgment[notes.Length];
+            starts = new long[notes.Length];
+            Array.Fill(starts, long.MinValue);
+            foreach (var note in notes)
+            {
+                HasScreenNotes |= note.Screen;
+                UsesCenter |= note.Screen || note.Kind == NoteKind.Slide;
+            }
+            for (int i = 0; i < rows.Length; i++) rows[i] = new TimingRow();
             for (int i = 1; i < notes.Length; ++i)
                 if (notes[i].Seconds < notes[i-1].Seconds) throw new ArgumentException("Unsorted chart");
         }
@@ -57,10 +70,28 @@ namespace WashingVR.Core
 
         public Judgment GetJudgment(int index) => results[index];
 
-        // An input can claim only one note. Equal distances favor the older note.
-        public int Hit(int zone, double songSeconds)
+        public bool Started(int index) => starts[index] != long.MinValue;
+        public double StartTime(int index) => Started(index) ? starts[index] / 1000000.0 : notes[index].Seconds;
+
+        public int ScreenZone(Vector2 position, double seconds)
         {
-            if ((uint)zone >= 8) return -1;
+            if (!HasScreenNotes) return -1;
+            int zone = -1;
+            float nearest = .16f * .16f;
+            for (int i = first; i < notes.Length && notes[i].Seconds <= seconds + .25; ++i)
+            {
+                var note = notes[i];
+                if (!note.Screen || note.Seconds < seconds - .25) continue;
+                float d = Vector2.DistanceSquared(position, note.Point(0));
+                if (d < nearest) { zone = note.Zone; nearest = d; }
+            }
+            return zone;
+        }
+
+        // An input can claim only one note. Equal distances favor the older note.
+        public int Hit(int zone, double songSeconds, int hand = -1)
+        {
+            if ((uint)zone >= 48) return -1;
             long now = Micros(songSeconds);
             if (now < watermark) return -1;
             Expire(now);
@@ -70,11 +101,27 @@ namespace WashingVR.Core
             {
                 long delta = Micros(notes[i].Seconds) - now;
                 if (delta > good) break;
-                if (notes[i].Zone != zone || results[i] != Judgment.Pending || Math.Abs(delta) >= nearest) continue;
+                if (notes[i].Zone != zone || results[i] != Judgment.Pending || Started(i) || Math.Abs(delta) >= nearest) continue;
                 best = i;
                 nearest = Math.Abs(delta);
             }
             if (best < 0) return -1;
+            if (notes[best].Duration > 0)
+            {
+                if ((uint)hand >= traces.Length || traces[hand].Index >= 0) return -1;
+                var trace = traces[hand];
+                trace.Index = best;
+                trace.Hit = now;
+                trace.LastContact = now + Micros(notes[best].Delay);
+                starts[best] = now;
+            }
+            else Award(best, now);
+            return best;
+        }
+
+        void Award(int best, long now)
+        {
+            long nearest = Math.Abs(now - Micros(notes[best].Seconds));
             if (nearest <= perfect)
             {
                 results[best] = Judgment.Perfect;
@@ -86,8 +133,49 @@ namespace WashingVR.Core
                 ++GoodCount;
             }
             LastJudgment = results[best];
+            Row(notes[best].Kind).Record(nearest, perfect, good);
+            if (nearest > perfect / 2)
+            {
+                if (now < Micros(notes[best].Seconds)) Fast++;
+                else Late++;
+            }
             ++Combo;
-            return best;
+            MaxCombo = Math.Max(Combo, MaxCombo);
+        }
+
+        void Miss(int i)
+        {
+            results[i] = LastJudgment = Judgment.Miss;
+            ++MissCount;
+            Row(notes[i].Kind).Miss++;
+            Combo = 0;
+        }
+
+        // Brief gaps tolerate tracking jitter. Missing the path or releasing
+        // early costs the note, even if the head was hit perfectly.
+        public void Follow(int hand, Vector2 position, bool down, double seconds)
+        {
+            var trace = traces[hand];
+            int i = trace.Index;
+            if (i < 0) return;
+            var note = notes[i];
+            long now = Micros(seconds);
+            long start = trace.Hit + Micros(note.Delay);
+            if (now < start) return;
+            long end = note.Kind == NoteKind.Slide ? start + Micros(note.Duration) : Micros(note.End);
+            float t = Math.Min(1, (float)(now - start) / Micros(note.Duration));
+            if (now - trace.LastContact > 80000)
+                Miss(i);
+            else if (down && Vector2.DistanceSquared(position, note.Point(t)) <= .22f * .22f)
+            {
+                trace.LastContact = now;
+                if (now < end) return;
+                Award(i, trace.Hit);
+            }
+            else if (now >= end && trace.LastContact >= end - Math.Min(35000, Micros(note.Duration) / 4))
+                Award(i, trace.Hit);
+            else return;
+            trace.Index = -1;
         }
 
         public void Advance(double songSeconds) => Expire(Micros(songSeconds));
@@ -96,18 +184,18 @@ namespace WashingVR.Core
         {
             if (now < watermark) return;
             watermark = now;
-            while (first < notes.Length)
+            foreach (var trace in traces)
             {
-                if (results[first] == Judgment.Pending)
-                {
-                    if (Micros(notes[first].Seconds) + good >= now) break;
-                    results[first] = Judgment.Miss;
-                    LastJudgment = Judgment.Miss;
-                    ++MissCount;
-                    Combo = 0;
-                }
-                ++first;
+                if (trace.Index < 0 || now - trace.LastContact <= 80000) continue;
+                Miss(trace.Index);
+                trace.Index = -1;
             }
+            while (expiry < notes.Length && Micros(notes[expiry].Seconds) + good < now)
+            {
+                if (results[expiry] == Judgment.Pending && !Started(expiry)) Miss(expiry);
+                ++expiry;
+            }
+            while (first < notes.Length && results[first] != Judgment.Pending) ++first;
         }
     }
 }

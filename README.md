@@ -1,10 +1,10 @@
 # WashingVR
 
-Step into a one-person arcade and tap the ring to the beat. In **Pulse**, you have 20 seconds to hit 40 notes across eight glowing dots. Some notes arrive in pairs. Use either hand, or slide around the ring to catch a run of notes.
+WashingVR is a rhythm game for a one-person VR arcade. Tap the eight dots around the cabinet, hold notes on the glass and follow moving sliders. Start with **Pulse**, try the touch targets in **Drift**, or take on **Redline** at 150 BPM.
 
-![The bubble cabinet during Pulse, with a double hit on opposite dots](Docs/pulse.png)
+![Song select in the WashingVR arcade](Docs/lobby.png)
 
-*Software preview using the game’s meshes, shader math and HUD with simulated inputs. [See the lobby with steady lights](Docs/lobby.png).*
+*Software previews from the game's meshes and HUD with simulated input. [Gameplay](Docs/pulse.png) · [Results](Docs/results.png) · [Timing breakdown](Docs/details.png)*
 
 ## Play from source
 
@@ -14,11 +14,11 @@ Step into a one-person arcade and tap the ring to the beat. In **Pulse**, you ha
 2. In Unity Hub, add the folder containing `Assets`, `Packages` and `ProjectSettings`. Open it and let Unity finish importing. The editor sets up rendering and OpenXR on first import.
 3. Open [Pulse.unity](Assets/WashingVR/Gameplay/Pulse.unity) in the editor and press **Play**. Click the Game view for keyboard input.
 
-**Keyboard preview** — Press **Space** to start or retry. Keys **1–8** run clockwise starting just right of twelve o’clock. **R** stops and recenters the board. In the lobby, use the arrow keys to adjust reach and height.
+Choose a record with the mouse or **Page Up / Page Down**. Press **Space** to play or retry. Keys **1–8** run clockwise from the upper right. Click and drag for screen notes, holds and sliders. **R** returns to song select and recenters the board. Use the arrow keys there to adjust reach and height.
 
 ## Playing in VR
 
-Use the **left grip** to center the ring and the **right grip** to start or retry. In the lobby, adjust reach and height with the left stick, size and speed with the right. Press **B** or **Y** on Touch controllers, or **M** on the keyboard, to change modes.
+Line up either cursor with a record and squeeze the trigger. Choose **Play** or use the right grip. The left grip recenters the ring. In song select, use the left stick for reach and height and the right stick for size and speed. **Tutorial** shows your current bindings. **Controls** lets you change them, choose a hit mode and switch the moving lights on or off.
 
 | Mode | When the arc reaches the dot |
 | --- | --- |
@@ -26,14 +26,14 @@ Use the **left grip** to center the ring and the **right grip** to start or retr
 | Trigger | Line up the cursor and squeeze the trigger. You can keep your hands close to you. |
 | Trigger + hit | Touch the dot with the trigger squeezed on that hand. |
 
-To slide, trace the ring without lifting your hand. In Trigger mode, hold the trigger and move the cursor across the dots from any distance. In Trigger + hit, keep the trigger down while touching the ring. Each new zone counts once.
+For a slider, hit the head and wait one beat. Follow the moving circle with the same hand. The arrows show how fast it will travel. Keep the trigger down in either trigger mode.
 
-Press **A** or **X** on Touch controllers, or **L** on the keyboard, to switch between moving and steady lights. The game remembers your mode and lighting choice.
+![Two sliders with different travel times](Docs/sliders.gif)
 
-## What works today
+## Import songs
 
-- **Included** — The original [Pulse track](Assets/WashingVR/Resources/WashingVR/Pulse.wav) and [chart](Assets/WashingVR/Resources/WashingVR/PulseChart.txt), timing judgments, chains and a final score. The chart, scoring and strike detection have automated tests.
-- **Experimental** — Unity playback, Meta Quest (Android ARM64), Windows PC VR (OpenXR) and [one local chart and WAV pair](Docs/Playing.md). Neither headset target has a verified release build.
-- **Planned** — [AstroDX library import](ROADMAP.md) by dragging in a songs folder or opening a compatible `.adx` or `.zip`. Sliding your hand can hit successive taps. The chart reader currently accepts taps and two-note chords.
+The [desktop importer](Docs/Playing.md#import-songs) accepts AstroDX folders, `.adx` and `.zip` packs, plus osu!standard and osu!mania maps in `.osu` and `.osz` files. On Windows, install .NET SDK 10 and FFmpeg, then drop a folder or file onto [Import-Songs.cmd](Tools/Import-Songs.cmd). Restart the game to see the new records. Conversion is experimental and supports a subset of chart patterns.
+
+Meta Quest and Windows PC VR are the intended OpenXR targets. Both still need verified builds. [On-device import and more slide shapes are planned](ROADMAP.md).
 
 [Build and play](Docs/Playing.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Asset credits](ASSET_PROVENANCE.md) · [Third-party licenses](THIRD_PARTY_NOTICES.md)

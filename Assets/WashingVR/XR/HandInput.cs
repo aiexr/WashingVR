@@ -12,6 +12,7 @@ namespace WashingVR.XR
         event Action<bool, Vector3, double> TriggerChanged;
         bool Tracked { get; }
         Vector3 Position { get; }
+        void BindTap(string path);
         void Pulse();
         void StopPulse();
     }
@@ -41,10 +42,16 @@ namespace WashingVR.XR
                 "<XRController>" + role + "/devicePosition");
             motion.performed += OnMotion;
             motion.Enable();
-            trigger = new InputAction("Tap", InputActionType.Button,
-                "<XRController>" + role + "/triggerPressed");
+            trigger = new InputAction("Tap", InputActionType.Button, "<XRController>" + role + "/triggerPressed");
             trigger.performed += OnTrigger;
             trigger.canceled += OnTrigger;
+            trigger.Enable();
+        }
+
+        public void BindTap(string path)
+        {
+            trigger.Disable();
+            trigger.ApplyBindingOverride(0, path);
             trigger.Enable();
         }
 

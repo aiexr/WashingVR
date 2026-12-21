@@ -5,13 +5,13 @@ The Pulse scene has one entry point, `Gameplay/PulseDirector.cs`. It connects de
 | Area | Responsibility |
 | --- | --- |
 | Core | Immutable tap data, ordered input, judgment state, combo and integer score |
-| ChartImport | Validate the supported Simai subset and adapt SimaiSharp collections into zero-based taps |
+| ChartImport | Discover local tracks and adapt Simai and osu! charts to board coordinates and timestamps |
 | Gameplay | Session lifecycle, sorted controller events, visible note range and hit dispatch |
 | Gameplay/Detection | Swept contacts, projected clicks, slides and per-hand velocity |
 | XR | Input System actions for head and hands, controller abstraction and toolkit haptics |
 | Rendering | Dynamic ring, two static booth meshes and separate stereo shaders for scenery and gameplay |
 | Audio | Schedule the song and convert input timestamps into song time |
-| UI | World-space lobby, play instructions, score and results |
+| UI | Song carousel, tutorial, control bindings, score and results |
 | Storage | Local JSON settings using PlayerPrefs |
 | Tests | Shared NUnit cases for the Unity test runner and portable command-line runner |
 
@@ -36,7 +36,9 @@ The session never reads a render clock. Input is processed before expiring old n
 - The renderer reuses a single dynamic mesh and preallocated lists across frames. There is no per-note GameObject lifecycle. Only the visible portion of the sorted chart is submitted.
 - Recenter aligns the booth to the viewer in tracking space. Reach and radius changes move the cabinet with the ring, leaving the room stationary. The cabinet glass is recessed behind the input plane. The room and cabinet share one depth-writing material. The booth shader uses smooth bevel normals, cel shading, per-eye reflections and a separate phase for the passing trains and blinking mascot. Steady lighting stops these animations. Gameplay feedback uses a separate material. The mode and lighting preferences are stored separately from placement.
 - Project setup creates package-owned URP and OpenXR assets through editor APIs. After first import, review the generated settings, package lock and resolved license files together. Test both platform profiles in a clean checkout.
-- The import slot reads two fixed local filenames with bounded chart and audio sizes. Check chart syntax, PCM layout and the last note against the clip duration before scheduling. Failed imports fall back to Pulse.
+- The desktop importer converts supported audio with a separately installed FFmpeg. It looks up files within the input set and writes fixed filenames to a new song folder. The player validates chart syntax, PCM layout and all note end times before scheduling one selected local track.
+- The same normalized paths drive the slider mesh and contact test. Travel begins one beat after the recorded head hit. A trace tolerates a contact gap of 80 ms. A hold ends on the chart clock. One note earns one judgment, including each member of a pair.
+- Details split each successful timing band at its midpoint. With default windows, Critical ends at 22.5 ms, Perfect at 45 ms, Great at 77.5 ms and Good at 110 ms. SSS requires 100%, SS 98%, S 95%, A 90%, B 80% and C 70%. Lower scores earn D. Best scores are local to the chart and its location.
 
 ## Verification still needed
 

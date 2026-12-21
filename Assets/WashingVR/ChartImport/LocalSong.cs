@@ -6,10 +6,11 @@ using WashingVR.Core;
 
 namespace WashingVR.ChartImport
 {
-    // One local slot. No chart-provided paths, executable content or URLs.
+    // One song per directory. No chart-provided paths, executable content or URLs.
     public sealed class LocalSong
     {
         public readonly TapNote[] Notes;
+        public readonly string ChartBody;
         public readonly int Rate, Channels;
         public readonly float[] Samples;
 
@@ -26,7 +27,9 @@ namespace WashingVR.ChartImport
 
         public LocalSong(string body, Stream wav)
         {
-            Notes = SimaiChart.Parse(body);
+            Notes = body.StartsWith("osu file format v", StringComparison.Ordinal)
+                ? new OsuMap(body).Notes : AstroLevel.ReadChart(body);
+            ChartBody = body;
             using var reader = new BinaryReader(wav, Encoding.ASCII, true);
             if (wav.Length > 24 * 1024 * 1024 || reader.ReadUInt32() != 0x46464952 ||
                 reader.ReadUInt32() + 8L != wav.Length || reader.ReadUInt32() != 0x45564157)
@@ -50,8 +53,8 @@ namespace WashingVR.ChartImport
                 {
                     if (Channels == 0 || size == 0 || size % (Channels * 2) != 0)
                         throw new FormatException("Invalid WAV sample block.");
-                    if (Notes[Notes.Length-1].Seconds >= size / (2.0 * Rate * Channels))
-                        throw new FormatException("Last tap is outside the song.");
+                    if (Array.Exists(Notes, n => n.End >= size / (2.0 * Rate * Channels)))
+                        throw new FormatException("Note extends outside the song.");
                     Samples = new float[size / 2];
                     byte[] block = new byte[8192];
                     for (int offset = 0; offset < Samples.Length;)

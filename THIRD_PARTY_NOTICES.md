@@ -43,3 +43,7 @@ The following unmodified reports come from [Unity 6000.3.31f1, Third Party Notic
 ## Portable checks
 
 The .NET test host restores [NUnit](https://www.nuget.org/packages/NUnit/4.3.2) and [NUnitLite](https://www.nuget.org/packages/NUnitLite/4.3.2) 4.3.2. Their [MIT license and upstream notices](Tools/Checks/NUnit-notices.txt) accompany the check output. The test host and its NuGet dependencies stay outside the game.
+
+## Desktop importer
+
+The importer uses the same SimaiSharp source and copies its MIT notice alongside the executable. Audio conversion calls a separately installed [FFmpeg](https://ffmpeg.org/). No FFmpeg binaries, converter code from other projects, beatmaps or audio from external games are bundled.

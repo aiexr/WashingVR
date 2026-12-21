@@ -13,6 +13,7 @@ namespace WashingVR.Gameplay
 
         // Keep screen contact through the middle of the ring, where no zone is active.
         bool touching, approaching;
+        public bool Touching => touching;
         GestureVelocity velocity;
         public GestureVelocity Velocity => velocity;
         int contact;

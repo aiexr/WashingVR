@@ -19,6 +19,29 @@ Check that one authorized headset appears as `device` before installing. Open Wa
 
 Use Windows x64 and the Mono backend. Build to `Builds/Windows/WashingVR.exe`. Copy the entire output folder to the Windows PC. Select the headset's active OpenXR runtime, connect the controllers, then launch `WashingVR.exe` beside `UnityPlayer.dll` and `WashingVR_Data`. Controller profiles are configured for Touch, Index and Vive. Hardware compatibility still needs testing.
 
+## Song select
+
+Use a controller trigger or mouse click to choose a record or press a button. On a keyboard, **Tab** changes focus, **Enter** selects, and **Esc** goes back. **F1** opens the tutorial and **F2** opens Controls. Select an action and press its new key or controller button. Choosing a button that's already in use swaps the two actions. Changes persist per device. The physical trigger still selects menu buttons.
+
+**Pulse** and **Redline** use the eight dots. **Drift** also has touch targets, holds, sliders and orange breaks. Hit a circle as its outer ring closes. Stay on a hold until its ring runs out. Trace a slider with the same hand after a one-beat wait. On desktop use the mouse for these gestures and the number keys for a second dot. Two simultaneous traces require controllers.
+
+Choose **Details** after a song to see timing by note type. Critical and Perfect both earn full points. Great and Good earn 60%. A miss breaks the chain. Fast and Late count successful hits outside the critical window. Lost shows the percentage points each row cost you. **Next** returns to song select.
+
+## Import songs
+
+Install [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) and [FFmpeg](https://ffmpeg.org/download.html). Make sure `dotnet` and `ffmpeg` are on your path. On Windows, drag one file or a folder onto [Import-Songs.cmd](../Tools/Import-Songs.cmd). On macOS or Windows you can also run the importer from the repository root.
+
+```sh
+dotnet run --project Tools/Import -- "/path/to/Songs"
+dotnet run --project Tools/Import -- "/path/to/pack.adx" "./Import"
+dotnet run --project Tools/Import -- "/path/to/set.osz" "./Import"
+```
+
+The optional second argument sets the output directory. Windows defaults to the player's Import folder. Other systems default to `./Import`. For Quest, copy the resulting song folders into the location below. Restart the player. The importer leaves your sources and existing destination folders alone. Each difficulty gets its own audio copy. The tool limits decoded audio to 24 MiB per chart and 1 GiB per run.
+
+- **AstroDX** — Choose a songs directory, one level, or a [ZIP or ADX pack](https://wiki.astrodx.com/en/install/ios). Each level needs `maidata.txt` and a sibling `track.ogg`, `track.mp3` or `track.wav`. The number in brackets identifies the difficulty slot. Supported patterns include singles, pairs, breaks, touch sensors, holds and single-segment straight, circular and center-fold slides. Unsupported difficulties are skipped.
+- **osu!** — Choose a [beatmap](https://osu.ppy.sh/wiki/en/Client/File_formats/osu_%28file_format%29), an `.osz` set or a folder. The audio file must be beside the map. Standard converts circles by position, spinners to center holds and longer single-span sliders to straight traces. Short, repeating or same-sector sliders become holds. Mania maps 1–8 columns around the ring and keeps hold durations. Maps needing more than two simultaneous hands are skipped. Timing is preserved but paths and positions are approximate. Storyboards, skins and hitsounds are ignored.
+
 ## Local music
 
 Create an `Import` directory under the player's persistent data folder. Use files you have permission to play. The usual locations are
@@ -26,12 +49,12 @@ Create an `Import` directory under the player's persistent data folder. Use file
 - Windows — `%USERPROFILE%\AppData\LocalLow\WashingVR\WashingVR\Import`
 - Quest — `Android/data/dev.washingvr.rhythm/files/Import` under shared storage
 
-Add a UTF-8 `chart.txt` (up to 128 KiB) and `audio.wav` (16-bit little-endian PCM, mono or stereo, 8–48 kHz, up to 24 MiB). Time zero is the start of the audio. Leave room for the last note. The chart accepts a single Simai difficulty body with tempo, subdivisions, rests, taps and pairs. This example starts after one beat.
+For manual imports, create a subfolder named after each song. Add a UTF-8 `chart.txt` (up to 128 KiB) and `audio.wav` (16-bit little-endian PCM, mono or stereo, 8–48 kHz, up to 24 MiB). Time zero is the start of the audio. Leave room for the last note. The chart accepts a single Simai difficulty body. This example starts after one beat.
 
 ```text
 (120){4},1,3/7,5,E
 ```
 
-Restart the player. **LOCAL** means the files loaded. **Import failed** falls back to Pulse. Move both files out of the folder to return to Pulse.
+A pair placed directly in `Import` appears as **Local**. Restart the player after changing files. Select a song and press **Play** to load it. If a pair fails validation, choose another record.
 
 In the scene Inspector, **Play Settings** controls sensitivity, horizontal offset, timing windows and latency. Positive latency subtracts milliseconds from input time. Saved placement settings override Inspector defaults. Approach speed changes the visual lead time.

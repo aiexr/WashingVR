@@ -211,7 +211,7 @@ namespace WashingVR.Rendering
             g.Enamel(0, -.12f, .085f, 2.89f, 3.82f, .27f, .05f, 0x52c5c2);
             g.Enamel(0, 0, .072f, 2.78f, 3.22f, .26f, .025f, 0x25516d);
             g.Enamel(0, 1.405f, .032f, 1.51f, .23f, .10f, .055f, Ink);
-            g.Enamel(0, -1.42f, .024f, 2.57f, .35f, .10f, .05f, Ink);
+
             g.Bezel();
 
             for (int s = -1; s <= 1; s += 2)
@@ -247,9 +247,12 @@ namespace WashingVR.Rendering
             for (int s = -1; s <= 1; s += 2)
                 g.Enamel(.153f * s, 1.665f, -.013f, .146f, .125f, .062f, .060f, Ice);
 
-            // Recessed settings display.
-            g.Enamel(0, -1.75f, .015f, 1.87f, .26f, .08f, .065f, Teal);
-            g.Panel(0, -1.75f, .010f, 1.78f, .21f, Ink, .055f);
+            // A single speaker grille below the judgment, clear of the playfield.
+            for (int i = -6; i <= 6; ++i)
+            {
+                float h = .19f - .016f * Math.Abs(i);
+                g.Panel(.076f * i, -1.76f, .073f, .038f, h, Teal, .019f);
+            }
             return g;
         }
 

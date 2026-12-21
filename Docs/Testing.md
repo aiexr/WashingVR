@@ -7,9 +7,10 @@ From the repository root with .NET SDK 10, run the same portable test sources us
 ```sh
 dotnet restore Tools/Checks/Checks.csproj --locked-mode
 dotnet run --no-restore --project Tools/Checks -- --workers=0 --noresult
+python3 -m unittest discover -s Tools -p 'test_*.py'
 ```
 
-For editor verification, configure the project first and run the Edit Mode suite in Test Runner. Batch mode skips automatic setup, so invoke configuration explicitly before running tests. Use the Unity executable for your installation.
+Install FFmpeg to include the desktop import fixtures. For editor verification, configure the project first and run the Edit Mode suite in Test Runner. Batch mode skips automatic setup, so invoke configuration explicitly before running tests. Use the Unity executable for your installation.
 
 ```sh
 "$UNITY" -batchmode -quit -projectPath "$PWD" -executeMethod WashingVR.Editor.ProjectSetup.Configure -logFile -
@@ -25,7 +26,8 @@ Build and run Pulse on the connected Quest after Android validation and Edit Mod
 - Verify stereo rendering, controller tracking, board placement, reach adjustment and recentering.
 - Start Pulse and confirm the four-beat count-in, audio alignment and all eight zones. Try both hands and withdraw between successive taps.
 - Compare on-time, early, late and missed taps against the displayed judgments and score. Complete the 40-tap exercise and confirm retry starts a fresh run.
-- Restart with a valid local chart and audio pair, then with an invalid pair. Confirm **LOCAL** for the valid pair and **Import failed** with Pulse available for the invalid pair.
+- Restart with a valid local chart and audio pair, then with an invalid pair. Choose each in song select. Check that invalid tracks show **Import failed** and never play the previous song.
+- Try Drift in all three modes. Test early release, leaving a path, losing tracking and holding a touch through the end. Check Details, Next, Retry, saved bests and bindings after relaunch.
 - Record observed timing, frame rate and controller feel on the target device. Keyboard preview is not a substitute for these checks.
 
 ## Unity setup verification

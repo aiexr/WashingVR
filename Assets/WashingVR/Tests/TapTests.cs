@@ -797,8 +797,8 @@ namespace WashingVR.Tests
         [TestCase("(120){0}1,2,E")]
         [TestCase("(120){4}9,E")]
         [TestCase("(120){4}1/1,E")]
-        [TestCase("(120){4}1h[4:1],E")]
-        [TestCase("(120){4}1-6[4:1],E")]
+        [TestCase("(120){4}1h[0:1],E")]
+        [TestCase("(120){4}1-6[4:0],E")]
         [TestCase("(120){4}1,E,2")]
         [TestCase("1,2,3")]
         public void InvalidAndUnsupportedChartsFail(string text)
