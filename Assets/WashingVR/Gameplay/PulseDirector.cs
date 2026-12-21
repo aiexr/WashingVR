@@ -18,6 +18,10 @@ namespace WashingVR.Gameplay
         PlayerControls controls;
         Camera head;
         OrbitView view;
+        ArcadeBooth booth;
+        const string LightsKey = "WashingVR.movingLights";
+        bool movingLights;
+        float lightPhase;
         OrbitHud hud;
         SongClock song;
         TapNote[] chart;
@@ -84,7 +88,10 @@ namespace WashingVR.Gameplay
             var board = new GameObject("Orbit").transform;
             board.SetParent(transform, false);
             view = new OrbitView(board);
+            booth = new ArcadeBooth(transform, board);
             hud = new OrbitHud(board, head, clip == importedClip, importFailed);
+            movingLights = PlayerPrefs.GetInt(LightsKey, 1) != 0;
+            hud.Lights(movingLights);
             Center();
         }
 
@@ -101,6 +108,7 @@ namespace WashingVR.Gameplay
             ClearFeedback();
             origin = head.transform.localPosition;
             facing = Quaternion.Euler(0, head.transform.localEulerAngles.y, 0);
+            booth.Center(origin, facing);
             Place();
             hud.Ready();
         }
@@ -111,6 +119,7 @@ namespace WashingVR.Gameplay
             board.localRotation = facing;
             board.localPosition = origin + facing * new Vector3(settings.horizontal, settings.height, settings.reach);
             hud.Scale(settings.radius);
+            booth.Resize(settings.radius);
         }
 
         void Adjust()
@@ -181,8 +190,22 @@ namespace WashingVR.Gameplay
             else if (controls.Start) Begin();
             else if (!playback.Active) Adjust();
 
+            if (controls.ToggleLights)
+            {
+                movingLights = !movingLights;
+                PlayerPrefs.SetInt(LightsKey, movingLights ? 1 : 0);
+                PlayerPrefs.Save();
+                hud.Lights(movingLights);
+            }
+
             // Resolve input before building the mesh so flashes and HUD share this frame.
             double now = playback.Active ? song.Seconds : 0;
+            // One sweep per four beats of Pulse. Local tracks have no fixed tempo.
+            if (movingLights)
+                lightPhase = playback.Active && !importedClip && now >= 0
+                    ? (float)(now * .5 % 1)
+                    : Mathf.Repeat(lightPhase + Time.unscaledDeltaTime * .24f, 1);
+            booth.Lights(movingLights, lightPhase);
             if (playback.Active)
             {
                 var results = playback.Advance(now);
@@ -216,6 +239,7 @@ namespace WashingVR.Gameplay
             foreach (var hand in hands) hand?.Dispose();
             controls?.Dispose();
             view?.Dispose();
+            booth?.Dispose();
             if (importedClip) Destroy(importedClip);
         }
     }

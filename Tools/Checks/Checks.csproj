@@ -6,6 +6,9 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../../LICENSE" Link="WashingVR-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Assets/ThirdParty/SimaiSharp/LICENSE.md" Link="SimaiSharp-LICENSE.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="NUnit-notices.txt" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="Program.cs" />
     <Compile Include="../../Assets/WashingVR/Tests/*.cs" />
     <ProjectReference Include="Portable/Portable.csproj" />

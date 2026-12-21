@@ -40,16 +40,20 @@ namespace WashingVR.Rendering
         static Vector3 Radial(float angle) =>
             new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), Mathf.Cos(angle * Mathf.Deg2Rad), 0);
 
-        void Arc(Vector3 center, float r, float thickness, float start, float span, int steps, Color32 tint)
+        void Arc(Vector3 center, float r, float thickness, float start, float span, int steps, Color32 tint,
+            float innerDepth = 0, float outerDepth = 0, Color32? edge = null)
         {
             for (int i = 0; i <= steps; ++i)
             {
                 Vector3 axis = Radial(start + span * i / steps);
                 int next = vertices.Count;
-                vertices.Add(center + axis * (r - thickness));
-                vertices.Add(center + axis * r);
+                Vector3 inner = center + axis * (r - thickness), outer = center + axis * r;
+                inner.z += innerDepth;
+                outer.z += outerDepth;
+                vertices.Add(inner);
+                vertices.Add(outer);
                 colors.Add(tint);
-                colors.Add(tint);
+                colors.Add(edge ?? tint);
                 if (i == 0) continue;
                 indices.Add(next - 2); indices.Add(next - 1); indices.Add(next);
                 indices.Add(next); indices.Add(next - 1); indices.Add(next + 1);
@@ -70,19 +74,25 @@ namespace WashingVR.Rendering
             indices.Clear();
             colors.Clear();
             Vector3 c = Vector3.zero;
-            Arc(c, r * 1.22f, r * 1.22f, 0, 360, 96, Ink);
-            Arc(c, r * 1.22f, r * .008f, 0, 360, 96, Rail);
-            Arc(c, r * .37f, r * .009f, 0, 360, 64, Rail);
+            // Sink the glass behind the pad faces. Markers stay on the hit plane.
+            Vector3 glass = new Vector3(0, 0, r * .056f);
+            Arc(glass, r * 1.22f, r * 1.22f, 0, 360, 96, Ink, edge: new Color32(18, 22, 50, 255));
+            Arc(glass, r * 1.22f, r * .008f, 0, 360, 96, Rail);
+            Arc(glass, r * .37f, r * .009f, 0, 360, 64, Rail);
             for (int i = 0; i < 8; ++i)
             {
                 float a = i * 45;
                 float flash = impacts[i];
                 impacts[i] = Mathf.Max(0, flash - Time.unscaledDeltaTime * 5);
-                Arc(c, r * 1.16f, r * .32f, a - 20, 40, 12,
-                    Color.Lerp(Rail, feedback[i], flash * .85f));
+                Color32 face = Color.Lerp(Rail, feedback[i], flash * .85f);
+                Color32 bevel = Color.Lerp(new Color32(79, 126, 154, 255), face, .28f);
+                Arc(c, r * 1.19f, r * .38f, a - 21, 42, 12, Ink, r * .045f, r * .045f);
+                Arc(c, r * 1.16f, r * .32f, a - 20, 40, 12, face, edge: Color.Lerp(face, bevel, .36f));
+                Arc(c, r * .84f, r * .03f, a - 20, 40, 12, Ink, r * .045f, 0, bevel);
+                Arc(c, r * 1.19f, r * .03f, a - 20, 40, 12, bevel, 0, r * .045f, Ink);
                 Arc(c, r * 1.015f, r * .03f, a - 16, 32, 12, i % 2 == 0 ? Mint : Amber);
                 Arc(c, r * 1.14f, r * .04f, a - 1, 2, 1, Pearl);
-                Arc(c, r * .80f, r * .39f, a - .35f, .7f, 1, Rail);
+                Arc(glass, r * .80f, r * .39f, a - .35f, .7f, 1, Rail);
                 if (flash > 0)
                     Arc(c, r * (1.35f - flash * .27f), r * .018f, a - 17, 34, 12,
                         new Color32(220, 255, 244, (byte)(flash * 255)));

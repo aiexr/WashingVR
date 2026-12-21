@@ -8,9 +8,10 @@ namespace WashingVR.XR
     public sealed class PlayerControls : IDisposable
     {
         readonly InputActionMap map = new InputActionMap("WashingVR");
-        readonly InputAction start, center, leftStick, rightStick;
+        readonly InputAction start, center, leftStick, rightStick, lights;
         public bool Start => start.WasPressedThisFrame();
         public bool Center => center.WasPressedThisFrame();
+        public bool ToggleLights => lights.WasPressedThisFrame();
         public Vector2 Placement => leftStick.ReadValue<Vector2>();
         public Vector2 Scale => rightStick.ReadValue<Vector2>();
         public event Action<int, double> PreviewTap;
@@ -26,6 +27,8 @@ namespace WashingVR.XR
             start.AddBinding("<Keyboard>/space");
             center = map.AddAction("Center", InputActionType.Button, "<XRController>{LeftHand}/triggerPressed");
             center.AddBinding("<Keyboard>/r");
+            lights = map.AddAction("Lights", InputActionType.Button, "<XRController>/primaryButton");
+            lights.AddBinding("<Keyboard>/l");
             leftStick = map.AddAction("Placement", InputActionType.Value, "<XRController>{LeftHand}/primary2DAxis");
             leftStick.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/upArrow")
                 .With("Down", "<Keyboard>/downArrow").With("Left", "<Keyboard>/leftArrow")

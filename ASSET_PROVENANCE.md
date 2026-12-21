@@ -6,7 +6,9 @@
 | Pulse.wav | Original synthesis in the same script. Oscillators, seeded noise, envelopes and a programmed chord progression. No samples or recordings. Mono PCM, 48 kHz, 20 seconds. | Bundled demo |
 | Orbit geometry and effects | Original C# mesh generation, material and stereo shader under `Rendering`. The board, notes and contact effects are generated at runtime. | Project source and scene |
 | Lobby and results | Original world-space layout and copy under `UI`. Uses the editor-provided legacy runtime font under Unity terms. | Player UI |
+| Arcade booth | Original procedural cabinet, bubble character, city windows and light sequences in `Rendering/ArcadeBooth.cs` and `Orbit.shader`. No imported meshes, textures, logos or reference-project files. | Player environment |
+| [Lobby](Docs/lobby.png) and [Pulse](Docs/pulse.png) | Software renders of the original C# mesh and HUD output. Simulated keyboard inputs, 0.59 m reach, 0.29 m radius, height −0.032 m. Lobby view offset 0.16 m right. Text and shader colors approximated outside Unity. | Documentation previews, not headset captures |
 
-The demo files are reproducible from the project-owned generator with Python 3 and its standard library. Run `python3 Tools/generate_pulse.py` from the repository root to regenerate both. This replaces the bundled pair. Preserve local edits separately. No external songs, chart packs, artwork or models are included. Blender is the intended authoring tool for future meshes.
+The demo files are reproducible from the project-owned generator with Python 3 and its standard library. Run `python3 Tools/generate_pulse.py` from the repository root to regenerate both. This replaces the bundled pair. Preserve local edits separately. No external songs, chart packs, artwork or models are included.
 
-The demo accompanies this private development build. The source license covers the generator code. Confirm any separate content permissions and distribution terms before a public release.
+The [MIT license](LICENSE) covers the generator and rendering code. The repository does not grant separate music or chart rights for third-party material. Confirm the licensing scope for the generated demo and previews before redistribution.

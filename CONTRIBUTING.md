@@ -11,3 +11,9 @@ Keep changes focused on one behavior. Put rules in the portable assemblies and h
 - Review changes to the project name, interaction patterns, visual identity, import behavior and distribution with the maintainer. Raise potential copyright, trademark and patent issues before implementing a questionable feature. Independent development and a permissive source license do not establish clearance.
 
 Before external distribution, review relevant jurisdictions and platform requirements, confirm the right to distribute every file, and document a contact and response process for rights complaints. No trademark or patent clearance has been obtained.
+
+## Verification and reports
+
+See [Testing](Docs/Testing.md) for the portable suite, Unity import checks and headset walkthrough. Use the [release checklist](Docs/Release.md) before publishing.
+
+Report a rights concern through [the repository owner](https://github.com/aiexr) or a repository issue. Identify the affected path, revision, original work and requested correction. Keep confidential material and personal information out of public issues. Maintainers should pause distribution of contested material, check its provenance and document the resolution before restoring it.

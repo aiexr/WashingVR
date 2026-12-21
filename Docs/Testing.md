@@ -1,0 +1,71 @@
+# Testing WashingVR
+
+## Checks
+
+From the repository root with .NET SDK 10, run the same portable test sources used by Unity Edit Mode.
+
+```sh
+dotnet restore Tools/Checks/Checks.csproj --locked-mode
+dotnet run --no-restore --project Tools/Checks -- --workers=0 --noresult
+```
+
+For editor verification, configure the project first and run the Edit Mode suite in Test Runner. Batch mode skips automatic setup, so invoke configuration explicitly before running tests. Use the Unity executable for your installation.
+
+```sh
+"$UNITY" -batchmode -quit -projectPath "$PWD" -executeMethod WashingVR.Editor.ProjectSetup.Configure -logFile -
+"$UNITY" -batchmode -projectPath "$PWD" -runTests -testPlatform EditMode -testResults "$PWD/TestResult.xml" -logFile -
+```
+
+Check the configuration log and Edit Mode results for failures. The portable checks exercise the parser, timestamps, hit detection, scoring and demo. They do not establish that Unity imports successfully, Android builds work or headset behavior is correct.
+
+### Quest smoke check
+
+Build and run Pulse on the connected Quest after Android validation and Edit Mode checks pass.
+
+- Verify stereo rendering, controller tracking, board placement, reach adjustment and recentering.
+- Start Pulse and confirm the four-beat count-in, audio alignment and all eight zones. Try both hands and withdraw between successive taps.
+- Compare on-time, early, late and missed taps against the displayed judgments and score. Complete the 40-tap exercise and confirm retry starts a fresh run.
+- Restart with a valid local chart and audio pair, then with an invalid pair. Confirm **LOCAL** for the valid pair and **Import failed** with Pulse available for the invalid pair.
+- Record observed timing, frame rate and controller feel on the target device. Keyboard preview is not a substitute for these checks.
+
+## Unity setup verification
+
+Use a disposable local project copy for clean and partial import checks. Keep the original project and artwork intact. The following are expected results to verify in Unity, not recorded test passes. Editor verification requires the specified Unity version and resolved packages. Android builds additionally require the Android toolchain. Quest behavior remains unverified until tested on a connected headset.
+
+### Clean import
+
+1. Open a fresh copy without a generated Library or previously generated setup assets. Wait for package resolution and script compilation to finish. Check the Console for errors.
+2. In Project Settings → Graphics, confirm the default render pipeline is the generated Universal Render Pipeline asset. Inspect its renderer reference. A newly generated pipeline should use 4× MSAA, HDR off and SRP Batcher on. Check that the active Quality level does not override it with an unintended pipeline.
+3. In XR Plug-in Management, check the Standalone and Android tabs separately. Both should have OpenXR enabled, single-pass instanced rendering and the Oculus Touch Controller Profile. Standalone should also enable the Valve Index and HTC Vive controller profiles. Android should enable Meta Quest Support.
+4. Switch to the Android build profile. Confirm IL2CPP, ARM64, landscape-left orientation and Vulkan as the only graphics API. Run Project Validation for Android and resolve any blocking errors before building. Check Standalone validation separately for desktop use.
+
+### Partial import and repeat configuration
+
+Test each case independently in a disposable copy. Save the affected settings and reopen the project to exercise interactive import detection.
+
+- **Incomplete XR target:** Keep the existing provider settings and URP pipeline. Disable OpenXR for Android while leaving Standalone configured. Confirm that reopening restores the Android loader and required features. Repeat with Standalone incomplete instead.
+- **Incomplete features:** Keep both loaders enabled but disable Meta Quest Support on Android. Confirm that reopening restores it. Repeat with a required desktop controller profile disabled.
+- **Missing pipeline:** Record the existing renderer asset's GUID and a renderer setting. Remove only the generated pipeline asset, leaving the renderer intact. Run **WashingVR → Configure project** and confirm the recreated pipeline references the same renderer, with its GUID and setting unchanged.
+- **Repeat configuration:** Run **WashingVR → Configure project** twice, save and reopen. Confirm the pipeline, renderer and provider references persist, each target has one OpenXR loader, required features remain enabled and no duplicate setup assets appear.
+
+### Asset conflicts and renderer recovery
+
+Use a separate disposable copy for each failure case. Record the affected asset GUIDs and settings before testing. Never replace original project assets to simulate a failure.
+
+- **Incompatible pipeline:** Place an unrelated Unity asset at the generated `Pipeline.asset` location instead of a URP pipeline. Run setup. Expect an error identifying the expected type and conflicting asset. Confirm its GUID and contents remain unchanged.
+- **Incompatible renderer:** With the generated pipeline absent, place an incompatible asset at the generated `Renderer.asset` location. Run setup. Confirm it reports the conflict without replacing the asset or creating a pipeline from invalid renderer data.
+- **Incompatible providers:** Start without registered XR provider settings and place an incompatible asset at the generated `Providers.asset` location. Run setup. Confirm it reports the conflict and preserves the existing asset. A valid registered provider should be reused without loading a replacement.
+- **Missing renderer reference:** Keep the generated URP pipeline assigned and both XR targets configured. Clear a renderer reference in the pipeline Inspector, save and reopen. Confirm the Console identifies the pipeline and missing renderer slot. Run setup explicitly and confirm it also stops without replacing the pipeline or rewriting its renderer list. Check that unrelated pipeline settings and its GUID remain unchanged.
+- **Invalid default renderer:** In a disposable copy with no valid default renderer, confirm setup reports the invalid selection rather than replacing the pipeline.
+
+For an asset conflict, inspect import errors first. Restore the expected asset or move the conflicting asset to a safe location before retrying. For a missing renderer, restore the original renderer asset or repair the Renderer List in the pipeline Inspector and select a valid default renderer. If setup cannot inspect the renderer list, check the installed URP package and pipeline import errors rather than recreating the pipeline.
+
+After each repair, run **WashingVR → Configure project** twice and reopen the project. Repeat the clean-import settings checks and confirm existing valid asset references and settings persist.
+
+If package resolution, loader assignment or feature discovery fails, check the Console, installed platform modules and package resolution before repeating setup.
+
+## Booth checks
+
+On both targets, recenter, then adjust reach and height. Check that the room stays put while the cabinet follows the ring. Check both eyes from the center and from either side, including the closest and largest board settings. Confirm the HUD, note edges and cursors are legible. Test the cabinet lamps in the lobby, during Pulse, at results and after a retry. Toggle motion with A, X or L, verify that scoring and hit feedback still work, then restart and check that the setting persisted. Capture the lobby and gameplay from each verified build.
+
+For release tooling, run `python3 -m unittest discover -s Tools -p 'test_*.py'`. The tests use synthetic players and intercept Butler calls.

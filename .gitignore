@@ -30,3 +30,15 @@
 /Songs/
 /Imports/
 /TestResult*.xml
+/Import/
+/.unityhub/
+*.ulf
+*.alf
+*.keystore.*
+*.jks.*
+*.idsig
+*.mobileprovision
+*.p8
+*.p7b
+*.apk.*
+__pycache__/

@@ -9,7 +9,7 @@ The Pulse scene has one entry point, `Gameplay/PulseDirector.cs`. It connects de
 | Gameplay | Session lifecycle, sorted controller events, visible note range and hit dispatch |
 | Gameplay/Detection | Swept plane intersections, radial limits and withdrawal threshold |
 | XR | Input System actions for head and hands, controller abstraction and toolkit haptics |
-| Rendering | Reusable dynamic mesh and original stereo shader for all pads, pulses and cursors |
+| Rendering | Dynamic ring, two static booth meshes and a shared stereo shader |
 | Audio | Schedule the song and convert input timestamps into song time |
 | UI | World-space lobby, play instructions, score and results |
 | Storage | Local JSON settings using PlayerPrefs |
@@ -30,6 +30,7 @@ The session never reads a render clock. Input is processed before expiring old n
 - Core, Detection, ChartImport and the parser have engine-free assembly boundaries. The .NET host compiles their source against .NET Standard 2.1 and C# 9. Unity-specific code stays in the scene host and editor.
 - SimaiSharp is pinned as source with its notice to allow offline chart conversion. The adapter rejects unsupported syntax and duplicate chord zones before creating a session. The first slice caps input size at 131,072 characters and note times at one hour.
 - The renderer reuses a single dynamic mesh and preallocated lists across frames. There is no per-note GameObject lifecycle. Only the visible portion of the sorted chart is submitted.
+- Recenter aligns the booth to the viewer in tracking space. Reach and radius changes move the cabinet with the ring, leaving the room stationary. The cabinet glass is recessed behind the input plane. The room and cabinet share one depth-writing material. Only marked light vertices respond to the chase phase. The moving-light preference is stored separately from board placement.
 - Project setup creates package-owned URP and OpenXR assets through editor APIs. After first import, review the generated settings, package lock and resolved license files together. Test both platform profiles in a clean checkout.
 - The import slot reads two fixed local filenames with bounded chart and audio sizes. Check chart syntax, PCM layout and the last note against the clip duration before scheduling. Failed imports fall back to Pulse.
 

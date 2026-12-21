@@ -1,29 +1,38 @@
 # Third-party notices
 
-The root MIT license applies to eligible original WashingVR source. External components retain their own terms. Distribution requires checking the actual resolved package set and carrying forward the notices that apply to the build.
+The [MIT license](LICENSE) covers original WashingVR code and documentation. [Asset provenance](ASSET_PROVENANCE.md) describes the demo and artwork. External components retain their own terms.
 
 ## SimaiSharp
 
-Copyright (c) 2025 Reflektone Games. [Source revision 5ef06f91ffdcc77d494baba46d2df4c8d67ca1d6](https://github.com/reflektone-games/SimaiSharp/tree/5ef06f91ffdcc77d494baba46d2df4c8d67ca1d6/SimaiSharp/src). The unmodified C# source subtree and [complete MIT notice](Assets/ThirdParty/SimaiSharp/LICENSE.md) are under `Assets/ThirdParty/SimaiSharp`. The project supplies Unity metadata and an assembly definition. The same notice is included as a Resources text asset for player packaging. The upstream project targets .NET Standard 2.1, uses C# 9 and declares no package dependencies.
+Copyright (c) 2025 Reflektone Games. [MIT license](Assets/ThirdParty/SimaiSharp/LICENSE.md). The parser is vendored from [revision 5ef06f91ffdcc77d494baba46d2df4c8d67ca1d6](https://github.com/reflektone-games/SimaiSharp/tree/5ef06f91ffdcc77d494baba46d2df4c8d67ca1d6/SimaiSharp/src). The 30 retained C# files are unchanged. The unused file loader and encoding helpers (`SimaiFile.cs` and `Internal/Extensions.cs`) are omitted. The project supplies Unity metadata and an assembly definition. A [Resources copy](Assets/ThirdParty/SimaiSharp/Resources/Notices/SimaiSharp.txt) preserves the original notice.
 
-## Unity environment
+## Unity
 
-The [Unity Editor](https://unity.com/releases/editor/whats-new/6000.3.11f1) and Unity packages remain subject to their own license files and applicable [Unity terms](https://unity.com/legal). Package Manager supplies these components separately. The manifest specifies the following direct dependencies.
+Install the editor separately under the [Unity Editor terms](https://unity.com/legal/editor-terms-of-service/software). The runtime, built-in font and packages are not covered by WashingVR's MIT license. The [manifest](Packages/manifest.json) requests the following packages. The actual versions and license files must be checked after Unity resolves the dependency graph.
 
-| Component | Version | Terms or review source |
+| Package | Requested version | Terms or notice source |
 | --- | --- | --- |
 | Input System | 1.19.0 | Unity Companion License |
 | XR Core Utilities | 2.4.0 | Unity Companion License |
-| XR Interaction Toolkit | 3.3.2 | Unity Companion License |
+| XR Interaction Toolkit | 3.3.2 | Unity Companion License, Google AR gesture code under Apache 2.0 |
 | XR Plug-in Management | 4.6.1 | Unity Companion License |
-| OpenXR Plugin | 1.18.1 | Unity Companion License for package source, Unity Package Distribution License otherwise |
-| Universal Render Pipeline | 17.3.0 | Editor-supplied core package |
-| Unity UI | 2.0.0 | Editor-supplied core package |
-| Test Framework | 1.6.0 | Editor-supplied core package, including its NUnit integration |
-| Audio, JSON serialization and XR modules | 1.0.0 | Editor-supplied modules |
+| OpenXR Plugin | 1.18.1 | Unity Companion License for source, Unity Package Distribution License otherwise, OpenXR SDK under Apache 2.0 |
+| Universal Render Pipeline | 17.3.0 | Editor package |
+| Unity UI | 2.0.0 | Editor package |
+| Test Framework | 1.6.0 | Editor package, including its NUnit integration |
+| Audio, JSON serialization, XR modules | 1.0.0 | Editor modules |
 
-The [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license) applies to Unity-dependent use. The OpenXR package also identifies the [Unity Package Distribution License](https://unity3d.com/legal/licenses/Unity_Package_Distribution_License). Registry archives were checked for the direct input and XR packages, plus the declared Mathematics 1.2.6 and XR Legacy Input Helpers 2.1.11 dependency versions. Both of those support packages specify the Companion License. Core package and transitive versions must still be confirmed against the editor-generated lock and the installed package notices before distribution. Include required platform, loader, font and runtime notices in any release.
+The [package notices](Licenses/unity-packages.txt) include the five registry packages above, Mathematics 1.2.6 (including the MIT noise routines) and XR Legacy Input Helpers 2.1.11 (including Google arm models). These last two versions are declared dependencies and may be superseded during resolution. See the [Unity Companion License](Licenses/unity-companion-license.txt) and [Unity Package Distribution License](Licenses/unity-package-distribution-license.txt).
+
+Quest support is enabled for Android. The OpenXR notice identifies the Oculus OpenXR Mobile SDK, copyright © Facebook Technologies, LLC and its affiliates, and the [Meta Platforms Technologies SDK License Agreement](https://developers.meta.com/vr/licenses/oculussdk/). Check applicable distribution and end-user requirements for the actual SDK in the APK before sharing it.
+
+The following unmodified reports come from [Unity 6000.3.31f1, Third Party Notices](https://unity.com/releases/editor/whats-new/6000.3.31f1). They cover the player runtime for each backend.
+
+- [Android IL2CPP](Licenses/Player-Android-IL2CPP-6000.3.31f1.pdf)
+- [Windows Mono](Licenses/Player-Windows-Mono-6000.3.31f1.pdf)
+
+[PlayerNotices](Assets/WashingVR/Editor/PlayerNotices.cs) stages the matching report and a readable `WashingVR-Licenses.txt` in StreamingAssets. This includes both MIT notices, the Unity license texts and package notices above, a resolved package inventory and recognized top-level license files. Review nested notices, fonts, native libraries and platform additions separately. See the [release checklist](Docs/Release.md).
 
 ## Portable checks
 
-The .NET 10 test host restores [NUnit](https://www.nuget.org/packages/NUnit/4.3.2) and [NUnitLite](https://www.nuget.org/packages/NUnitLite/4.3.2) 4.3.2 under MIT. Copyright (c) Charlie Poole, Rob Prouse and contributors. See the packages for the complete license. Their versions and content hashes are in `Tools/Checks/packages.lock.json`. These tools stay outside the player.
+The .NET test host restores [NUnit](https://www.nuget.org/packages/NUnit/4.3.2) and [NUnitLite](https://www.nuget.org/packages/NUnitLite/4.3.2) 4.3.2. Their [MIT license and upstream notices](Tools/Checks/NUnit-notices.txt) accompany the check output. The test host and its NuGet dependencies stay outside the game.

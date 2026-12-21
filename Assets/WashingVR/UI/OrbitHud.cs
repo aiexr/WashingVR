@@ -8,7 +8,7 @@ namespace WashingVR.UI
     {
         readonly Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         readonly RectTransform panel;
-        readonly Text header, value, detail, action, hint;
+        readonly Text header, value, detail, action, hint, lighting;
         int previousBeat, previousScore, previousCombo, previousMiss;
 
         readonly string title, subtitle;
@@ -30,6 +30,7 @@ namespace WashingVR.UI
             detail = Line("Combo", -45, 31, mint);
             action = Line("Action", -677, 37, Color.white);
             hint = Line("Adjust", -734, 26, mint);
+            lighting = Line("Lights", -858, 30, Color.white);
         }
 
         Text Line(string name, int y, int size, Color color)
@@ -47,6 +48,9 @@ namespace WashingVR.UI
         }
 
         public void Scale(float radius) => panel.localScale = Vector3.one * (radius / 500);
+
+        public void Lights(bool moving) =>
+            lighting.text = (moving ? "Moving" : "Steady") + " lights    A / X / L";
 
         public void Ready()
         {
