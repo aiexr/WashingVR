@@ -7,6 +7,7 @@ using UnityEditor.XR.OpenXR.Features;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.XR.Hands.OpenXR;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
 using UnityEngine.XR.OpenXR.Features;
@@ -107,7 +108,7 @@ namespace WashingVR.Editor
             if (!settings || !IsEnabled<OculusTouchControllerProfile>(settings))
                 return false;
             return group == BuildTargetGroup.Android
-                ? IsEnabled<MetaQuestFeature>(settings)
+                ? IsEnabled<MetaQuestFeature>(settings) && IsEnabled<HandTracking>(settings)
                 : IsEnabled<ValveIndexControllerProfile>(settings) &&
                   IsEnabled<HTCViveControllerProfile>(settings);
         }
@@ -191,7 +192,10 @@ namespace WashingVR.Editor
             settings.latencyOptimization = OpenXRSettings.LatencyOptimization.PrioritizeInputPolling;
             Enable<OculusTouchControllerProfile>(settings);
             if (group == BuildTargetGroup.Android)
+            {
                 Enable<MetaQuestFeature>(settings);
+                Enable<HandTracking>(settings);
+            }
             else
             {
                 Enable<ValveIndexControllerProfile>(settings);

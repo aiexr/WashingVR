@@ -22,6 +22,7 @@ namespace WashingVR.Storage
         {
             if (PlayerPrefs.HasKey(Preferences))
                 JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Preferences), this);
+            approachSeconds = Mathf.Clamp(approachSeconds, .45f, 2.4f);
             goodMs = Mathf.Max(goodMs, perfectMs + 1);
         }
 

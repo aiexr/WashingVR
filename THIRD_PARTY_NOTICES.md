@@ -21,6 +21,7 @@ Install the editor separately under the [Unity Editor terms](https://unity.com/l
 | --- | --- | --- |
 | Input System | 1.19.0 | Unity Companion License |
 | XR Core Utilities | 2.4.0 | Unity Companion License |
+| XR Hands | 1.7.2 | Unity Package Distribution License, OpenXR SDK and Oculus SDK notices |
 | XR Interaction Toolkit | 3.3.2 | Unity Companion License, Google AR gesture code under Apache 2.0 |
 | XR Plug-in Management | 4.6.1 | Unity Companion License |
 | OpenXR Plugin | 1.18.1 | Unity Companion License for source, Unity Package Distribution License otherwise, OpenXR SDK under Apache 2.0 |
@@ -29,7 +30,7 @@ Install the editor separately under the [Unity Editor terms](https://unity.com/l
 | Test Framework | 1.6.0 | Editor package, including its NUnit integration |
 | Audio, JSON serialization, XR modules | 1.0.0 | Editor modules |
 
-The [package notices](Licenses/unity-packages.txt) include the five registry packages above, Mathematics 1.2.6 (including the MIT noise routines) and XR Legacy Input Helpers 2.1.11 (including Google arm models). These last two versions are declared dependencies and may be superseded during resolution. See the [Unity Companion License](Licenses/unity-companion-license.txt) and [Unity Package Distribution License](Licenses/unity-package-distribution-license.txt).
+The [package notices](Licenses/unity-packages.txt) include the six registry packages above, Mathematics 1.2.6 (including the MIT noise routines) and XR Legacy Input Helpers 2.1.11 (including Google arm models). These last two versions are declared dependencies and may be superseded during resolution. See the [Unity Companion License](Licenses/unity-companion-license.txt) and [Unity Package Distribution License](Licenses/unity-package-distribution-license.txt).
 
 Quest support is enabled for Android. The OpenXR notice identifies the Oculus OpenXR Mobile SDK, copyright © Facebook Technologies, LLC and its affiliates, and the [Meta Platforms Technologies SDK License Agreement](https://developers.meta.com/vr/licenses/oculussdk/). Check applicable distribution and end-user requirements for the actual SDK in the APK before sharing it.
 

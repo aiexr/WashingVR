@@ -4,7 +4,7 @@ Start with the [Unity project](../README.md#play-from-source). The included scen
 
 ## Meta Quest
 
-Install Android Build Support with the SDK, NDK and OpenJDK for the project's editor version. Select Android, Meta Quest Support, ARM64, IL2CPP and Vulkan. Turn off **Build App Bundle** and **Split Application Binary** for a single APK. Build to `Builds/WashingVR.apk`.
+Install Android Build Support with the SDK, NDK and OpenJDK for the project's editor version. Select Android, ARM64, IL2CPP and Vulkan. Under Android OpenXR, check **Meta Quest Support** and **Hand Tracking Subsystem**. Turn off **Build App Bundle** and **Split Application Binary** for a single APK. Build to `Builds/WashingVR.apk`.
 
 For a local test, [enable developer mode](https://developers.meta.com/vr/documentation/android-apps/enable-developer-mode/), connect by USB and accept the headset's debugging prompt. With [Android platform tools](https://developer.android.com/tools/releases/platform-tools) on your path, run these commands from the repository root.
 
@@ -15,6 +15,12 @@ adb install -r Builds/WashingVR.apk
 
 Check that one authorized headset appears as `device` before installing. Open WashingVR from **Unknown Sources** in the headset's app library. An update requires a compatible signing key. Back up local imports and settings before uninstalling a differently signed build.
 
+### Hand tracking (experimental)
+
+Enable hand tracking on Quest and put down the controllers. Once the fingertip cursors appear, tap the menu with either index finger. Pull back a few centimeters before tapping again. Drag along the practice timeline to seek. To play a slider, touch its head, wait for the ring to empty and trace the arrows.
+
+Each tracked controller takes priority on its side. Your selected trigger mode applies only to controllers. Controller hits give a short pulse, with a stronger pulse for breaks. Holds and slides give separate pulses on contact and completion. Bare hands get visual feedback only. Hand tracking and controller vibration still need headset testing.
+
 ## Windows PC VR
 
 Use Windows x64 and the Mono backend. Build to `Builds/Windows/WashingVR.exe`. Copy the entire output folder to the Windows PC. Select the headset's active OpenXR runtime, connect the controllers, then launch `WashingVR.exe` beside `UnityPlayer.dll` and `WashingVR_Data`. Controller profiles are configured for Touch, Index and Vive. Hardware compatibility still needs testing.
@@ -23,6 +29,8 @@ Use Windows x64 and the Mono backend. Build to `Builds/Windows/WashingVR.exe`. C
 
 Use a controller trigger or mouse click to choose a record or press a button. On a keyboard, **Tab** changes focus, **Enter** selects, and **Esc** goes back. **F1** opens the tutorial and **F2** opens Controls. Select an action and press its new key or controller button. Choosing a button that's already in use swaps the two actions. Changes persist per device. The physical trigger still selects menu buttons.
 
+Open **Controls → Note speed** to try a pair of notes at the current speed. **Faster** shortens the approach by 0.05 seconds and **Slower** adds 0.05 seconds. The range is 0.45–2.40 seconds. **Default** restores 1.25 seconds. In song select, the right stick also adjusts approach time. Push up for faster notes or down for slower ones. Playback speed and scoring windows stay the same.
+
 **Pulse** and **Redline** use the eight white dots. **Drift** adds touches, holds, sliders and breaks.
 
 | Color | How to play |
@@ -30,9 +38,9 @@ Use a controller trigger or mouse click to choose a record or press a button. On
 | Red | Tap when the circle reaches its dot. For a hold, keep contact with the two-bar symbol until the ring empties. |
 | Blue | Touch as the ring closes. For a slider, tap the head, wait one beat and follow the arrows. |
 | Yellow | Start both notes together, even if they’re different types. |
-| Orange | Tap the diamond as the ring closes. A break is worth five regular notes and counts once toward combo. A paired break has a yellow ring and an orange diamond. |
+| Orange | Tap when the diamond reaches its dot. A break is worth five regular notes and counts once toward combo. A paired break has a yellow ring and an orange diamond. |
 
-On desktop use the mouse for gestures and the number keys for a second dot. Two simultaneous traces require controllers.
+On desktop use the mouse for gestures and the number keys for a second dot. Two simultaneous traces require two tracked hands or controllers.
 
 Choose **Details** after a song to see timing by note type. Critical and Perfect both earn full points. Great and Good earn 60%. A miss breaks the chain. Fast and Late count successful hits outside the critical window. Lost shows the percentage points each row cost you. **Next** returns to song select.
 

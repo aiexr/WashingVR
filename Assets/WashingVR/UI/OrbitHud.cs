@@ -14,17 +14,19 @@ namespace WashingVR.UI
         readonly RectTransform panel;
         readonly Text header, value, detail, judgment;
         readonly SongEntry[] songs;
-        int selected;
-        public SongEntry Track => songs[selected];
+        readonly RecordCarousel carousel;
+        public SongEntry Track => songs[carousel.Selected];
         readonly ControlLayout bindings;
         TapMode mode;
         bool xr, movingLights;
+        float beatAt, judgedAt;
         int previousBeat, previousScore, previousCombo, previousMiss;
 
         public OrbitHud(Transform parent, Camera camera, SongEntry[] songs, ControlLayout layout)
         {
             bindings = layout;
             this.songs = songs;
+            carousel = new RecordCarousel(songs.Length);
             var canvas = new GameObject("Display", typeof(RectTransform), typeof(Canvas)).GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.worldCamera = camera;
@@ -78,6 +80,7 @@ namespace WashingVR.UI
             Show(Page.Playing);
             previousBeat = previousMiss = previousScore = previousCombo = -1;
             header.text = Name(Track, 14);
+            value.rectTransform.localScale = Vector3.one;
             value.text = "Ready";
             detail.text = judgment.text = "";
         }
@@ -86,8 +89,20 @@ namespace WashingVR.UI
         {
             if (seconds < 0 && session.LastJudgment == Judgment.Pending) return;
             int score = session.Score;
-            if (previousBeat == beatsLeft && previousScore == score && previousCombo == session.Combo &&
-                previousMiss == session.MissCount) return;
+            bool changed = previousScore != score || previousCombo != session.Combo || previousMiss != session.MissCount;
+            float now = Time.unscaledTime;
+            if (previousBeat != beatsLeft) beatAt = now;
+            if (changed && session.LastJudgment != Judgment.Pending) judgedAt = now;
+            if (beatsLeft > 0 || previousBeat > 0)
+                value.rectTransform.localScale = Vector3.one * (beatsLeft > 0 ? 1 + Mathf.Max(0, .24f - (now - beatAt) * 1.6f) : 1);
+            if (changed || judgment.text.Length > 0)
+            {
+                float age = now - judgedAt;
+                judgment.rectTransform.localScale = Vector3.one * (1 + Mathf.Max(0, .18f - age * 1.8f));
+                Opacity(judgment, System.Math.Clamp((.42f - age) / .16f, 0, 1));
+                if (age >= .42f) judgment.text = "";
+            }
+            if (!changed && previousBeat == beatsLeft) return;
             previousBeat = beatsLeft;
             previousScore = score;
             previousCombo = session.Combo;

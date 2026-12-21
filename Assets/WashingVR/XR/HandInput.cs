@@ -2,6 +2,8 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
+using UnityEngine.XR.Hands;
+using UnityEngine.XR.Hands.OpenXR;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics;
 
 namespace WashingVR.XR
@@ -11,9 +13,11 @@ namespace WashingVR.XR
         event Action<Vector3, double> Moved;
         event Action<bool, Vector3, double> TriggerChanged;
         bool Tracked { get; }
+        bool Fingertip { get; }
+        void Poll();
         Vector3 Position { get; }
         void BindTap(string path);
-        void Pulse();
+        void Pulse(float amplitude, float duration);
         void StopPulse();
     }
 
@@ -21,10 +25,13 @@ namespace WashingVR.XR
     {
         readonly InputAction motion, trigger;
         readonly bool right;
+        bool pulsing;
         public event Action<Vector3, double> Moved;
         public event Action<bool, Vector3, double> TriggerChanged;
         public Vector3 Position { get; private set; }
-        public bool Tracked
+        public bool Fingertip { get; private set; }
+        public bool Tracked => Fingertip || ControllerTracked;
+        bool ControllerTracked
         {
             get
             {
@@ -32,6 +39,30 @@ namespace WashingVR.XR
                 return device != null && device.isTracked.isPressed &&
                        (device.trackingState.ReadValue() & 1) != 0;
             }
+        }
+
+        // Called once before processing input, after the dynamic XR Hands update.
+        // The joint and controller poses share the headset's tracking space.
+        public void Poll()
+        {
+            bool wasFinger = Fingertip;
+            Fingertip = false;
+            if (ControllerTracked)
+            {
+                if (wasFinger)
+                    Position = (right ? XRController.rightHand : XRController.leftHand).devicePosition.ReadValue();
+                return;
+            }
+            if (pulsing) StopPulse();
+            var subsystem = HandTracking.subsystem;
+            if (subsystem == null || !subsystem.running) return;
+            var flags = right ? XRHandSubsystem.UpdateSuccessFlags.RightHandJoints :
+                XRHandSubsystem.UpdateSuccessFlags.LeftHandJoints;
+            if ((subsystem.updateSuccessFlags & flags) == 0) return;
+            var hand = right ? subsystem.rightHand : subsystem.leftHand;
+            if (!hand.isTracked || !hand.GetJoint(XRHandJointID.IndexTip).TryGetPose(out var pose)) return;
+            Fingertip = true;
+            Position = pose.position;
         }
 
         public HandInput(bool right)
@@ -57,25 +88,38 @@ namespace WashingVR.XR
 
         void OnTrigger(InputAction.CallbackContext context)
         {
-            if (!Tracked) return;
+            if (Fingertip || !ControllerTracked) return;
             Position = ((XRController)context.control.device).devicePosition.ReadValue();
             TriggerChanged?.Invoke(context.performed, Position, context.time);
         }
 
         void OnMotion(InputAction.CallbackContext context)
         {
-            if (!Tracked) return;
+            if (Fingertip || !ControllerTracked) return;
             Position = context.ReadValue<Vector3>();
             Moved?.Invoke(Position, context.time);
         }
 
-        public void Pulse() => HapticsUtility.SendHapticImpulse(.42f, .025f,
-            right ? HapticsUtility.Controller.Right : HapticsUtility.Controller.Left);
+        UnityEngine.XR.InputDevice Device => UnityEngine.XR.InputDevices.GetDeviceAtXRNode(
+            right ? UnityEngine.XR.XRNode.RightHand : UnityEngine.XR.XRNode.LeftHand);
+
+        public void Pulse(float amplitude, float duration)
+        {
+            if (Fingertip || !ControllerTracked) return;
+            pulsing = true;
+            if (HapticsUtility.SendHapticImpulse(amplitude, duration,
+                right ? HapticsUtility.Controller.Right : HapticsUtility.Controller.Left)) return;
+
+            var device = Device;
+            if (device.isValid && device.TryGetHapticCapabilities(out var capabilities) &&
+                capabilities.supportsImpulse && capabilities.numChannels > 0)
+                device.SendHapticImpulse(0, amplitude, duration);
+        }
 
         public void StopPulse()
         {
-            var node = right ? UnityEngine.XR.XRNode.RightHand : UnityEngine.XR.XRNode.LeftHand;
-            var device = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(node);
+            pulsing = false;
+            var device = Device;
             if (device.isValid) device.StopHaptics();
         }
 

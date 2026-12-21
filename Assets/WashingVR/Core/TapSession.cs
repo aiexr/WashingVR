@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Numerics;
 
@@ -18,6 +19,10 @@ namespace WashingVR.Core
         int first;
         long watermark = long.MinValue;
 
+        // A sustained head makes contact immediately, but is only scored at the end.
+        // Progress locates the impact on the route. Controller -1 means visual feedback only.
+        public event Action<TapNote, float, Judgment, int>? Feedback;
+
         public Judgment LastJudgment { get; private set; }
         public int Combo { get; private set; }
         public int MaxCombo { get; private set; }
@@ -31,7 +36,7 @@ namespace WashingVR.Core
         // Left hand, right hand and desktop pointer each own at most one trace.
         sealed class Trace
         {
-            public int Index = -1;
+            public int Index = -1, Controller = -1;
             public long Hit, LastContact;
         }
         readonly Trace[] traces = { new Trace(), new Trace(), new Trace() };
@@ -101,7 +106,7 @@ namespace WashingVR.Core
         }
 
         // An input can claim only one note. Equal distances favor the older note.
-        public int Hit(int zone, double songSeconds, int hand = -1)
+        public int Hit(int zone, double songSeconds, int hand = -1, int controller = -1)
         {
             if ((uint)zone >= 48) return -1;
             long now = Micros(songSeconds);
@@ -123,15 +128,17 @@ namespace WashingVR.Core
                 if ((uint)hand >= traces.Length || traces[hand].Index >= 0) return -1;
                 var trace = traces[hand];
                 trace.Index = best;
+                trace.Controller = controller;
                 trace.Hit = now;
                 trace.LastContact = now + Micros(notes[best].Delay);
                 starts[best] = now;
+                Feedback?.Invoke(notes[best], 0, Judgment.Pending, controller);
             }
-            else Award(best, now);
+            else Award(best, now, controller);
             return best;
         }
 
-        void Award(int best, long now)
+        void Award(int best, long now, int controller)
         {
             long nearest = Math.Abs(now - Micros(notes[best].Seconds));
             if (nearest <= perfect)
@@ -154,14 +161,16 @@ namespace WashingVR.Core
             }
             ++Combo;
             MaxCombo = Math.Max(Combo, MaxCombo);
+            Feedback?.Invoke(notes[best], 1, LastJudgment, controller);
         }
 
-        void Miss(int i)
+        void Miss(int i, float progress = 0)
         {
             results[i] = LastJudgment = Judgment.Miss;
             ++MissCount;
             Row(notes[i].Kind).Miss++;
             Combo = 0;
+            Feedback?.Invoke(notes[i], progress, LastJudgment, -1);
         }
 
         // Brief gaps tolerate tracking jitter. Missing the path or releasing
@@ -178,15 +187,15 @@ namespace WashingVR.Core
             long end = note.Kind == NoteKind.Slide ? start + Micros(note.Duration) : Micros(note.End);
             float t = Math.Min(1, (float)(now - start) / Micros(note.Duration));
             if (now - trace.LastContact > 80000)
-                Miss(i);
+                Miss(i, t);
             else if (down && Vector2.DistanceSquared(position, note.Point(t)) <= .22f * .22f)
             {
                 trace.LastContact = now;
                 if (now < end) return;
-                Award(i, trace.Hit);
+                Award(i, trace.Hit, trace.Controller);
             }
             else if (now >= end && trace.LastContact >= end - Math.Min(35000, Micros(note.Duration) / 4))
-                Award(i, trace.Hit);
+                Award(i, trace.Hit, trace.Controller);
             else return;
             trace.Index = -1;
         }
@@ -200,7 +209,9 @@ namespace WashingVR.Core
             foreach (var trace in traces)
             {
                 if (trace.Index < 0 || now - trace.LastContact <= 80000) continue;
-                Miss(trace.Index);
+                var note = notes[trace.Index];
+                long elapsed = now - trace.Hit - Micros(note.Delay);
+                Miss(trace.Index, Math.Clamp((float)elapsed / Micros(note.Duration), 0, 1));
                 trace.Index = -1;
             }
             while (expiry < notes.Length && Micros(notes[expiry].Seconds) + good < now)

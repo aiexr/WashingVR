@@ -18,9 +18,19 @@ namespace WashingVR.Gameplay
         readonly bool[] waitingForClick = new bool[2];
         public TapMode Mode { get; private set; }
         readonly ZoneCrossing[] crossing = new ZoneCrossing[2];
-        readonly List<(int zone, double time, int hand)> pending = new List<(int, double, int)>(16);
+        readonly List<(int zone, double time, int hand, int controller)> pending = new List<(int, double, int, int)>(16);
         public TapSession? Session { get; private set; }
-        public event Action<int, Judgment, int>? Scored;
+        readonly bool[] fingertips = new bool[2];
+        TapMode ModeFor(int hand) => fingertips[hand] ? TapMode.Hit : Mode;
+
+        // A tracked finger always touches the glass directly. Preserve the
+        // controller binding and never interpolate across an input source switch.
+        public void SetFingertip(int hand, bool active)
+        {
+            if (fingertips[hand] == active) return;
+            LostTracking(hand);
+            fingertips[hand] = active;
+        }
 
         public void Reset(TapSession? session, TapMode mode = TapMode.Hit)
         {
@@ -35,6 +45,7 @@ namespace WashingVR.Gameplay
 
         public void LostTracking(int hand)
         {
+            fingertips[hand] = false;
             crossing[hand] = default;
             contacts[hand] = -1;
             held[hand] = waitingForClick[hand] = false;
@@ -43,10 +54,10 @@ namespace WashingVR.Gameplay
         public void Trigger(int hand, bool pressed, float x, float y, float z, double eventTime, double songSeconds,
             float radius, float sensitivity)
         {
-            if (Session == null || Mode == TapMode.Hit || held[hand] == pressed) return;
+            if (Session == null || ModeFor(hand) == TapMode.Hit || held[hand] == pressed) return;
             held[hand] = pressed;
             if (!pressed) contacts[hand] = -1;
-            if (Mode == TapMode.Trigger)
+            if (ModeFor(hand) == TapMode.Trigger)
             {
                 if (pressed)
                 {
@@ -67,7 +78,7 @@ namespace WashingVR.Gameplay
             float radius, float sensitivity)
         {
             if (Session == null) return;
-            if (Mode == TapMode.Trigger)
+            if (ModeFor(hand) == TapMode.Trigger)
             {
                 if (!held[hand]) return;
                 int projected = crossing[hand].Project(x, y, z, eventTime, radius, sensitivity);
@@ -80,12 +91,12 @@ namespace WashingVR.Gameplay
             else if (Contact(hand, x, y, radius, songSeconds)) return;
             if (zone < 0) return;
             // Input System can deliver position and click in either order.
-            waitingForClick[hand] = Mode == TapMode.TriggerAndHit && !held[hand];
+            waitingForClick[hand] = ModeFor(hand) == TapMode.TriggerAndHit && !held[hand];
             if (!waitingForClick[hand]) Queue(zone, songSeconds - (eventTime - crossed), hand);
         }
 
-        bool Down(int hand) => hand == 2 ? mouseDown : Mode == TapMode.Trigger ? held[hand] :
-            crossing[hand].Touching && (Mode == TapMode.Hit || held[hand]);
+        bool Down(int hand) => hand == 2 ? mouseDown : ModeFor(hand) == TapMode.Trigger ? held[hand] :
+            crossing[hand].Touching && (ModeFor(hand) == TapMode.Hit || held[hand]);
 
         bool Contact(int hand, float x, float y, float radius, double time)
         {
@@ -115,7 +126,9 @@ namespace WashingVR.Gameplay
             // Interpolation can reverse delivery order between controllers.
             int index = pending.Count;
             while (index > 0 && pending[index - 1].time > time) --index;
-            pending.Insert(index, (zone, time, hand));
+            // Keep the original feedback destination through the input reorder window.
+            int controller = (uint)hand < 2 && !fingertips[hand] ? hand : -1;
+            pending.Insert(index, (zone, time, hand, controller));
         }
 
         public void Advance(double calibrated)
@@ -127,9 +140,7 @@ namespace WashingVR.Gameplay
             while (consumed < pending.Count && pending[consumed].time <= calibrated - .014)
             {
                 var hit = pending[consumed++];
-                int index = Session.Hit(hit.zone, hit.time, hit.hand);
-                if (index >= 0 && Session.GetJudgment(index) != Judgment.Pending)
-                    Scored?.Invoke(hit.zone, Session.GetJudgment(index), hit.hand);
+                Session.Hit(hit.zone, hit.time, hit.hand, hit.controller);
             }
             pending.RemoveRange(0, consumed);
             for (int hand = 0; hand < positions.Length; ++hand)

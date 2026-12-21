@@ -13,7 +13,7 @@ namespace WashingVR.UI
     // rectangles drive the labels, drawn faces and pointer hit tests.
     public sealed partial class OrbitHud
     {
-        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Playing, Results, Details }
+        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Playing, Results, Details }
         readonly List<Text> lines = new List<Text>();
         readonly List<(int x, int y, int width, int height, bool primary, bool sleeve, Action select)> buttons =
             new List<(int, int, int, int, bool, bool, Action)>();
@@ -24,9 +24,12 @@ namespace WashingVR.UI
         string error;
         int previousBest;
         int line, focus, slot;
-        float timeout;
+        float timeout, pageOpened;
+        bool revealing;
         string actionName;
 
+        public event Action<float> ApproachChanged;
+        float approach = 1.25f;
         public event Action Play, ChangeMode, ChangeLights;
         public event Action<ControlDevice> BindingsChanged;
         public bool Browsing => page == Page.Lobby;
@@ -67,6 +70,12 @@ namespace WashingVR.UI
             {
                 Practicing = false;
                 PracticeStart = 0;
+            }
+            if (next != page || lines.Count == 0)
+            {
+                pageOpened = Time.unscaledTime;
+                revealing = true;
+                carousel.Settle();
             }
             page = next;
             foreach (var text in lines) text.text = "";
@@ -109,6 +118,15 @@ namespace WashingVR.UI
                 case Page.Controls:
                     EditPage();
                     break;
+                case Page.Approach:
+                    Label("Note speed", 0, 80, 64, Pearl);
+                    Label(approach.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s", 0, -34, 62, Gold);
+                    Button("Slower", -260, -34, 222, () => SetApproach(approach + .05f));
+                    Button("Faster", 260, -34, 222, () => SetApproach(approach - .05f));
+                    Label("Time from first sight to the dot", 0, -144, 34, Paper);
+                    Button("Default", -132, -280, 232, () => SetApproach(1.25f));
+                    Button("Done", 132, -280, 232, Back, true);
+                    break;
                 case Page.Capture:
                     Label(actionName, 0, 155, 62, Pearl);
                     Label(device == ControlDevice.Keyboard ? "Press a letter, number or Space" :
@@ -136,7 +154,7 @@ namespace WashingVR.UI
             Show(Page.Controls);
         }
 
-        public void Back() => Show(page == Page.Capture || page == Page.Reset ? Page.Controls :
+        public void Back() => Show(page == Page.Capture || page == Page.Reset || page == Page.Approach ? Page.Controls :
             page == Page.Details ? Page.Results : page == Page.Notes ? Page.Tutorial : Page.Lobby);
 
         void TutorialPage()
@@ -219,8 +237,19 @@ namespace WashingVR.UI
                     Show(Page.Capture);
                 }, height: 74);
             }
-            Button("Done", -125, -333, 222, Back);
-            Button("Reset", 125, -333, 222, () => Show(Page.Reset));
+            Button("Done", -244, -333, 172, Back);
+            Button("Note speed", 0, -333, 278, () => Show(Page.Approach));
+            Button("Reset", 244, -333, 172, () => Show(Page.Reset));
+        }
+
+        public void SetApproach(float seconds)
+        {
+            approach = Math.Clamp(seconds, .45f, 2.4f);
+            if (page != Page.Approach) return;
+            int previous = focus;
+            ApproachChanged?.Invoke(approach);
+            Show(Page.Approach);
+            focus = previous;
         }
 
         public void Capture(string control, float elapsed)
@@ -241,7 +270,8 @@ namespace WashingVR.UI
             for (int i = 0; i < buttons.Count; i++)
             {
                 var b = buttons[i];
-                if (Math.Abs(x - b.x) <= b.width / 2 && Math.Abs(y - b.y) <= b.height / 2) return i;
+                if (b.sleeve ? SleeveHit(i, x, y) :
+                    Math.Abs(x - b.x) <= b.width / 2 && Math.Abs(y - b.y) <= b.height / 2) return i;
             }
             return -1;
         }
@@ -251,14 +281,43 @@ namespace WashingVR.UI
         public void Select(int index) => buttons[index].select?.Invoke();
         public void Confirm() => Select(Math.Max(0, focus));
 
+        float Reveal(float duration)
+        {
+            float remaining = Math.Max(0, 1 - (Time.unscaledTime - pageOpened) / duration);
+            return 1 - remaining * remaining * remaining;
+        }
+
+        static void Opacity(Text text, float alpha)
+        {
+            Color color = text.color;
+            color.a = alpha;
+            text.color = color;
+        }
+
         public void DrawMenu(OrbitView view, float radius)
         {
             float scale = radius / 500;
-            if (page == Page.Lobby) DrawSelection(view, scale);
+            float reveal = revealing ? Reveal(.20f) : 1;
+            if (revealing)
+            {
+                for (int i = 0; i < line; i++) Opacity(lines[i], reveal);
+                revealing = reveal < 1;
+            }
+            if (page == Page.Lobby) DrawSelection(view, scale, reveal);
             if (ChoosingPractice)
                 view.Timeline(scale, SeekHalfWidth, SeekY, lastStart > 0 ? (float)(PracticeStart / lastStart) : 0);
             if (page == Page.Results) DrawScorecard(view, scale);
             if (page == Page.Details) DrawTable(view, scale);
+            if (page == Page.Approach)
+            {
+                float phase = Mathf.Repeat(Time.unscaledTime - pageOpened, approach + .26f);
+                for (int zone = 0; zone <= 7; zone += 7)
+                {
+                    view.Target(zone, radius);
+                    if (phase < approach + .08f)
+                        view.Note(zone, radius, Mathf.Min(1, phase / approach), true);
+                }
+            }
             if (page == Page.Tutorial)
                 view.Note(0, radius, .50f + .50f * Mathf.Min(1, Mathf.Repeat(Time.unscaledTime * .65f, 1) * 1.4f));
             for (int i = 0; i < buttons.Count; i++)
@@ -267,6 +326,7 @@ namespace WashingVR.UI
                 if (b.sleeve) continue; // Record sleeves have their own focus border.
                 view.MenuButton(scale, b.x, b.y, b.width, b.height, b.primary, i == focus);
             }
+            if (reveal < 1) view.Dim(radius, 1 - reveal);
         }
     }
 }

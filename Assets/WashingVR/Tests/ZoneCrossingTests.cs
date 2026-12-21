@@ -108,8 +108,9 @@ namespace WashingVR.Tests
             var input = new StrikeInput();
             var game = new TapSession(new[] { new TapNote(0, 2), new TapNote(4, 2) }, .045, .110);
             int feedback = 0;
-            input.Scored += (zone, judgment, hand) =>
+            game.Feedback += (hit, progress, judgment, hand) =>
             {
+                int zone = hit.Zone;
                 Assert.AreEqual(hand == 0 ? 0 : 4, zone);
                 Assert.AreEqual(hand == 0 ? Judgment.Perfect : Judgment.Good, judgment);
                 ++feedback;
@@ -166,8 +167,9 @@ namespace WashingVR.Tests
             var game = new TapSession(new[] { new TapNote(0, 2), new TapNote(4, 2) }, .045, .110);
             input.Reset(game);
             int feedback = 0;
-            input.Scored += (zone, judgment, hand) =>
+            game.Feedback += (hit, progress, judgment, hand) =>
             {
+                int zone = hit.Zone;
                 Assert.AreEqual(hand * 4, zone);
                 Assert.AreEqual(Judgment.Good, judgment);
                 ++feedback;
@@ -254,7 +256,7 @@ namespace WashingVR.Tests
             var game = new TapSession(new[] { new TapNote(0, 2) }, .045, .110);
             input.Reset(game);
             int feedback = 0;
-            input.Scored += (zone, judgment, hand) => ++feedback;
+            game.Feedback += (hit, progress, judgment, hand) => ++feedback;
 
             // Move quickly to within 1 mm, then drift across at 0.1 m/s
             // just inside the first Good window.

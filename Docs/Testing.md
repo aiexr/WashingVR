@@ -23,6 +23,9 @@ Check the configuration log and Edit Mode results for failures. The portable che
 
 Build and run Pulse on the connected Quest after Android validation and Edit Mode checks pass.
 
+- Inspect the merged APK manifest for `com.oculus.permission.HAND_TRACKING` and optional `oculus.software.handtracking`. Launch with controllers first, then put both down. With hand tracking enabled, verify two independent index cursors, one selection per touch, practice scrubbing and direct hits in each saved controller mode. Cover one hand and bring it back at the glass. Require a withdrawal before its next strike.
+- Verify controller pulses on the correct side for menu presses, taps, both ends of a hold or slide, and a stronger break. Check both sides on a pair. Misses and bare hands should stay silent. Check cancellation on pause, tracking loss and retry.
+- Browse rapidly in both directions across the ends of the list. Check the jacket and title settle on the same track. Check **Controls → Note speed** at both limits, after relaunch and after restoring the default. Compare timing with Practice at 75%.
 - Verify stereo rendering, controller tracking, board placement, reach adjustment and recentering.
 - Start Pulse and confirm the four-beat count-in, audio alignment and all eight zones. Try both hands and withdraw between successive taps.
 - Compare on-time, early, late and missed taps against the displayed judgments and score. Complete the 40-tap exercise and confirm retry starts a fresh run.
@@ -38,7 +41,7 @@ Use a disposable local project copy for clean and partial import checks. Keep th
 
 1. Open a fresh copy without a generated Library or previously generated setup assets. Wait for package resolution and script compilation to finish. Check the Console for errors.
 2. In Project Settings → Graphics, confirm the default render pipeline is the generated Universal Render Pipeline asset. Inspect its renderer reference. A newly generated pipeline should use 4× MSAA, HDR off and SRP Batcher on. Check that the active Quality level does not override it with an unintended pipeline.
-3. In XR Plug-in Management, check the Standalone and Android tabs separately. Both should have OpenXR enabled, single-pass instanced rendering and the Oculus Touch Controller Profile. Standalone should also enable the Valve Index and HTC Vive controller profiles. Android should enable Meta Quest Support.
+3. In XR Plug-in Management, check the Standalone and Android tabs separately. Both should have OpenXR enabled, single-pass instanced rendering and the Oculus Touch Controller Profile. Standalone should also enable the Valve Index and HTC Vive controller profiles. Android should enable Meta Quest Support and Hand Tracking Subsystem.
 4. Switch to the Android build profile. Confirm IL2CPP, ARM64, landscape-left orientation and Vulkan as the only graphics API. Run Project Validation for Android and resolve any blocking errors before building. Check Standalone validation separately for desktop use.
 
 ### Partial import and repeat configuration

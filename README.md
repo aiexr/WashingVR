@@ -4,7 +4,7 @@ WashingVR is a VR rhythm game set in a tiny laundromat arcade. Tap the eight dot
 
 ![Song select in the WashingVR arcade](Docs/lobby.png)
 
-*Software previews from the game's meshes and HUD with simulated input. [Gameplay](Docs/pulse.png) · [Results](Docs/results.png) · [Timing breakdown](Docs/details.png)*
+*Software previews from the game's meshes and HUD with simulated input. [Song select](Docs/song-select.gif) · [Gameplay](Docs/pulse.png) · [Hit effects](Docs/hit-effects.gif) · [Results](Docs/results.png) · [Timing breakdown](Docs/details.png)*
 
 ## Play from source
 
@@ -18,11 +18,15 @@ Choose a record with the mouse or **Page Up / Page Down**. Press **Space** to pl
 
 ## Practice a section
 
+Open [Controls → Note speed](Docs/note-speed.png) to preview how quickly notes reach the dots. The default is 1.25 seconds. Shorter times make notes move faster without changing the music.
+
 Choose [Practice](Docs/practice.png) under **Play**. Drag the timeline with a trigger or mouse to hear the song at that point. Set the speed from 50% to 150% and press **Start**. Pitch changes with speed. **Retry** repeats your settings. Practice scores stay out of your personal bests.
 
 ## Playing in VR
 
-Line up either cursor with a record and squeeze the trigger. Choose **Play** or use the right grip. The left grip recenters the ring. In song select, use the left stick for reach and height and the right stick for size and speed. **Tutorial** shows your current bindings. **Controls** lets you change them, choose a hit mode and switch between moving and steady lights. Steady lights also pause the washer drums and mascot.
+**Quest hand tracking is experimental.** Set the controllers down and tap a record with either index finger. Touch the glass to play, lift between taps and keep contact through holds and slides. Bare hands always use direct touch.
+
+**With controllers**, line up either cursor with a record and squeeze the trigger. Choose **Play** or use the right grip. The left grip recenters the ring. In song select, use the left stick for reach and height and the right stick for size and speed. **Tutorial** shows your current bindings. **Controls** lets you change them, choose a hit mode and switch between moving and steady lights. Steady lights also pause the washer drums and mascot.
 
 | Mode | When the circle reaches the dot |
 | --- | --- |

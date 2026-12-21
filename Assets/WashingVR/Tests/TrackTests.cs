@@ -11,6 +11,84 @@ namespace WashingVR.Tests
 {
     public sealed class TrackTests
     {
+        [Test]
+        public void CarouselRetargetsWithoutJumpingAcrossLibraryEnds()
+        {
+            var records = new RecordCarousel(3);
+            records.Browse(-1, 0);
+            Assert.AreEqual(2, records.Selected);
+            Assert.AreEqual(-1, records.Offset(0));
+            float previous = records.Offset(.06f);
+            records.Browse(-1, .06f);
+            Assert.AreEqual(previous - 1, records.Offset(.06f), .00001f);
+            previous = records.Offset(.1f);
+            records.Browse(1, .1f);
+            Assert.AreEqual(previous + 1, records.Offset(.1f), .00001f);
+            Assert.AreEqual(2, records.Selected);
+            Assert.AreEqual(0, records.Index(1));
+            Assert.AreEqual(0, records.Offset(.37f));
+            records.Browse(1, .4f);
+            records.Settle();
+            Assert.AreEqual(0, records.Offset(.4f));
+            Assert.AreEqual(0, records.Selected);
+        }
+
+        [Test]
+        public void JacketsStayBetweenArrowsAndCenterIsLargest()
+        {
+            Assert.AreEqual(316, RecordCarousel.Pose(0).size);
+            Assert.AreEqual(216, RecordCarousel.Pose(1).size);
+            Assert.AreEqual(0, RecordCarousel.Pose(2).size);
+            for (int i = -200; i <= 200; i++)
+            {
+                var pose = RecordCarousel.Pose(i / 100f);
+                Assert.LessOrEqual(Math.Abs(pose.x) + pose.size / 2, 458);
+                Assert.LessOrEqual(pose.size, 316);
+            }
+        }
+
+        [Test]
+        public void FeedbackSeparatesSimultaneousContactsAndScoresOnlyOnCompletion()
+        {
+            var a = new TapNote(24, 1, NoteKind.TouchHold, .1);
+            var b = new TapNote(0, 1, NoteKind.Slide, .1, 5, .5);
+            var session = new TapSession(new[] { a, b }, .045, .11);
+            var events = new System.Collections.Generic.List<(Vector2, NoteKind, Judgment)>();
+            session.Feedback += (note, t, result, hand) => events.Add((note.Point(t), note.Kind, result));
+            session.Hit(a.Zone, 1, 0);
+            session.Hit(b.Zone, 1, 1);
+            Assert.AreEqual(0, session.Score);
+            session.Follow(0, a.Point(0), true, 1.05);
+            session.Follow(0, a.Point(0), true, 1.1);
+            session.Follow(1, b.Point(.5f), true, 1.55);
+            session.Follow(1, b.Point(1), true, 1.6);
+            session.Advance(2);
+            Assert.AreEqual(1000000, session.Score);
+            Assert.AreEqual(4, events.Count);
+            Assert.AreEqual((a.Point(0), a.Kind, Judgment.Pending), events[0]);
+            Assert.AreEqual((b.Point(0), b.Kind, Judgment.Pending), events[1]);
+            Assert.AreEqual((a.Point(1), a.Kind, Judgment.Perfect), events[2]);
+            Assert.AreEqual((b.Point(1), b.Kind, Judgment.Perfect), events[3]);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void MissFeedbackUsesDroppedPositionOrUnplayedHead(bool follow)
+        {
+            var note = new TapNote(2, 1, NoteKind.Slide, .4, 6, .5);
+            var other = new TapNote(1, 2, NoteKind.Break);
+            var session = new TapSession(new[] { note, other }, .045, .11);
+            var misses = new System.Collections.Generic.List<Vector2>();
+            session.Feedback += (n, t, result, hand) => { if (result == Judgment.Miss) misses.Add(n.Point(t)); };
+            session.Hit(2, 1, 0);
+            if (follow) session.Follow(0, Vector2.Zero, false, 1.6);
+            session.Advance(1.6);
+            session.Advance(3);
+            Assert.AreEqual(2, misses.Count);
+            Assert.AreEqual(note.Point(.25f), misses[0]);
+            Assert.AreEqual(other.Point(0), misses[1]);
+        }
+
         [TestCase("Drift", 100)]
         [TestCase("Pulse", 120)]
         [TestCase("Redline", 150)]

@@ -18,45 +18,97 @@ namespace WashingVR.UI
             return name.Length <= limit ? name : name.Substring(0, limit - 5) + "…" + name.Substring(name.Length - 4);
         }
 
-        int Index(int offset) => (selected + offset + songs.Length) % songs.Length;
+        int titleLine, infoLine, leftLine, rightLine;
+        int firstSleeve, displayed;
 
         public void Browse(int step)
         {
-            selected = Index(step);
+            carousel.Browse(step, Time.unscaledTime);
+            if (error != null) displayed = -1;
             error = null;
-            Show(Page.Lobby);
+            focus = -1;
+            if (!Browsing) Show(Page.Lobby);
         }
+
+        string Info(SongEntry track, int index) =>
+            (track.Local ? "Local" : track.Bpm + " BPM") + "     /     " + (index + 1) + " of " + songs.Length;
 
         void SongSelect()
         {
             Label("Song Select", 0, 400, 68, Pearl);
+            displayed = carousel.Selected;
+            titleLine = line;
             Label(Name(Track, 16), 0, -86, Track.Local ? 40 : 70, Pearl);
-            string info = Track.Local ? "Local" : Track.Bpm + " BPM";
-            Label(error ?? (info + "     /     " + (selected + 1) + " of " + songs.Length), 0, -159, 34, error == null ? Aqua : Coral);
+            infoLine = line;
+            Label(error ?? Info(Track, displayed), 0, -159, 34, error == null ? Aqua : Coral);
             Button("Play", 0, -295, 218, Play, true, 106);
             Button("Practice", 0, -420, 255, OpenPractice);
             Button("Tutorial", -248, -295, 222, Tutorial);
             Button("Controls", 248, -295, 222, Controls);
+            firstSleeve = buttons.Count;
             for (int i = -1; i <= 1; i++)
             {
                 int side = i;
-                int size = side == 0 ? 316 : 216;
-                buttons.Add((side * 334, 145, size, size, false, true, side == 0 ? Play : () => Browse(side)));
-                if (side == 0) continue;
-                Label(Name(songs[Index(side)], 9), side * 334, -8, 30, Pearl);
-                Button(side < 0 ? "<" : ">", side * 501, 145, 86, () => Browse(side), height: 80);
+                var pose = RecordCarousel.Pose(side);
+                buttons.Add(((int)pose.x, (int)pose.y, (int)pose.size, (int)pose.size, false, true,
+                    side == 0 ? Play : () => Browse(side)));
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                int step = side;
+                if (side < 0) leftLine = line;
+                else rightLine = line;
+                Label(Name(songs[carousel.Index(side)], 9), side * 334, -8, 30, Pearl);
+                Button(side < 0 ? "<" : ">", side * 501, 145, 86, () => Browse(step), height: 80);
             }
         }
 
-        void DrawSelection(OrbitView view, float scale)
+        bool SleeveHit(int button, float x, float y)
         {
-            for (int i = 0; i < buttons.Count; ++i)
+            int side = button - firstSleeve - 1;
+            float offset = carousel.Offset(Time.unscaledTime);
+            // A second tap on the same side must never launch the incoming track.
+            if (side == 0 && Math.Abs(offset) > .08f) return false;
+            var pose = RecordCarousel.Pose(side + offset);
+            return pose.size > 0 && Math.Abs(x - pose.x) <= pose.size / 2 && Math.Abs(y - pose.y) <= pose.size / 2;
+        }
+
+        void DrawSelection(OrbitView view, float scale, float reveal)
+        {
+            float offset = carousel.Offset(Time.unscaledTime);
+            int left = (int)Math.Floor(-offset) - 1;
+            for (int side = left; side < left + 4; ++side)
             {
-                var b = buttons[i];
-                if (!b.sleeve) continue;
-                int index = Index(Math.Sign(b.x));
-                view.Sleeve(scale, b.x, b.y, b.width, index, songs[index].Bpm, i == focus, b.x == 0);
+                float slot = side + offset;
+                var pose = RecordCarousel.Pose(slot);
+                if (pose.size <= 0) continue;
+                int index = carousel.Index(side);
+                bool focused = Math.Abs(side) <= 1 && focus == firstSleeve + side + 1;
+                view.Sleeve(scale, pose.x, pose.y, pose.size, index, songs[index].Bpm,
+                    focused, pose.emphasis, slot * 48);
             }
+            // Keep captions with the nearest record until it moves out of focus.
+            int nearest = (int)Math.Round(-offset);
+            int current = carousel.Index(nearest);
+            if (current != displayed)
+            {
+                displayed = current;
+                var track = songs[current];
+                lines[titleLine].text = Name(track, 16);
+                lines[titleLine].fontSize = track.Local ? 40 : 70;
+                lines[infoLine].text = Info(track, current);
+                lines[infoLine].color = Aqua;
+                lines[leftLine].text = Name(songs[carousel.Index(nearest - 1)], 9);
+                lines[rightLine].text = Name(songs[carousel.Index(nearest + 1)], 9);
+            }
+            float shift = offset + nearest;
+            float fade = 1 - Math.Abs(shift) * 2;
+            lines[titleLine].rectTransform.anchoredPosition = new Vector2(110 * shift, -86);
+            lines[infoLine].rectTransform.anchoredPosition = new Vector2(60 * shift, -159);
+            Opacity(lines[titleLine], reveal * fade);
+            Opacity(lines[infoLine], reveal * fade);
+            Opacity(lines[leftLine], reveal * fade);
+            Opacity(lines[rightLine], reveal * fade);
         }
 
         void Scorecard()
@@ -101,8 +153,8 @@ namespace WashingVR.UI
         {
             view.Band(scale, 405, 642, 90, Pearl);
             view.Band(scale, 67, 958, 340, Ink);
-            view.Sleeve(scale, -327, 105, 210, selected, Track.Bpm, false, true);
-            view.Medal(scale, 90, results.Score / 1000000f);
+            view.Sleeve(scale, -327, 105, 210, carousel.Selected, Track.Bpm, false, 1);
+            view.Medal(scale, 90, results.Score / 1000000f * Reveal(.52f));
             view.Band(scale, -171, 820, 106, Pearl);
         }
 

@@ -14,8 +14,10 @@ namespace WashingVR.Rendering
         readonly List<Vector3> vertices = new List<Vector3>(8192);
         readonly List<Color32> colors = new List<Color32>(8192);
         readonly List<int> indices = new List<int>(12288);
-        readonly float[] impacts = new float[8];
-        readonly Color32[] feedback = new Color32[8];
+        // A short fixed queue keeps simultaneous impacts independent, even on one dot.
+        readonly (Vector3 position, NoteKind kind, Judgment result, float until)[] impacts =
+            new (Vector3, NoteKind, Judgment, float)[16];
+        int nextImpact;
         readonly Mesh mesh = new Mesh { name = "Orbit stream" };
         readonly Material material;
         public Transform Root { get; }
@@ -56,10 +58,48 @@ namespace WashingVR.Rendering
 
         public void ClearFeedback() => Array.Clear(impacts, 0, impacts.Length);
 
-        public void Flash(int zone, Judgment result)
+        const float ImpactDuration = .24f;
+
+        public void Flash(System.Numerics.Vector2 point, NoteKind kind, Judgment result)
         {
-            impacts[zone] = 1;
-            feedback[zone] = result == Judgment.Perfect ? Aqua : Vermilion;
+            impacts[nextImpact] = (Position(point, 1), kind, result, Time.unscaledTime + ImpactDuration);
+            nextImpact = (nextImpact + 1) % impacts.Length;
+        }
+
+        static Color32 Fade(Color32 color, float amount) =>
+            new Color32(color.r, color.g, color.b, (byte)(color.a * amount));
+
+        void DrawImpacts(float r)
+        {
+            float now = Time.unscaledTime;
+            foreach (var hit in impacts)
+            {
+                if (hit.until <= now) continue;
+                float life = Math.Min(1, (hit.until - now) / ImpactDuration);
+                float travel = 1 - life * life;
+                var p = hit.position * r;
+                if (hit.result == Judgment.Miss)
+                {
+                    // A missed target contracts instead of lighting up as a hit.
+                    for (int i = 0; i < 4; ++i)
+                        Arc(p, r * (.055f + .08f * life), r * .014f, 12 + 90 * i, 66, 8, Fade(Coral, life));
+                    continue;
+                }
+
+                bool contact = hit.result == Judgment.Pending;
+                bool heavy = hit.kind == NoteKind.Break;
+                Color32 ink = heavy ? BreakOrange : contact ? NoteColor(hit.kind, false) :
+                    hit.result == Judgment.Perfect ? Gold : Aqua;
+                float radius = r * ((contact ? .15f : .09f) + travel * (heavy ? .14f : .10f));
+                Arc(p, radius, r * (.008f + .028f * life), 0, 360, 40, Fade(ink, life));
+                if (contact) continue;
+                Arc(p, radius - r * .026f, r * .012f, 0, 360, 36, Fade(Pearl, life * life));
+                int segments = heavy ? 8 : 4;
+                float step = 360f / segments;
+                for (int i = 0; i < segments; ++i)
+                    Arc(p, radius + r * .033f, r * .016f, step * i + 35 * travel, step * .56f * life,
+                        6, Fade(heavy ? Gold : ink, life));
+            }
         }
 
         public void Begin(float r, bool playing, bool showDots = true)
@@ -84,21 +124,15 @@ namespace WashingVR.Rendering
             }
             if (playing) Arc(glass, r * .37f, r * .009f, 0, 360, 64, Rail);
             Arc(glass, r * 1.005f, r * .01f, 0, 360, 128, Tint(0x697376));
-            for (int i = 0; i < 8; ++i)
-            {
-                float a = ZoneCrossing.CenterDegrees(i);
-                float flash = impacts[i];
-                impacts[i] = Mathf.Max(0, flash - Time.unscaledDeltaTime * 5);
-                Vector3 target = Radial(a) * r;
-                Arc(target, r * .050f, r * .050f, 0, 360, 32, Ink);
-                Arc(target, r * .040f, r * .040f, 0, 360, 32, Pearl);
-                if (flash > 0)
-                {
-                    Color32 hit = feedback[i];
-                    Arc(target, r * (.245f - flash * .16f), r * .015f, 0, 360, 32,
-                        new Color32(hit.r, hit.g, hit.b, (byte)(flash * 255)));
-                }
-            }
+            for (int i = 0; i < 8; ++i) Target(i, r);
+            if (playing) DrawImpacts(r);
+        }
+
+        public void Target(int zone, float r)
+        {
+            Vector3 target = Radial(ZoneCrossing.CenterDegrees(zone)) * r;
+            Arc(target, r * .050f, r * .050f, 0, 360, 32, Ink);
+            Arc(target, r * .040f, r * .040f, 0, 360, 32, Pearl);
         }
 
         // Menu faces share the playfield mesh and sit just behind the HUD text.
@@ -133,6 +167,7 @@ namespace WashingVR.Rendering
             if (vertices.Count > 53000) return;
             float distance = r * (.38f + .62f * progress);
             Vector3 center = Radial(ZoneCrossing.CenterDegrees(zone)) * distance;
+            r *= Entry(progress);
             // Leave the center clear so the white target stays visible at impact.
             Arc(center, r * .113f, r * .056f, 0, 360, 36, Ink);
             Arc(center, r * .105f, r * .040f, 0, 360, 36, NoteColor(NoteKind.Tap, paired));

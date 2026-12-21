@@ -14,6 +14,11 @@ namespace WashingVR.Rendering
             indices.Add(first + 2); indices.Add(first + 1); indices.Add(first + 3);
         }
 
+        public void Dim(float radius, float amount)
+        {
+            Arc(Vector3.zero, radius * 1.21f, radius * 1.21f, 0, 360, 96, Fade(Charcoal, amount));
+        }
+
         public void Band(float scale, int y, int width, int height, Color32 color)
         {
             float dx = width * scale / 2, dy = height * scale / 2;
@@ -25,7 +30,7 @@ namespace WashingVR.Rendering
         }
 
         // Each track gets a vinyl sleeve made from the same arcs as the board.
-        public void Sleeve(float scale, int x, int y, int size, int index, int bpm, bool focus, bool selected)
+        public void Sleeve(float scale, float x, float y, float size, int index, int bpm, bool focus, float emphasis, float turn = 0)
         {
             var center = new Vector3(x * scale, y * scale, 0);
             float r = size * scale / 2;
@@ -36,7 +41,8 @@ namespace WashingVR.Rendering
                 var b = new Vector3(-radius, -radius, 0);
                 Quad(center + a, center + b, center + b * -1, center + a * -1, color);
             }
-            Square(r + scale * (focus ? 12 : 5), focus ? Aqua : selected ? Pearl : Ink);
+            Square(r + scale * (focus ? 12 : 5) * Mathf.Min(1, size / 216),
+                focus ? (Color)Aqua : Color.Lerp(Ink, Pearl, emphasis));
             Square(r, Ink);
             Square(r * .96f, tint);
             // Two offset diagonals printed across the jacket, under the vinyl.
@@ -53,12 +59,13 @@ namespace WashingVR.Rendering
                 Arc(center, r * .81f, r * .40f, 26 + 180 * i, 39, 12, new Color32(255, 248, 237, 38));
             int steps = bpm == 0 ? 8 : bpm / 10;
             for (int i = 0; i < steps; i++)
-                Arc(center, r * .73f, r * (i % 3 == 0 ? .20f : .08f), i * 360f / steps, 5, 2, tint);
+                Arc(center, r * .73f, r * (i % 3 == 0 ? .20f : .08f), turn + i * 360f / steps, 5, 2, tint);
             Arc(center, r * .40f, r * .40f, 0, 360, 48, tint);
             Arc(center, r * .31f, r * .025f, 0, 360, 36, Ink);
             Arc(center, r * .10f, r * .10f, 0, 360, 24, Pearl);
             Arc(center, r * .06f, r * .06f, 0, 360, 20, Ink);
-            if (!selected && !focus) Square(r, new Color32(16, 20, 22, 66));
+            if (emphasis < 1 && !focus) Square(r, new Color32(16, 20, 22, (byte)(66 * (1 - emphasis))));
+            if (size < 150) Square(r + 5 * scale, Fade(Charcoal, 1 - size / 150));
         }
 
         public void Timeline(float scale, int halfWidth, int y, float fraction)

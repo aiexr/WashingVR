@@ -344,8 +344,9 @@ namespace WashingVR.Tests
             Assert.AreEqual(0, game.Score);
 
             int zones = 0, feedback = 0;
-            playback.Input.Scored += (zone, judgment, hand) =>
+            game.Feedback += (hit, progress, judgment, hand) =>
             {
+                int zone = hit.Zone;
                 Assert.AreEqual(Judgment.Perfect, judgment);
                 Assert.AreEqual(chart[feedback].Zone, zone);
                 Assert.AreEqual(feedback % 2, hand);

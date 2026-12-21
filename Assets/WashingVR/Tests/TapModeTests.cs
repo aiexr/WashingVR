@@ -130,6 +130,111 @@ namespace WashingVR.Tests
             Assert.AreEqual(1, game.PerfectCount);
         }
 
+        [TestCase(TapMode.Trigger)]
+        [TestCase(TapMode.TriggerAndHit)]
+        [TestCase(TapMode.Hit)]
+        public void FingertipUsesContactAndKeepsControllerSetting(TapMode mode)
+        {
+            var game = new TapSession(new[] { new TapNote(0, 1), new TapNote(0, 1.4) }, .045, .11);
+            input.Reset(game, mode);
+            int pulses = 0;
+            game.Feedback += (note, t, result, controller) => { if (controller >= 0) pulses++; };
+            input.SetFingertip(0, true);
+            Move(22.5f, -.04f, .98);
+            Move(22.5f, 0, 1);
+            input.SetFingertip(0, false);
+            input.Advance(1.04);
+            Assert.AreEqual(1, game.PerfectCount);
+            Assert.AreEqual(0, pulses);
+            Assert.AreEqual(mode, input.Mode);
+            Move(22.5f, -.04f, 1.38);
+            Click(true, 1.395);
+            Move(22.5f, 0, 1.4);
+            input.Advance(1.44);
+            Assert.AreEqual(2, game.PerfectCount);
+            Assert.AreEqual(1, pulses);
+        }
+
+        [Test]
+        public void ReacquiredFingerMustWithdrawBeforeAnotherHit()
+        {
+            var game = new TapSession(new[] { new TapNote(0, 1) }, .045, .11);
+            input.Reset(game);
+            input.SetFingertip(0, true);
+            Move(22.5f, -.04f, .98);
+            input.LostTracking(0);
+            input.SetFingertip(0, true);
+            Move(22.5f, .01f, 1);
+            input.Advance(1.02);
+            Assert.IsFalse(game.Complete);
+            Move(22.5f, -.04f, 1.024);
+            Move(22.5f, 0, 1.04);
+            input.Advance(1.06);
+            Assert.AreEqual(1, game.PerfectCount);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TwoHandedTouchAndSlideOnlyPulsePhysicalControllers(bool fingers)
+        {
+            var slide = new TapNote(0, 1, NoteKind.Slide, .4, 2, .5, SlideShape.Clockwise);
+            var touch = new TapNote(24, 1, NoteKind.TouchHold, .2);
+            var game = new TapSession(new[] { slide, touch }, .045, .11);
+            input.Reset(game, fingers ? TapMode.Trigger : TapMode.Hit);
+            var pulses = new int[2];
+            game.Feedback += (note, progress, result, controller) =>
+            {
+                if (controller < 0) return;
+                Assert.AreEqual(note.Kind == NoteKind.Slide ? 0 : 1, controller);
+                var pulse = HitPulse.For(note.Kind, result);
+                Assert.AreEqual(progress == 0 ? .25f : .42f, pulse.amplitude);
+                Assert.Greater(pulse.duration, 0);
+                pulses[controller]++;
+            };
+            input.SetFingertip(0, fingers);
+            input.SetFingertip(1, fingers);
+            for (int i = -2; i <= 92; i++)
+            {
+                double time = 1 + i * .01;
+                float z = i < 0 ? -.04f : 0;
+                var point = slide.Point(Math.Clamp((i - 50) / 40f, 0, 1));
+                input.Motion(0, point.X * .3f, point.Y * .3f, z, 10 + time, time, .3f, 1);
+                input.Motion(1, 0, 0, z, 10 + time, time, .3f, 1);
+                input.Advance(time);
+            }
+            Assert.AreEqual(2, game.PerfectCount);
+            Assert.AreEqual(fingers ? 0 : 2, pulses[0]);
+            Assert.AreEqual(fingers ? 0 : 2, pulses[1]);
+        }
+
+        [Test]
+        public void KeyboardAndPointerHaveNoHapticDestination()
+        {
+            var game = new TapSession(new[] { new TapNote(0, 1), new TapNote(24, 1, NoteKind.Touch) }, .045, .11);
+            input.Reset(game);
+            int impacts = 0;
+            game.Feedback += (note, progress, result, controller) =>
+            {
+                Assert.AreEqual(-1, controller);
+                impacts++;
+            };
+            input.PreviewTap(0, 1);
+            input.Pointer(0, 0, true, 1);
+            input.Advance(1.03);
+            Assert.AreEqual(2, impacts);
+            Assert.AreEqual(2, game.PerfectCount);
+        }
+
+        [Test]
+        public void BreakIsStrongerAndMissIsSilent()
+        {
+            var normal = HitPulse.For(NoteKind.Tap, Judgment.Perfect);
+            var heavy = HitPulse.For(NoteKind.Break, Judgment.Perfect);
+            Assert.Greater(heavy.amplitude, normal.amplitude);
+            Assert.Greater(heavy.duration, normal.duration);
+            Assert.AreEqual(0, HitPulse.For(NoteKind.Break, Judgment.Miss).amplitude);
+        }
+
         [TestCase(TapMode.Hit)]
         [TestCase(TapMode.Trigger)]
         [TestCase(TapMode.TriggerAndHit)]
