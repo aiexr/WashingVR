@@ -44,6 +44,8 @@ namespace WashingVR.Editor
             Include("LICENSE");
             text.AppendLine("SimaiSharp");
             Include("Assets/ThirdParty/SimaiSharp/LICENSE.md");
+            Include("Licenses/LilitaOne-OFL.txt");
+            Include("Licenses/VarelaRound-OFL.txt");
             Include("Licenses/unity-companion-license.txt");
             Include("Licenses/unity-package-distribution-license.txt");
             Include("Licenses/unity-packages.txt");

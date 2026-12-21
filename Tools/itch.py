@@ -23,6 +23,7 @@ def check_notices(read, platform):
     if not text.rstrip().endswith('WashingVR release build'):
         raise ValueError('Expected a non-development player with release notices.')
     for path in ('LICENSE', 'Assets/ThirdParty/SimaiSharp/LICENSE.md',
+                 'Licenses/LilitaOne-OFL.txt', 'Licenses/VarelaRound-OFL.txt',
                  'Licenses/unity-companion-license.txt', 'Licenses/unity-package-distribution-license.txt',
                  'Licenses/unity-packages.txt'):
         if (ROOT / path).read_text(encoding='utf-8-sig').strip() not in text:

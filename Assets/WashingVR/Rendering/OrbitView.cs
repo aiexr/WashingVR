@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using WashingVR.Core;
+using WashingVR.Gameplay;
 
 namespace WashingVR.Rendering
 {
     // The ring, approach markers and fingertips share one reusable triangle
-    // stream. Pad zero is at twelve o'clock, with increasing zones clockwise.
+    // stream. Dot centers and the strike detector share the same clockwise layout.
     public sealed class OrbitView : IDisposable
     {
         static readonly Color32 Mint = new Color32(26, 245, 173, 255);
@@ -41,15 +42,13 @@ namespace WashingVR.Rendering
             new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), Mathf.Cos(angle * Mathf.Deg2Rad), 0);
 
         void Arc(Vector3 center, float r, float thickness, float start, float span, int steps, Color32 tint,
-            float innerDepth = 0, float outerDepth = 0, Color32? edge = null)
+            Color32? edge = null)
         {
             for (int i = 0; i <= steps; ++i)
             {
                 Vector3 axis = Radial(start + span * i / steps);
                 int next = vertices.Count;
                 Vector3 inner = center + axis * (r - thickness), outer = center + axis * r;
-                inner.z += innerDepth;
-                outer.z += outerDepth;
                 vertices.Add(inner);
                 vertices.Add(outer);
                 colors.Add(tint);
@@ -73,49 +72,54 @@ namespace WashingVR.Rendering
             vertices.Clear();
             indices.Clear();
             colors.Clear();
-            Vector3 c = Vector3.zero;
-            // Sink the glass behind the pad faces. Markers stay on the hit plane.
+            // Sink the glass behind the targets. Markers stay on the hit plane.
             Vector3 glass = new Vector3(0, 0, r * .056f);
             Arc(glass, r * 1.22f, r * 1.22f, 0, 360, 96, Ink, edge: new Color32(18, 22, 50, 255));
             Arc(glass, r * 1.22f, r * .008f, 0, 360, 96, Rail);
             Arc(glass, r * .37f, r * .009f, 0, 360, 64, Rail);
+            Arc(glass, r * 1.005f, r * .01f, 0, 360, 128, new Color32(55, 83, 121, 255));
             for (int i = 0; i < 8; ++i)
             {
-                float a = i * 45;
+                float a = ZoneCrossing.CenterDegrees(i);
                 float flash = impacts[i];
                 impacts[i] = Mathf.Max(0, flash - Time.unscaledDeltaTime * 5);
-                Color32 face = Color.Lerp(Rail, feedback[i], flash * .85f);
-                Color32 bevel = Color.Lerp(new Color32(79, 126, 154, 255), face, .28f);
-                Arc(c, r * 1.19f, r * .38f, a - 21, 42, 12, Ink, r * .045f, r * .045f);
-                Arc(c, r * 1.16f, r * .32f, a - 20, 40, 12, face, edge: Color.Lerp(face, bevel, .36f));
-                Arc(c, r * .84f, r * .03f, a - 20, 40, 12, Ink, r * .045f, 0, bevel);
-                Arc(c, r * 1.19f, r * .03f, a - 20, 40, 12, bevel, 0, r * .045f, Ink);
-                Arc(c, r * 1.015f, r * .03f, a - 16, 32, 12, i % 2 == 0 ? Mint : Amber);
-                Arc(c, r * 1.14f, r * .04f, a - 1, 2, 1, Pearl);
-                Arc(glass, r * .80f, r * .39f, a - .35f, .7f, 1, Rail);
+                Color32 accent = i % 2 == 0 ? Mint : Amber;
+                Vector3 target = Radial(a) * r;
+                Color32 glow = Color.Lerp(accent, feedback[i], flash);
+                Arc(target, r * .145f, r * .145f, 0, 360, 32,
+                    new Color32(glow.r, glow.g, glow.b, 110), new Color32(glow.r, glow.g, glow.b, 0));
+                Arc(target, r * .063f, r * .063f, 0, 360, 32, Pearl, glow);
                 if (flash > 0)
-                    Arc(c, r * (1.35f - flash * .27f), r * .018f, a - 17, 34, 12,
-                        new Color32(220, 255, 244, (byte)(flash * 255)));
+                    Arc(target, r * (.245f - flash * .16f), r * .015f, 0, 360, 32,
+                        new Color32(glow.r, glow.g, glow.b, (byte)(flash * 255)));
             }
         }
 
         public void Note(int zone, float r, float progress)
         {
-            float a = zone * 45;
+            float a = ZoneCrossing.CenterDegrees(zone);
             float distance = r * (.38f + .62f * progress);
             Color32 accent = zone % 2 == 0 ? Mint : Amber;
-            float halfWidth = 3 + 9 * progress;
+            float halfWidth = 3 + 5 * progress;
             Arc(Vector3.zero, distance + r * .075f, r * .15f, a - halfWidth,
                 halfWidth * 2, 8, new Color32(accent.r, accent.g, accent.b, 62));
             Arc(Vector3.zero, distance + r * .044f, r * .088f, a - halfWidth, halfWidth * 2, 8, accent);
             Arc(Vector3.zero, distance + r * .014f, r * .028f, a - halfWidth, halfWidth * 2, 8, Pearl);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 end = Radial(a + side * halfWidth) * distance;
+                Arc(end, r * .044f, r * .044f, a + (side < 0 ? 180 : 0), 180, 12, accent);
+                Arc(end, r * .014f, r * .014f, a + (side < 0 ? 180 : 0), 180, 8, Pearl);
+            }
         }
 
-        public void Hand(int hand, Vector3 tip)
+        public void Hand(int hand, Vector3 tip, bool projected)
         {
             Color32 color = hand == 0 ? Mint : Amber;
+            if (projected) tip.z = 0;
             Arc(tip, .025f, .006f, 0, 360, 24, color);
             Arc(tip, .008f, .008f, 0, 360, 16, Pearl);
+            if (projected) return;
             // The thin projected shadow closes around the cursor on contact.
             tip.z = 0;
             Arc(tip, .03f, .002f, 0, 360, 24, color);

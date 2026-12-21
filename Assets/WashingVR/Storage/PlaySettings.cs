@@ -7,8 +7,8 @@ namespace WashingVR.Storage
     public sealed class PlaySettings
     {
         [Range(.18f, .4f)] public float radius = .29f;
-        [Range(.32f, .8f)] public float reach = .52f;
-        [Range(-.55f, .2f)] public float height = -.14f;
+        [Range(.32f, .8f)] public float reach = .59f;
+        [Range(-.55f, .2f)] public float height = -.032f;
         [Range(-.3f, .3f)] public float horizontal;
         [Range(.45f, 2.4f)] public float approachSeconds = 1.25f;
         [Range(.6f, 1.6f)] public float sensitivity = 1;

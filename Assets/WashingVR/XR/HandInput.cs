@@ -9,6 +9,7 @@ namespace WashingVR.XR
     public interface IHandInput : IDisposable
     {
         event Action<Vector3, double> Moved;
+        event Action<bool, Vector3, double> TriggerChanged;
         bool Tracked { get; }
         Vector3 Position { get; }
         void Pulse();
@@ -17,9 +18,10 @@ namespace WashingVR.XR
 
     public sealed class HandInput : IHandInput
     {
-        readonly InputAction motion;
+        readonly InputAction motion, trigger;
         readonly bool right;
         public event Action<Vector3, double> Moved;
+        public event Action<bool, Vector3, double> TriggerChanged;
         public Vector3 Position { get; private set; }
         public bool Tracked
         {
@@ -39,6 +41,18 @@ namespace WashingVR.XR
                 "<XRController>" + role + "/devicePosition");
             motion.performed += OnMotion;
             motion.Enable();
+            trigger = new InputAction("Tap", InputActionType.Button,
+                "<XRController>" + role + "/triggerPressed");
+            trigger.performed += OnTrigger;
+            trigger.canceled += OnTrigger;
+            trigger.Enable();
+        }
+
+        void OnTrigger(InputAction.CallbackContext context)
+        {
+            if (!Tracked) return;
+            Position = ((XRController)context.control.device).devicePosition.ReadValue();
+            TriggerChanged?.Invoke(context.performed, Position, context.time);
         }
 
         void OnMotion(InputAction.CallbackContext context)
@@ -58,6 +72,12 @@ namespace WashingVR.XR
             if (device.isValid) device.StopHaptics();
         }
 
-        public void Dispose() => motion.Dispose();
+        public void Dispose()
+        {
+            trigger.performed -= OnTrigger;
+            trigger.canceled -= OnTrigger;
+            trigger.Dispose();
+            motion.Dispose();
+        }
     }
 }

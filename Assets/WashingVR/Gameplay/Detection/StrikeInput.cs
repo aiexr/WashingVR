@@ -5,29 +5,72 @@ using WashingVR.Core;
 
 namespace WashingVR.Gameplay
 {
+    public enum TapMode { Hit, Trigger, TriggerAndHit }
+
     public sealed class StrikeInput
     {
+        public GestureVelocity Velocity(int hand) => crossing[hand].Velocity;
+        readonly bool[] held = new bool[2];
+        readonly bool[] waitingForClick = new bool[2];
+        public TapMode Mode { get; private set; }
         readonly ZoneCrossing[] crossing = new ZoneCrossing[2];
         readonly List<(int zone, double time, int hand)> pending = new List<(int, double, int)>(16);
         public TapSession? Session { get; private set; }
         public event Action<int, Judgment, int>? Scored;
 
-        public void Reset(TapSession? session)
+        public void Reset(TapSession? session, TapMode mode = TapMode.Hit)
         {
             Session = session;
-            crossing[0] = crossing[1] = default;
+            Mode = mode;
+            LostTracking(0);
+            LostTracking(1);
             pending.Clear();
         }
 
-        public void LostTracking(int hand) => crossing[hand] = default;
+        public void LostTracking(int hand)
+        {
+            crossing[hand] = default;
+            held[hand] = waitingForClick[hand] = false;
+        }
+
+        public void Trigger(int hand, bool pressed, float x, float y, float z, double eventTime, double songSeconds,
+            float radius, float sensitivity)
+        {
+            if (Session == null || Mode == TapMode.Hit || held[hand] == pressed) return;
+            held[hand] = pressed;
+            if (Mode == TapMode.Trigger)
+            {
+                if (pressed)
+                {
+                    crossing[hand] = default;
+                    Motion(hand, x, y, z, eventTime, songSeconds, radius, sensitivity);
+                }
+                else crossing[hand].Release(x, y, z, eventTime);
+            }
+            else if (pressed && waitingForClick[hand] && crossing[hand].ContactZone >= 0)
+            {
+                waitingForClick[hand] = false;
+                Queue(crossing[hand].ContactZone, songSeconds, hand);
+            }
+        }
 
         public void Motion(int hand, float x, float y, float z, double eventTime, double songSeconds,
             float radius, float sensitivity)
         {
             if (Session == null) return;
+            if (Mode == TapMode.Trigger)
+            {
+                if (!held[hand]) return;
+                int projected = crossing[hand].Project(x, y, z, eventTime, radius, sensitivity);
+                if (projected >= 0) Queue(projected, songSeconds, hand);
+                return;
+            }
             int zone = crossing[hand].Sample(x, y, z, eventTime, radius, sensitivity, out double crossed,
                 Session.InCountIn(songSeconds));
-            if (zone >= 0) Queue(zone, songSeconds - (eventTime - crossed), hand);
+            if (zone < 0) return;
+            // Input System can deliver position and click in either order.
+            waitingForClick[hand] = Mode == TapMode.TriggerAndHit && !held[hand];
+            if (!waitingForClick[hand]) Queue(zone, songSeconds - (eventTime - crossed), hand);
         }
 
         public void PreviewTap(int zone, double songSeconds) => Queue(zone, songSeconds, -1);

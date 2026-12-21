@@ -8,9 +8,10 @@ namespace WashingVR.XR
     public sealed class PlayerControls : IDisposable
     {
         readonly InputActionMap map = new InputActionMap("WashingVR");
-        readonly InputAction start, center, leftStick, rightStick, lights;
+        readonly InputAction start, center, leftStick, rightStick, lights, mode;
         public bool Start => start.WasPressedThisFrame();
         public bool Center => center.WasPressedThisFrame();
+        public bool NextMode => mode.WasPressedThisFrame();
         public bool ToggleLights => lights.WasPressedThisFrame();
         public Vector2 Placement => leftStick.ReadValue<Vector2>();
         public Vector2 Scale => rightStick.ReadValue<Vector2>();
@@ -23,10 +24,12 @@ namespace WashingVR.XR
             driver.rotationInput = Pose("Rotation", "centerEyeRotation");
             driver.trackingStateInput = Pose("Tracking", "trackingState");
 
-            start = map.AddAction("Start", InputActionType.Button, "<XRController>{RightHand}/triggerPressed");
+            start = map.AddAction("Start", InputActionType.Button, "<XRController>{RightHand}/gripPressed");
             start.AddBinding("<Keyboard>/space");
-            center = map.AddAction("Center", InputActionType.Button, "<XRController>{LeftHand}/triggerPressed");
+            center = map.AddAction("Center", InputActionType.Button, "<XRController>{LeftHand}/gripPressed");
             center.AddBinding("<Keyboard>/r");
+            mode = map.AddAction("Mode", InputActionType.Button, "<XRController>/secondaryButton");
+            mode.AddBinding("<Keyboard>/m");
             lights = map.AddAction("Lights", InputActionType.Button, "<XRController>/primaryButton");
             lights.AddBinding("<Keyboard>/l");
             leftStick = map.AddAction("Placement", InputActionType.Value, "<XRController>{LeftHand}/primary2DAxis");

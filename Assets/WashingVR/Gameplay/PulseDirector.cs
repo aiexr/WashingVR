@@ -20,6 +20,8 @@ namespace WashingVR.Gameplay
         OrbitView view;
         ArcadeBooth booth;
         const string LightsKey = "WashingVR.movingLights";
+        const string ModeKey = "WashingVR.tapMode";
+        TapMode mode;
         bool movingLights;
         float lightPhase;
         OrbitHud hud;
@@ -83,6 +85,13 @@ namespace WashingVR.Gameplay
             {
                 int hand = i;
                 hands[i] = new HandInput(i == 1);
+                hands[i].TriggerChanged += (pressed, position, time) =>
+                {
+                    if (!playback.Active) return;
+                    Vector3 p = ToBoard(position);
+                    playback.Input.Trigger(hand, pressed, p.x, p.y, p.z, time, playback.Calibrated(song.AtInput(time)),
+                        settings.radius, settings.sensitivity);
+                };
                 hands[i].Moved += (position, time) => Motion(hand, position, time);
             }
             var board = new GameObject("Orbit").transform;
@@ -90,6 +99,8 @@ namespace WashingVR.Gameplay
             view = new OrbitView(board);
             booth = new ArcadeBooth(transform, board);
             hud = new OrbitHud(board, head, clip == importedClip, importFailed);
+            mode = (TapMode)Mathf.Clamp(PlayerPrefs.GetInt(ModeKey, 0), 0, (int)TapMode.TriggerAndHit);
+            hud.Mode(mode);
             movingLights = PlayerPrefs.GetInt(LightsKey, 1) != 0;
             hud.Lights(movingLights);
             Center();
@@ -110,7 +121,7 @@ namespace WashingVR.Gameplay
             facing = Quaternion.Euler(0, head.transform.localEulerAngles.y, 0);
             booth.Center(origin, facing);
             Place();
-            hud.Ready();
+            hud.Ready(centered || hands[0].Tracked || hands[1].Tracked);
         }
 
         void Place()
@@ -150,7 +161,7 @@ namespace WashingVR.Gameplay
                 hud.AudioUnavailable();
                 return;
             }
-            playback.Begin(settings.perfectMs * .001, settings.goodMs * .001, settings.latencyMs * .001);
+            playback.Begin(settings.perfectMs * .001, settings.goodMs * .001, settings.latencyMs * .001, mode);
             hud.Begin();
         }
 
@@ -190,6 +201,14 @@ namespace WashingVR.Gameplay
             else if (controls.Start) Begin();
             else if (!playback.Active) Adjust();
 
+            if (!playback.Active && controls.NextMode)
+            {
+                mode = (TapMode)(((int)mode + 1) % 3);
+                PlayerPrefs.SetInt(ModeKey, (int)mode);
+                PlayerPrefs.Save();
+                hud.Mode(mode);
+            }
+
             if (controls.ToggleLights)
             {
                 movingLights = !movingLights;
@@ -216,7 +235,7 @@ namespace WashingVR.Gameplay
             if (playback.Active) DrawNotes(now);
             for (int hand = 0; hand < 2; ++hand)
             {
-                if (hands[hand].Tracked) view.Hand(hand, ToBoard(hands[hand].Position));
+                if (hands[hand].Tracked) view.Hand(hand, ToBoard(hands[hand].Position), mode == TapMode.Trigger);
                 else playback.Input.LostTracking(hand);
             }
             view.Submit();

@@ -15,8 +15,8 @@ namespace WashingVR.Tests
             for (int zone = 0; zone < 8; zone++)
             {
                 var gesture = new ZoneCrossing();
-                float x = .3f * (float)Math.Sin(zone * Math.PI / 4);
-                float y = .3f * (float)Math.Cos(zone * Math.PI / 4);
+                float x = .3f * (float)Math.Sin((zone + .5) * Math.PI / 4);
+                float y = .3f * (float)Math.Cos((zone + .5) * Math.PI / 4);
                 double dt = 1d / hz;
                 Assert.AreEqual(-1, gesture.Sample(x, y, -.04f, 1 - .4 * dt, .3f, 1, out _));
                 Assert.AreEqual(zone, gesture.Sample(x, y, .06f, 1 + .6 * dt, .3f, 1, out var when));
@@ -26,16 +26,38 @@ namespace WashingVR.Tests
             }
         }
 
+        [TestCase(0, 22.5f)]
+        [TestCase(1, 67.5f)]
+        [TestCase(2, 112.5f)]
+        [TestCase(3, 157.5f)]
+        [TestCase(4, 202.5f)]
+        [TestCase(5, 247.5f)]
+        [TestCase(6, 292.5f)]
+        [TestCase(7, 337.5f)]
+        public void ButtonCentersAndClockwiseBoundaries(int zone, float angle)
+        {
+            Assert.AreEqual(angle, ZoneCrossing.CenterDegrees(zone));
+            foreach (double delta in new[] { -22.49, 0, 22.49, 22.51 })
+            {
+                double a = (angle + delta) * Math.PI / 180;
+                float x = .3f * (float)Math.Sin(a), y = .3f * (float)Math.Cos(a);
+                var hand = new ZoneCrossing();
+                hand.Sample(x, y, -.04f, 0, .3f, 1, out _);
+                Assert.AreEqual(delta > 22.5 ? (zone + 1) % 8 : zone,
+                    hand.Sample(x, y, .04f, .02, .3f, 1, out _));
+            }
+        }
+
         [Test]
         public void NearPlaneSampleDoesNotLoseTheStrikeOrLeaveItArmed()
         {
             var hand = new ZoneCrossing();
-            Assert.AreEqual(-1, hand.Sample(0, .3f, -.04f, .98, .3f, 1, out _));
-            Assert.AreEqual(-1, hand.Sample(0, .3f, -1e-9f, 1, .3f, 1, out _));
-            Assert.AreEqual(0, hand.Sample(0, .3f, .04f, 1.02, .3f, 1, out var when));
+            Assert.AreEqual(-1, hand.Sample(.115f, .277f, -.04f, .98, .3f, 1, out _));
+            Assert.AreEqual(-1, hand.Sample(.115f, .277f, -1e-9f, 1, .3f, 1, out _));
+            Assert.AreEqual(0, hand.Sample(.115f, .277f, .04f, 1.02, .3f, 1, out var when));
             Assert.AreEqual(1, when, 1e-7);
-            Assert.AreEqual(-1, hand.Sample(0, .3f, -.01f, 1.04, .3f, 1, out _));
-            Assert.AreEqual(-1, hand.Sample(0, .3f, .01f, 1.06, .3f, 1, out _));
+            Assert.AreEqual(-1, hand.Sample(.115f, .277f, -.01f, 1.04, .3f, 1, out _));
+            Assert.AreEqual(-1, hand.Sample(.115f, .277f, .01f, 1.06, .3f, 1, out _));
         }
 
         [Test]
@@ -44,30 +66,30 @@ namespace WashingVR.Tests
             var hands = new ZoneCrossing[2];
             int emitted = 0;
 
-            // At y = .275 the seam is near x = -.114. Each strike intersects
+            // At y = .275 the seam is at x = 0. Each strike intersects
             // a quarter of the way across the sweep, before changing sectors.
-            Sample(0, -.13f, -.04f, .97);
-            Sample(1, -.10f, -.04f, .97);
-            Sample(0, -.13f, -.01f, .99);
-            Sample(1, -.10f, -.01f, .99);
-            Sample(0, -.10f, .03f, 1.03, 7, 1);
-            Sample(1, -.13f, .03f, 1.03, 0, 1);
-            Sample(0, -.10f, .03f, 1.05);
-            Sample(1, -.13f, .03f, 1.05);
+            Sample(0, -.015f, -.04f, .97);
+            Sample(1, .015f, -.04f, .97);
+            Sample(0, -.015f, -.01f, .99);
+            Sample(1, .015f, -.01f, .99);
+            Sample(0, .015f, .03f, 1.03, 7, 1);
+            Sample(1, -.015f, .03f, 1.03, 0, 1);
+            Sample(0, .015f, .03f, 1.05);
+            Sample(1, -.015f, .03f, 1.05);
             Assert.AreEqual(2, emitted);
 
             // Only hand 0 withdraws far enough. Hand 1's shallow recrossing
             // must neither emit a strike nor consume hand 0's armed state.
-            Sample(0, -.10f, -.04f, 1.07);
-            Sample(1, -.13f, -.01f, 1.09);
-            Sample(1, -.13f, .01f, 1.11);
-            Sample(0, -.10f, .04f, 1.13, 0, 1.10);
+            Sample(0, .015f, -.04f, 1.07);
+            Sample(1, -.015f, -.01f, 1.09);
+            Sample(1, -.015f, .01f, 1.11);
+            Sample(0, .015f, .04f, 1.13, 0, 1.10);
             Assert.AreEqual(3, emitted);
 
-            Sample(1, -.13f, -.04f, 1.14);
-            Sample(0, -.10f, -.01f, 1.15);
-            Sample(0, -.10f, .01f, 1.17);
-            Sample(1, -.13f, .04f, 1.18, 7, 1.16);
+            Sample(1, -.015f, -.04f, 1.14);
+            Sample(0, .015f, -.01f, 1.15);
+            Sample(0, .015f, .01f, 1.17);
+            Sample(1, -.015f, .04f, 1.18, 7, 1.16);
             Assert.AreEqual(4, emitted);
 
             void Sample(int hand, float x, float z, double time, int expectedZone = -1, double expectedTime = 0)
@@ -131,7 +153,7 @@ namespace WashingVR.Tests
             Assert.IsTrue(game.Complete);
 
             void Move(int hand, float z, double time) =>
-                input.Motion(hand, 0, hand == 0 ? .3f : -.3f, z, 10 + time, time, .3f, 1);
+                input.Motion(hand, hand == 0 ? .115f : -.115f, hand == 0 ? .277f : -.277f, z, 10 + time, time, .3f, 1);
         }
 
         [TestCase(72)]
@@ -157,8 +179,8 @@ namespace WashingVR.Tests
             {
                 double offset = frame / (double)hz - .060;
                 double time = 1.891 + offset;
-                input.Motion(0, 0, .3f, (float)offset, 10 + time, time, .3f, 1);
-                input.Motion(1, 0, -.3f, (float)(offset * .5), 10 + time, time, .3f, 1);
+                input.Motion(0, .115f, .277f, (float)offset, 10 + time, time, .3f, 1);
+                input.Motion(1, -.115f, -.277f, (float)(offset * .5), 10 + time, time, .3f, 1);
                 if (offset >= 0) break;
             }
             input.Advance(1.93);
@@ -186,7 +208,7 @@ namespace WashingVR.Tests
                 double offset = frame / (double)hz - .060;
                 double time = 1.891 + offset;
                 float z = (float)(.35 * offset - 6 * offset * offset);
-                input.Motion(0, 0, .3f, z, 10 + time, time, .3f, 1);
+                input.Motion(0, .115f, .277f, z, 10 + time, time, .3f, 1);
                 if (offset >= 0) break;
             }
             input.Advance(1.93);
@@ -213,7 +235,7 @@ namespace WashingVR.Tests
                     double offset = frame / (double)hz - leadMs * .001;
                     double time = 1.891 + offset;
                     float z = (float)(.24 * offset - 7 * offset * offset);
-                    input.Motion(0, 0, .3f, z, 10 + time, time, .3f, 1);
+                    input.Motion(0, .115f, .277f, z, 10 + time, time, .3f, 1);
                     if (offset >= 0) break;
                 }
                 input.Advance(1.93);
@@ -254,7 +276,7 @@ namespace WashingVR.Tests
             Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
             Assert.AreEqual(1000000, game.Score);
 
-            void Move(float z, double time) => input.Motion(0, 0, .3f, z, 10 + time, time, .3f, 1);
+            void Move(float z, double time) => input.Motion(0, .115f, .277f, z, 10 + time, time, .3f, 1);
         }
 
         [TestCase(-.01f)] // Stopped
@@ -278,7 +300,7 @@ namespace WashingVR.Tests
             Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
             Assert.AreEqual(1000000, game.Score);
 
-            void Move(float z, double time) => input.Motion(0, 0, .3f, z, 10 + time, time, .3f, 1);
+            void Move(float z, double time) => input.Motion(0, .115f, .277f, z, 10 + time, time, .3f, 1);
         }
 
         [TestCase(2, .110, -.110001, Judgment.Pending, 0)]
@@ -293,10 +315,10 @@ namespace WashingVR.Tests
             input.Reset(game);
             double time = first + offset;
             // Both endpoints arrive after placement; the sweep can straddle the opening edge.
-            input.Motion(0, 0, .3f, -.04f, 20, time - .02, .3f, 1);
-            input.Motion(1, 0, -.3f, -.04f, 20, time - .02, .3f, 1);
-            input.Motion(1, 0, -.3f, .04f, 20.04, time + .02, .3f, 1);
-            input.Motion(0, 0, .3f, .04f, 20.04, time + .02, .3f, 1);
+            input.Motion(0, .115f, .277f, -.04f, 20, time - .02, .3f, 1);
+            input.Motion(1, -.115f, -.277f, -.04f, 20, time - .02, .3f, 1);
+            input.Motion(1, -.115f, -.277f, .04f, 20.04, time + .02, .3f, 1);
+            input.Motion(0, .115f, .277f, .04f, 20.04, time + .02, .3f, 1);
             input.Advance(time + .04);
             Assert.AreEqual(expected, game.GetJudgment(0));
             Assert.AreEqual(expected, game.GetJudgment(1));
@@ -310,24 +332,24 @@ namespace WashingVR.Tests
             var notes = new[] { new TapNote(0, 0), new TapNote(4, 0) };
             var input = new StrikeInput();
             input.Reset(new TapSession(notes, .045, .110));
-            input.Motion(0, 0, .3f, -.04f, 30, -.01, .3f, 1);
-            input.Motion(0, 0, .3f, .04f, 30.02, .01, .3f, 1);
-            input.Motion(1, 0, -.3f, -.04f, 30.02, .01, .3f, 1);
+            input.Motion(0, .115f, .277f, -.04f, 30, -.01, .3f, 1);
+            input.Motion(0, .115f, .277f, .04f, 30.02, .01, .3f, 1);
+            input.Motion(1, -.115f, -.277f, -.04f, 30.02, .01, .3f, 1);
 
             // Retry before dispatch, without a tracking gap that would disarm the other hand.
             var retry = new TapSession(notes, .045, .110);
             input.Reset(retry);
-            input.Motion(0, 0, .3f, .04f, 30.04, .01, .3f, 1);
-            input.Motion(1, 0, -.3f, .04f, 30.04, .01, .3f, 1);
+            input.Motion(0, .115f, .277f, .04f, 30.04, .01, .3f, 1);
+            input.Motion(1, -.115f, -.277f, .04f, 30.04, .01, .3f, 1);
             input.Advance(.03);
             Assert.AreEqual(0, retry.Score);
             Assert.AreEqual(Judgment.Pending, retry.GetJudgment(0));
             Assert.AreEqual(Judgment.Pending, retry.GetJudgment(1));
 
-            input.Motion(0, 0, .3f, -.04f, 30.06, .03, .3f, 1);
-            input.Motion(1, 0, -.3f, -.04f, 30.06, .03, .3f, 1);
-            input.Motion(0, 0, .3f, .04f, 30.08, .05, .3f, 1);
-            input.Motion(1, 0, -.3f, .04f, 30.08, .05, .3f, 1);
+            input.Motion(0, .115f, .277f, -.04f, 30.06, .03, .3f, 1);
+            input.Motion(1, -.115f, -.277f, -.04f, 30.06, .03, .3f, 1);
+            input.Motion(0, .115f, .277f, .04f, 30.08, .05, .3f, 1);
+            input.Motion(1, -.115f, -.277f, .04f, 30.08, .05, .3f, 1);
             input.Advance(.06);
             Assert.AreEqual(2, retry.PerfectCount);
             Assert.AreEqual(2, retry.Combo);

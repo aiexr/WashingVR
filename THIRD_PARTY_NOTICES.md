@@ -6,9 +6,16 @@ The [MIT license](LICENSE) covers original WashingVR code and documentation. [As
 
 Copyright (c) 2025 Reflektone Games. [MIT license](Assets/ThirdParty/SimaiSharp/LICENSE.md). The parser is vendored from [revision 5ef06f91ffdcc77d494baba46d2df4c8d67ca1d6](https://github.com/reflektone-games/SimaiSharp/tree/5ef06f91ffdcc77d494baba46d2df4c8d67ca1d6/SimaiSharp/src). The 30 retained C# files are unchanged. The unused file loader and encoding helpers (`SimaiFile.cs` and `Internal/Extensions.cs`) are omitted. The project supplies Unity metadata and an assembly definition. A [Resources copy](Assets/ThirdParty/SimaiSharp/Resources/Notices/SimaiSharp.txt) preserves the original notice.
 
+## Fonts
+
+The original font files are bundled under the SIL Open Font License 1.1. Their full notices are included in the player.
+
+- [Lilita One](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/lilitaone), copyright 2011 Juan Montoreano. [License and reserved name](Licenses/LilitaOne-OFL.txt).
+- [Varela Round](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/varelaround), copyright 2023 The Varela Round Project Authors. [License and reserved names](Licenses/VarelaRound-OFL.txt).
+
 ## Unity
 
-Install the editor separately under the [Unity Editor terms](https://unity.com/legal/editor-terms-of-service/software). The runtime, built-in font and packages are not covered by WashingVR's MIT license. The [manifest](Packages/manifest.json) requests the following packages. The actual versions and license files must be checked after Unity resolves the dependency graph.
+Install the editor separately under the [Unity Editor terms](https://unity.com/legal/editor-terms-of-service/software). The runtime and packages are not covered by WashingVR's MIT license. The [manifest](Packages/manifest.json) requests the following packages. The actual versions and license files must be checked after Unity resolves the dependency graph.
 
 | Package | Requested version | Terms or notice source |
 | --- | --- | --- |
@@ -31,7 +38,7 @@ The following unmodified reports come from [Unity 6000.3.31f1, Third Party Notic
 - [Android IL2CPP](Licenses/Player-Android-IL2CPP-6000.3.31f1.pdf)
 - [Windows Mono](Licenses/Player-Windows-Mono-6000.3.31f1.pdf)
 
-[PlayerNotices](Assets/WashingVR/Editor/PlayerNotices.cs) stages the matching report and a readable `WashingVR-Licenses.txt` in StreamingAssets. This includes both MIT notices, the Unity license texts and package notices above, a resolved package inventory and recognized top-level license files. Review nested notices, fonts, native libraries and platform additions separately. See the [release checklist](Docs/Release.md).
+[PlayerNotices](Assets/WashingVR/Editor/PlayerNotices.cs) stages the matching report and a readable `WashingVR-Licenses.txt` in StreamingAssets. This includes both MIT notices, both font licenses, the Unity license texts and package notices above, a resolved package inventory and recognized top-level license files. Review nested notices, fonts, native libraries and platform additions separately. See the [release checklist](Docs/Release.md).
 
 ## Portable checks
 

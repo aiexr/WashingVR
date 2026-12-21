@@ -355,7 +355,7 @@ namespace WashingVR.Tests
             for (int i = 0; i < chart.Length; ++i)
             {
                 var note = chart[i];
-                double angle = note.Zone * Math.PI / 4;
+                double angle = (note.Zone + .5) * Math.PI / 4;
                 float x = .29f * (float)Math.Sin(angle), y = .29f * (float)Math.Cos(angle);
                 double at = note.Seconds + latency;
                 playback.Input.Motion(i % 2, x, y, -.04f, 10 + at - .02, playback.Calibrated(at - .02), .29f, 1);
@@ -467,7 +467,7 @@ namespace WashingVR.Tests
             {
                 var note = chart[i];
                 ref var hand = ref hands[i % 2];
-                double angle = note.Zone * Math.PI / 4;
+                double angle = (note.Zone + .5) * Math.PI / 4;
                 float x = .29f * (float)Math.Sin(angle);
                 float y = .29f * (float)Math.Cos(angle);
                 double time = note.Seconds;

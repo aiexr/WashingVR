@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 
 namespace WashingVR.Gameplay
 {
@@ -6,6 +7,16 @@ namespace WashingVR.Gameplay
     // next tap and discard long gaps or discontinuities in the pose stream.
     public struct ZoneCrossing
     {
+        // Twelve o'clock is the seam between dots 8 and 1.
+        public const float SectorDegrees = 45;
+        public static float CenterDegrees(int zone) => (zone + .5f) * SectorDegrees;
+
+        // Keep screen contact through the middle of the ring, where no zone is active.
+        bool touching, approaching;
+        GestureVelocity velocity;
+        public GestureVelocity Velocity => velocity;
+        int contact;
+        public int ContactZone => contact - 1;
         float lastX, lastY, lastZ;
         double previousTime;
         bool armed, armedDuringCountIn;
@@ -20,12 +31,37 @@ namespace WashingVR.Gameplay
             bool crossed = lastZ < 0 && z >= 0;
             float dx = x - lastX, dy = y - lastY, dz = z - lastZ;
             double dt = time - previousTime;
+            bool continuous = dt > 0 && dt <= .08 && dx * dx + dy * dy + dz * dz <= .35f * .35f;
+            if (!continuous)
+            {
+                armed = touching = approaching = false;
+                contact = 0;
+                velocity = default;
+            }
+            // Start at the last withdrawal before forward motion. Keep the final
+            // estimate on lift until another stroke starts.
+            if (armed && dz > 0 && !approaching)
+            {
+                velocity.Begin(new Vector3(lastX, lastY, lastZ), previousTime);
+                approaching = true;
+            }
+            bool withdrawn = z < -.028f / sensitivity;
+            bool onScreen = z >= -.012f && z <= .075f;
+            if (withdrawn && dz <= 0) approaching = false;
+            if (approaching && (!touching || onScreen))
+                velocity.Sample(new Vector3(x, y, z), time);
             lastX = x;
             lastY = y;
             lastZ = z;
             previousTime = time;
-            if (dt <= 0 || dt > .08 || dx * dx + dy * dy + dz * dz > .35f * .35f) armed = false;
-            if (z < -.028f / sensitivity)
+            if (touching)
+            {
+                if (onScreen)
+                    return Slide(x, y, radius, sensitivity);
+                touching = approaching = false;
+                contact = 0;
+            }
+            if (withdrawn)
             {
                 armed = true;
                 armedDuringCountIn = inCountIn;
@@ -44,7 +80,7 @@ namespace WashingVR.Gameplay
                     double expectedEnd = expectedMidpoint - braking * dt * .5;
                     if (expectedEnd <= 0 || speed <= expectedMidpoint * .5)
                     {
-                        armed = false;
+                        armed = approaching = false;
                         return -1;
                     }
                 }
@@ -58,9 +94,62 @@ namespace WashingVR.Gameplay
             float back = z / dz;
             x -= dx * back;
             y -= dy * back;
-            if (Math.Abs(Math.Sqrt(x * x + y * y) - radius) > radius * .24f * sensitivity) return -1;
             when = time - dt * back;
-            return (int)Math.Floor(Math.Atan2(x, y) * 4 / Math.PI + 8.5) % 8;
+            int zone = ZoneAt(x, y, radius, sensitivity);
+            touching = onScreen && Math.Sqrt(x * x + y * y) <= radius * (1 + .24f * sensitivity);
+            if (touching) contact = zone + 1;
+            else approaching = false;
+            return zone;
+        }
+
+        // A held trigger projects straight onto the ring at any reach.
+        public int Project(float x, float y, float z, double time, float radius, float sensitivity)
+        {
+            velocity.Sample(new Vector3(x, y, z), time);
+            bool discontinuity = contact != 0 && (time < previousTime || time - previousTime > .08 ||
+                (x - lastX) * (x - lastX) + (y - lastY) * (y - lastY) > .35f * .35f);
+            previousTime = time;
+            lastX = x;
+            lastY = y;
+            if (discontinuity)
+            {
+                // Rebase without creating a new hit on the next stationary sample.
+                contact = ZoneAt(x, y, radius, sensitivity) + 1;
+                return -1;
+            }
+            return Slide(x, y, radius, sensitivity);
+        }
+
+        public void Release(float x, float y, float z, double time)
+        {
+            velocity.Sample(new Vector3(x, y, z), time);
+            contact = 0;
+        }
+
+        int Slide(float x, float y, float radius, float sensitivity)
+        {
+            int zone = ZoneAt(x, y, radius, sensitivity);
+            if (zone == ContactZone) return -1;
+            if (zone < 0)
+            {
+                contact = 0;
+                return -1;
+            }
+            // Keep a small dead band at seams to reject tracking jitter.
+            if (contact != 0)
+            {
+                double offset = Math.Atan2(x, y) * (180 / Math.PI) - CenterDegrees(ContactZone);
+                if (Math.Abs(Math.IEEERemainder(offset, 360)) < SectorDegrees / 2 + 4) return -1;
+            }
+            contact = zone + 1;
+            return zone;
+        }
+
+        static int ZoneAt(float x, float y, float radius, float sensitivity)
+        {
+            if (Math.Abs(Math.Sqrt(x * x + y * y) - radius) > radius * .24f * sensitivity) return -1;
+            int sector = (int)Math.Floor(Math.Atan2(x, y) * (180 / Math.PI) / SectorDegrees);
+            return (sector + 8) % 8;
         }
     }
 }

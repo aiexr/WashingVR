@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 28df896b550a4c0e97f75cc0ce949c3a
+TrueTypeFontImporter:
+  externalObjects: {}
+  serializedVersion: 4
+  fontSize: 48
+  forceTextureCase: -2
+  characterSpacing: 0
+  characterPadding: 1
+  includeFontData: 1
+  fontNames:
+  - Varela Round
+  fallbackFontReferences: []
+  fontRenderingMode: 0
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvanceValue: 1

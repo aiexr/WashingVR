@@ -22,11 +22,11 @@ namespace WashingVR.Gameplay
             this.bundled = bundled;
         }
 
-        public void Begin(double perfect, double good, double latencySeconds)
+        public void Begin(double perfect, double good, double latencySeconds, TapMode mode = TapMode.Hit)
         {
             latency = latencySeconds;
             FirstPending = BeatsLeft = 0;
-            Input.Reset(new TapSession(chart, perfect, good));
+            Input.Reset(new TapSession(chart, perfect, good), mode);
         }
 
         public void Stop()

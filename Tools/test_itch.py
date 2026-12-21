@@ -1,5 +1,5 @@
 """Exercise the release checks without an itch.io session or signing key."""
-from contextlib import redirect_stdout
+from contextlib import ExitStack, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -21,12 +21,14 @@ class ReleaseTests(unittest.TestCase):
         self.windows = self.builds / 'Windows'
         self.assets = self.windows / 'WashingVR_Data/StreamingAssets'
         self.assets.mkdir(parents=True)
-        self.enterContext(patch.object(itch, 'ROOT', self.root))
-        self.enterContext(patch.object(itch, 'BUILDS', self.builds))
-        self.enterContext(patch('shutil.which', return_value='mock-tool'))
-        self.enterContext(redirect_stdout(io.StringIO()))
-        self.butler = self.enterContext(patch('subprocess.call', return_value=17))
-        self.signer = self.enterContext(patch('subprocess.run'))
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch.object(itch, 'ROOT', self.root))
+        stack.enter_context(patch.object(itch, 'BUILDS', self.builds))
+        stack.enter_context(patch('shutil.which', return_value='mock-tool'))
+        stack.enter_context(redirect_stdout(io.StringIO()))
+        self.butler = stack.enter_context(patch('subprocess.call', return_value=17))
+        self.signer = stack.enter_context(patch('subprocess.run'))
         for name in ('WashingVR.exe', 'UnityPlayer.dll', 'WashingVR_Data/globalgamemanagers'):
             (self.windows / name).write_bytes(b'fixture')
         for name in ('Assets/ThirdParty/SimaiSharp', 'Licenses', 'Packages', 'ProjectSettings', 'Library'):
@@ -37,7 +39,9 @@ class ReleaseTests(unittest.TestCase):
         (packages / 'packages-lock.json').write_text(json.dumps({
             'dependencies': {'direct': {'version': '1'}, 'child': {'version': '2'}}
         }))
-        sources = ['LICENSE', 'Assets/ThirdParty/SimaiSharp/LICENSE.md', 'Licenses/unity-companion-license.txt',
+        sources = ['LICENSE', 'Assets/ThirdParty/SimaiSharp/LICENSE.md',
+                   'Licenses/LilitaOne-OFL.txt', 'Licenses/VarelaRound-OFL.txt',
+                   'Licenses/unity-companion-license.txt',
                    'Licenses/unity-package-distribution-license.txt', 'Licenses/unity-packages.txt']
         for name in sources:
             (self.root / name).write_text(name)
@@ -63,7 +67,7 @@ class ReleaseTests(unittest.TestCase):
         self.signer.assert_not_called()
 
     def test_missing_or_modified_notices_block_push(self):
-        for remove in ('SimaiSharp', 'child@2', 'package license', 'release build'):
+        for remove in ('SimaiSharp', 'LilitaOne', 'VarelaRound', 'child@2', 'package license', 'release build'):
             (self.assets / itch.NOTICES).write_text(self.text.replace(remove, ''))
             with self.assertRaises(ValueError):
                 itch.run(SimpleNamespace(platform='windows', upload=True))
