@@ -22,8 +22,8 @@ namespace WashingVR.Rendering
         readonly List<Color32> colors = new List<Color32>(8192);
         readonly List<int> indices = new List<int>(12288);
         // A short fixed queue keeps simultaneous impacts independent, even on one dot.
-        readonly (Vector3 position, NoteKind kind, Judgment result, float until)[] impacts =
-            new (Vector3, NoteKind, Judgment, float)[16];
+        readonly (Vector3 position, Color32 color, bool heavy, Judgment result, float until)[] impacts =
+            new (Vector3, Color32, bool, Judgment, float)[16];
         int nextImpact;
 #if !WASHING_QUEST
         readonly Mesh mesh = new Mesh { name = "Orbit stream" };
@@ -68,45 +68,43 @@ namespace WashingVR.Rendering
 
         const float ImpactDuration = .24f;
 
-        public void Flash(System.Numerics.Vector2 point, NoteKind kind, Judgment result)
+        public void Flash(System.Numerics.Vector2 point, NoteKind kind, Judgment result, bool paired)
         {
-            impacts[nextImpact] = (Position(point, 1), kind, result, Time.unscaledTime + ImpactDuration);
+            impacts[nextImpact] = (Position(point, 1), NoteColor(kind, paired), kind == NoteKind.Break,
+                result, Time.unscaledTime + ImpactDuration);
             nextImpact = (nextImpact + 1) % impacts.Length;
         }
 
         static Color32 Fade(Color32 color, float amount) =>
             new Color32(color.r, color.g, color.b, (byte)(color.a * amount));
 
-        void DrawImpacts(float r)
+        void DrawImpacts(float r, float now)
         {
-            float now = Time.unscaledTime;
             foreach (var hit in impacts)
             {
                 if (hit.until <= now) continue;
                 float life = Math.Min(1, (hit.until - now) / ImpactDuration);
                 float travel = 1 - life * life;
                 var p = hit.position * r;
+                Color32 ink = Fade(hit.color, life);
                 if (hit.result == Judgment.Miss)
                 {
                     // A missed target contracts instead of lighting up as a hit.
                     for (int i = 0; i < 4; ++i)
-                        Arc(p, r * (.055f + .08f * life), r * .014f, 12 + 90 * i, 66, 8, Fade(Coral, life));
+                        Arc(p, r * (.055f + .08f * life), r * .014f, 12 + 90 * i, 66, 8, ink);
                     continue;
                 }
 
                 bool contact = hit.result == Judgment.Pending;
-                bool heavy = hit.kind == NoteKind.Break;
-                Color32 ink = heavy ? BreakOrange : contact ? NoteColor(hit.kind, false) :
-                    hit.result == Judgment.Perfect ? Gold : Aqua;
-                float radius = r * ((contact ? .15f : .09f) + travel * (heavy ? .14f : .10f));
-                Arc(p, radius, r * (.008f + .028f * life), 0, 360, 40, Fade(ink, life));
+                float radius = r * ((contact ? .15f : .09f) + travel * (hit.heavy ? .14f : .10f));
+                Arc(p, radius, r * (.008f + .028f * life), 0, 360, 40, ink);
                 if (contact) continue;
                 Arc(p, radius - r * .026f, r * .012f, 0, 360, 36, Fade(Pearl, life * life));
-                int segments = heavy ? 8 : 4;
+                int segments = hit.heavy ? 8 : 4;
                 float step = 360f / segments;
                 for (int i = 0; i < segments; ++i)
                     Arc(p, radius + r * .033f, r * .016f, step * i + 35 * travel, step * .56f * life,
-                        6, Fade(heavy ? Gold : ink, life));
+                        6, ink);
             }
         }
 
@@ -137,7 +135,7 @@ namespace WashingVR.Rendering
                     Arc(glass, r * TapNote.SpawnRadius, r * .009f, ZoneCrossing.CenterDegrees(i) - 9, 18, 6, Rail);
             Arc(glass, r * 1.005f, r * .01f, 0, 360, 128, Tint(0x697376));
             for (int i = 0; i < 8; ++i) Target(i, r);
-            if (playing) DrawImpacts(r);
+            if (playing) DrawImpacts(r, Time.unscaledTime);
         }
 
         public void Target(int zone, float r)

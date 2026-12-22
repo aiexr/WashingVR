@@ -21,7 +21,8 @@ namespace WashingVR.Core
 
         // A sustained head makes contact immediately, but is only scored at the end.
         // Progress locates the impact on the route. Controller -1 means visual feedback only.
-        public event Action<TapNote, float, Judgment, int>? Feedback;
+        // Pairing follows the original head even when a hold or slide ends on a different beat.
+        public event Action<TapNote, float, Judgment, int, bool>? Feedback;
 
         public Judgment LastJudgment { get; private set; }
         public int Combo { get; private set; }
@@ -133,7 +134,7 @@ namespace WashingVR.Core
                 trace.Hit = now;
                 trace.LastContact = now + Micros(notes[best].Delay);
                 starts[best] = now;
-                Feedback?.Invoke(notes[best], 0, Judgment.Pending, controller);
+                Feedback?.Invoke(notes[best], 0, Judgment.Pending, controller, paired[best]);
             }
             else Award(best, now, controller);
             return best;
@@ -162,7 +163,7 @@ namespace WashingVR.Core
             }
             ++Combo;
             MaxCombo = Math.Max(Combo, MaxCombo);
-            Feedback?.Invoke(notes[best], 1, LastJudgment, controller);
+            Feedback?.Invoke(notes[best], 1, LastJudgment, controller, paired[best]);
         }
 
         void Miss(int i, float progress = 0)
@@ -171,7 +172,7 @@ namespace WashingVR.Core
             ++MissCount;
             Row(notes[i].Kind).Miss++;
             Combo = 0;
-            Feedback?.Invoke(notes[i], progress, LastJudgment, -1);
+            Feedback?.Invoke(notes[i], progress, LastJudgment, -1, paired[i]);
         }
 
         // Brief gaps tolerate tracking jitter. Missing the path or releasing

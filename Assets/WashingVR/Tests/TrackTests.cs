@@ -160,7 +160,11 @@ namespace WashingVR.Tests
             var b = new TapNote(0, 1, NoteKind.Slide, .1, 5, .5);
             var session = new TapSession(new[] { a, b }, .045, .11);
             var events = new System.Collections.Generic.List<(Vector2, NoteKind, Judgment)>();
-            session.Feedback += (note, t, result, hand) => events.Add((note.Point(t), note.Kind, result));
+            session.Feedback += (note, t, result, hand, paired) =>
+            {
+                Assert.IsTrue(paired);
+                events.Add((note.Point(t), note.Kind, result));
+            };
             session.Hit(a.Zone, 1, 0);
             session.Hit(b.Zone, 1, 1);
             Assert.AreEqual(0, session.Score);
@@ -185,7 +189,11 @@ namespace WashingVR.Tests
             var other = new TapNote(1, 2, NoteKind.Break);
             var session = new TapSession(new[] { note, other }, .045, .11);
             var misses = new System.Collections.Generic.List<Vector2>();
-            session.Feedback += (n, t, result, hand) => { if (result == Judgment.Miss) misses.Add(n.Point(t)); };
+            session.Feedback += (n, t, result, hand, paired) =>
+            {
+                Assert.IsFalse(paired);
+                if (result == Judgment.Miss) misses.Add(n.Point(t));
+            };
             session.Hit(2, 1, 0);
             if (follow) session.Follow(0, Vector2.Zero, false, 1.6);
             session.Advance(1.6);

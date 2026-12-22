@@ -74,6 +74,7 @@ try
     if (Platform.Playing) throw new Exception("Focus loss did not pause");
     game.Close();
     PulseDirector.CheckLibrary(root.FullName);
+    WashingVR.Rendering.OrbitView.CheckImpactColors();
     Console.WriteLine("Quest host passed. Three charts, 40 perfect hits, both rings, haptics, save reload and focus loss.");
 }
 finally { root.Delete(true); }

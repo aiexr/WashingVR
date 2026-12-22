@@ -235,7 +235,7 @@ namespace WashingVR.Tests
             var game = new TapSession(new[] { new TapNote(0, 1), new TapNote(0, 1.4) }, .045, .11);
             input.Reset(game, mode);
             int pulses = 0;
-            game.Feedback += (note, t, result, controller) => { if (controller >= 0) pulses++; };
+            game.Feedback += (note, t, result, controller, paired) => { if (controller >= 0) pulses++; };
             input.SetFingertip(0, true);
             Move(22.5f, -.04f, .98);
             Move(22.5f, 0, 1);
@@ -279,7 +279,7 @@ namespace WashingVR.Tests
             var game = new TapSession(new[] { slide, touch }, .045, .11);
             input.Reset(game, fingers ? TapMode.Trigger : TapMode.Hit);
             var pulses = new int[2];
-            game.Feedback += (note, progress, result, controller) =>
+            game.Feedback += (note, progress, result, controller, paired) =>
             {
                 if (controller < 0) return;
                 Assert.AreEqual(note.Kind == NoteKind.Slide ? 0 : 1, controller);
@@ -310,7 +310,7 @@ namespace WashingVR.Tests
             var game = new TapSession(new[] { new TapNote(0, 1), new TapNote(24, 1, NoteKind.Touch) }, .045, .11);
             input.Reset(game);
             int impacts = 0;
-            game.Feedback += (note, progress, result, controller) =>
+            game.Feedback += (note, progress, result, controller, paired) =>
             {
                 Assert.AreEqual(-1, controller);
                 impacts++;

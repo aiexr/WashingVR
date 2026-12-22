@@ -328,9 +328,9 @@ namespace WashingVR.Gameplay
             hud.ResumePlay();
         }
 
-        void Feedback(TapNote note, float progress, Judgment result, int hand)
+        void Feedback(TapNote note, float progress, Judgment result, int hand, bool paired)
         {
-            view.Flash(note.Point(progress), note.Kind, result);
+            view.Flash(note.Point(progress), note.Kind, result, paired);
             if ((uint)hand >= hands.Length || hands[hand].Fingertip) return;
             var pulse = HitPulse.For(note.Kind, result);
             if (pulse.amplitude > 0) hands[hand].Pulse(pulse.amplitude, pulse.duration);
