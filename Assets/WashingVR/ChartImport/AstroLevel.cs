@@ -24,6 +24,17 @@ namespace WashingVR.ChartImport
             return fields;
         }
 
+        public static IEnumerable<(int slot, string body)> Difficulties(Dictionary<string,string> fields)
+        {
+            string offset = fields.GetValueOrDefault("first", "0");
+            for (int slot = 1; slot <= 9; ++slot)
+            {
+                string key = "inote_" + slot;
+                if (fields.TryGetValue(key, out var chart) && chart.Length > 0)
+                    yield return (slot, "&first=" + offset + "\n&" + key + "=" + chart);
+            }
+        }
+
         public static TapNote[] ReadChart(string text)
         {
             if (!text.TrimStart().StartsWith("&", StringComparison.Ordinal)) return SimaiChart.Parse(text);

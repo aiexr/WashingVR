@@ -76,8 +76,8 @@ class AstroImport(unittest.TestCase):
         pack = self.root / "demo.osz"
         with zipfile.ZipFile(pack, "w") as archive:
             archive.writestr("set/keys.osu", header + "Mode: 3\n[Difficulty]\nCircleSize:4\n[Metadata]\n"
-                             "Title: Demo\nVersion: Keys\n[HitObjects]\n80,192,1000,128,0,1800:0:0:0:0:")
+                             "Title: Demo\nTitleUnicode: 青い空\nVersion: Keys\n[HitObjects]\n80,192,1000,128,0,1800:0:0:0:0:")
             archive.writestr("set/bad.osu", standard.replace("Pulse.wav", "../Pulse.wav"))
             archive.write(audio, "set/Pulse.wav")
         self.assertIn("1 added, 1 skipped", self.convert(pack).stdout)
-        self.assertTrue((self.output / "Demo [Keys]/chart.txt").is_file())
+        self.assertTrue((self.output / "青い空 [Keys]/chart.txt").is_file())

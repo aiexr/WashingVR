@@ -20,8 +20,8 @@ namespace WashingVR.UI
         readonly RectTransform panel;
 #endif
         readonly Text header, value, detail, judgment;
-        readonly SongEntry[] songs;
-        readonly RecordCarousel carousel;
+        SongEntry[] songs;
+        RecordCarousel carousel;
         public SongEntry Track => songs[carousel.Selected];
         readonly ControlLayout bindings;
         TapMode mode;

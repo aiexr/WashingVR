@@ -7,7 +7,7 @@ LIB = 'lib/arm64-v8a/'
 RUNTIME = {'AndroidManifest.xml', 'classes.dex', LIB + 'lib_WashingVR.dll.so',
            LIB + 'libmonosgen-2.0.so', LIB + 'libmonodroid.so',
            LIB + 'libwashing.so', LIB + 'libopenxr_loader.so'}
-ASSETS = {'display.bin', 'labels.bin', 'licenses/NOTICE', 'licenses/NOTICE.toolchain',
+ASSETS = {'display.bin', 'labels.bin', 'titles.bin', 'licenses/NotoSansJP-OFL.txt', 'licenses/NOTICE', 'licenses/NOTICE.toolchain',
           'licenses/SimaiSharp.txt', 'licenses/LilitaOne-OFL.txt', 'licenses/VarelaRound-OFL.txt',
           'licenses/WashingVR.txt', 'licenses/OpenTaiko.txt', 'licenses/USC.txt',
           'licenses/Apache-2.0.txt', 'licenses/Components.txt',

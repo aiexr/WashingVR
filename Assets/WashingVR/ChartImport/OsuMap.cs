@@ -6,7 +6,7 @@ using WashingVR.Core;
 
 namespace WashingVR.ChartImport
 {
-    // Read only gameplay data. The desktop importer resolves the audio name
+    // Read only gameplay data. Each importer resolves the audio name
     // against its existing list of sibling files. The player never opens it.
     public sealed class OsuMap
     {
@@ -60,7 +60,8 @@ namespace WashingVR.ChartImport
             }
 
             string Field(string key, string fallback) => fields.TryGetValue(key, out var s) ? s : fallback;
-            Title = Field("Title", "Local");
+            Title = Field("TitleUnicode", "");
+            if (Title.Length == 0) Title = Field("Title", "Local");
             Difficulty = Field("Version", "osu!");
             Audio = Field("AudioFilename", "");
             mode = Integer(Field("Mode", "0"));

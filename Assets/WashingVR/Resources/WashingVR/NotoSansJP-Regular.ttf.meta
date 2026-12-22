@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 9489c8060f0f491b8e3995cebba86db7
+TrueTypeFontImporter:
+  externalObjects: {}
+  serializedVersion: 4
+  fontSize: 48
+  forceTextureCase: -2
+  characterSpacing: 0
+  characterPadding: 1
+  includeFontData: 1
+  fontNames:
+  - Noto Sans JP
+  fallbackFontReferences: []
+  fontRenderingMode: 0
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvanceValue: 1

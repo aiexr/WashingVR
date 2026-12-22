@@ -5,14 +5,15 @@ using System.IO;
 
 namespace WashingVR.ChartImport
 {
-    public sealed class SongEntry
+    public class SongEntry
     {
         public readonly string Title;
         public readonly int Bpm;
         public readonly string? Folder;
+        public virtual string Description => "Local";
         public bool Local => Folder != null;
 
-        SongEntry(string title, int bpm, string? folder = null)
+        protected SongEntry(string title, int bpm, string? folder = null)
         {
             Title = title;
             Bpm = bpm;

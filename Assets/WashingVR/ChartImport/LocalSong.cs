@@ -12,7 +12,7 @@ namespace WashingVR.ChartImport
         public readonly TapNote[] Notes;
         public readonly string ChartBody;
         public readonly int Rate, Channels;
-        public readonly float[] Samples;
+        public readonly float[] Samples = Array.Empty<float>();
 
         public static LocalSong? Load(string directory)
         {
@@ -25,11 +25,25 @@ namespace WashingVR.ChartImport
             return new LocalSong(text, file);
         }
 
-        public LocalSong(string body, Stream wav)
+        public LocalSong(string body, float[] mono, int rate) : this(body)
+        {
+            if (rate < 8000 || rate > 48000 || mono.Length == 0 ||
+                Array.Exists(Notes, n => n.End >= (double)mono.Length / rate))
+                throw new FormatException("Invalid audio or note outside song.");
+            Channels = 1;
+            Rate = rate;
+            Samples = mono;
+        }
+
+        LocalSong(string body)
         {
             Notes = body.StartsWith("osu file format v", StringComparison.Ordinal)
                 ? new OsuMap(body).Notes : AstroLevel.ReadChart(body);
             ChartBody = body;
+        }
+
+        public LocalSong(string body, Stream wav) : this(body)
+        {
             using var reader = new BinaryReader(wav, Encoding.ASCII, true);
             if (wav.Length > 24 * 1024 * 1024 || reader.ReadUInt32() != 0x46464952 ||
                 reader.ReadUInt32() + 8L != wav.Length || reader.ReadUInt32() != 0x45564157)

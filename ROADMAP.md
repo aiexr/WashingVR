@@ -7,9 +7,9 @@
 
 ## Song imports
 
-The [desktop importer](Docs/Playing.md#import-songs) handles AstroDX folders and archives and converts supported osu! maps.
+The [Quest library](Docs/Playing.md#quest-library) reads AstroDX folders and converts supported osu! sets. The [desktop importer](Docs/Playing.md#desktop-importer) also opens AstroDX archives.
 
 - Add a file picker and drag and drop inside the game.
 - Add chained and branching slides and more curve shapes.
-- Preview difficulties, duplicates and unsupported patterns before importing. Share decoded audio across difficulties.
+- Preview difficulties, duplicates and unsupported patterns before importing. Reuse decoded audio when switching difficulties.
 - Test more licensed charts for conversion accuracy, simultaneous gestures and long song performance.

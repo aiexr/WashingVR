@@ -9,7 +9,8 @@ https://github.com/Drewol/unnamed-sdvx-clone
 
 SimaiSharp is included under the MIT license in SimaiSharp.txt.
 Lilita One and Varela Round glyphs are rasterized from the original fonts.
-See LilitaOne-OFL.txt and VarelaRound-OFL.txt.
+Noto Sans JP provides Japanese song titles.
+See LilitaOne-OFL.txt, VarelaRound-OFL.txt and NotoSansJP-OFL.txt.
 
 Khronos OpenXR Android loader and headers 1.1.49 (Apache-2.0.txt).
 Copyright 2017-2025 The Khronos Group Inc., 2017-2019 Valve Corporation

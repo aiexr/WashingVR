@@ -71,7 +71,7 @@ public sealed class MainActivity : Activity
     }
 }
 
-static unsafe class Platform
+static unsafe partial class Platform
 {
     static nint app;
     static Android.Content.Res.AssetManager assets;
@@ -117,6 +117,11 @@ static unsafe class Platform
     {
         fixed (Vertex* v = data)
         fixed (int* i = indices) quest_upload(app,slot,v,data.Length,i,indices.Length);
+    }
+    [DllImport(Library)] static extern void quest_glyph(nint app,int slot,byte* pixels);
+    public static void Glyph(int slot,byte[] pixels)
+    {
+        fixed (byte* data = pixels) quest_glyph(app,slot,data);
     }
     public static nint Audio(LocalSong song)
     {

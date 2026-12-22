@@ -10,7 +10,8 @@ TrueTypeFontImporter:
   includeFontData: 1
   fontNames:
   - Lilita One
-  fallbackFontReferences: []
+  fallbackFontReferences:
+  - {fileID: 12800000, guid: 9489c8060f0f491b8e3995cebba86db7, type: 3}
   fontRenderingMode: 0
   useLegacyBoundsCalculation: 0
   shouldRoundAdvanceValue: 1

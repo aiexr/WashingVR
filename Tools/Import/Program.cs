@@ -52,12 +52,8 @@ static string SafeName(string name)
     string title = SafeName(fields.GetValueOrDefault("title", folder.TrimEnd('/').Split('/').Last()));
     string? audio = new[] { "ogg", "mp3", "wav" }.Select(ext => folder + "track." + ext).FirstOrDefault(files.ContainsKey);
     if (audio == null) throw new InvalidDataException("Missing track.ogg, track.mp3 or track.wav.");
-    foreach (var field in fields)
-    {
-        if (!Regex.IsMatch(field.Key, @"^inote_[1-9]$", RegexOptions.IgnoreCase) || field.Value.Length == 0) continue;
-        string body = "&first=" + fields.GetValueOrDefault("first", "0") + "\n&" + field.Key + "=" + field.Value;
-        charts.Add(($"{title} [{field.Key[^1]}]", body));
-    }
+    foreach (var (slot, body) in AstroLevel.Difficulties(fields))
+        charts.Add(($"{title} [{slot}]", body));
     if (charts.Count == 0) throw new InvalidDataException("Missing chart data.");
     return (audio, charts);
 }

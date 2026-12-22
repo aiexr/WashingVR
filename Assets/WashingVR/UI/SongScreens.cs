@@ -35,7 +35,7 @@ namespace WashingVR.UI
         }
 
         string Info(SongEntry track, int index) =>
-            (track.Local ? "Local" : track.Bpm + " BPM") + "     /     " + (index + 1) + " of " + songs.Length;
+            (track.Local ? track.Description : track.Bpm + " BPM") + "     /     " + (index + 1) + " of " + songs.Length;
 
         void SongSelect()
         {
@@ -46,7 +46,12 @@ namespace WashingVR.UI
             infoLine = line;
             Label(error ?? Info(Track, displayed), 0, -159, 34, error == null ? Aqua : Coral);
             Button("Play", 0, -295, 218, Play, true, 106);
+#if WASHING_QUEST
+            Button("Practice", -132, -410, 244, OpenPractice);
+            Button("Library", 132, -410, 244, () => Show(Page.Library));
+#else
             Button("Practice", 0, -420, 255, OpenPractice);
+#endif
             Button("Tutorial", -248, -295, 222, Tutorial);
             Button("Controls", 248, -295, 222, Controls);
             firstSleeve = buttons.Count;

@@ -29,6 +29,10 @@ cp build/xr/jni/arm64-v8a/libopenxr_loader.so build/lib/arm64-v8a/
 fonts=../Assets/WashingVR/Resources/WashingVR
 java -Djava.awt.headless=true FontAtlas.java build/assets/display.bin "$fonts/LilitaOne-Regular.ttf"
 java -Djava.awt.headless=true FontAtlas.java build/assets/labels.bin "$fonts/VarelaRound-Regular.ttf"
+if [[ ! -s build/assets/titles.bin || FontAtlas.java -nt build/assets/titles.bin || "$fonts/NotoSansJP-Regular.ttf" -nt build/assets/titles.bin ]]; then
+    java -Djava.awt.headless=true FontAtlas.java build/titles.tmp "$fonts/NotoSansJP-Regular.ttf" titles
+    mv build/titles.tmp build/assets/titles.bin
+fi
 cp licenses/*.txt ../Licenses/*OFL.txt "$ndk"/{NOTICE,NOTICE.toolchain} build/assets/licenses/
 cp ../Assets/ThirdParty/SimaiSharp/LICENSE.md build/assets/licenses/SimaiSharp.txt
 cp ../LICENSE build/assets/licenses/WashingVR.txt

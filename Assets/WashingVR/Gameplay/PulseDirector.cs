@@ -152,6 +152,8 @@ namespace WashingVR.Gameplay
             booth = new ArcadeBooth();
             var songs = SongEntry.Discover(Platform.Import);
             hud = new OrbitHud(songs, controls.Layout, settings.display);
+            hud.ScanLibrary += ScanLibrary;
+            ScanLibrary(false);
             centered = true;
 #endif
             hud.DisplayChanged += settings.Save;
@@ -166,12 +168,7 @@ namespace WashingVR.Gameplay
             hud.Resume += PrepareResume;
             hud.SaveSpeed += SaveSpeed;
             hud.LeaveSong += LeaveSong;
-            hud.OpenPractice += () =>
-            {
-                if (!LoadTrack(hud.Track)) { hud.AudioUnavailable("Import failed"); return; }
-                nextPreview = 0;
-                hud.Practice(playback.LastStart);
-            };
+            hud.OpenPractice += OpenPractice;
             hud.Preview += () => previewPending = true;
             hud.ChangeMode += NextMode;
             hud.ChangeLights += ToggleLights;
@@ -234,8 +231,21 @@ namespace WashingVR.Gameplay
             Place();
         }
 
+        void OpenPractice()
+        {
+#if WASHING_QUEST
+            if (StartLoading(true)) return;
+#endif
+            if (!LoadTrack(hud.Track)) { hud.AudioUnavailable("Import failed"); return; }
+            nextPreview = 0;
+            hud.Practice(playback.LastStart);
+        }
+
         void Begin()
         {
+#if WASHING_QUEST
+            if (StartLoading(false)) return;
+#endif
             if (adjusted)
             {
                 settings.Save();

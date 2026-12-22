@@ -12,6 +12,7 @@ The original font files are bundled under the SIL Open Font License 1.1. Their f
 
 - [Lilita One](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/lilitaone), copyright 2011 Juan Montoreano. [License and reserved name](Licenses/LilitaOne-OFL.txt).
 - [Varela Round](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/varelaround), copyright 2023 The Varela Round Project Authors. [License and reserved names](Licenses/VarelaRound-OFL.txt).
+- [Noto Sans JP](https://github.com/notofonts/noto-cjk), copyright 2014–2021 Adobe. [License and reserved name](Licenses/NotoSansJP-OFL.txt). The unmodified Regular font comes from the OpenTaiko Japanese language pack (SHA-256 `fb3df01b4182734d021d79ec5bac17903bb681e926a059c59ed81a373d612241`).
 
 ## Native Quest player
 

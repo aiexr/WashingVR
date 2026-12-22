@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using WashingVR.Quest;
 using WashingVR.Core;
+using WashingVR.ChartImport;
 using WashingVR.UI;
 
 namespace WashingVR.Quest
@@ -79,30 +80,29 @@ namespace WashingVR.Quest
         public Text rectTransform => this;
 
         // FontAtlas.java packs 16 columns, 96 px cells, 68 px em, baseline at 69 px.
-        public void Draw(List<Vertex> vertices, List<int> indices, bool small)
+        public void Draw(List<Vertex> vertices, List<int> indices, bool small, TitleGlyphs glyphs)
         {
             if (string.IsNullOrEmpty(text) || color.a <= 0) return;
-            int Glyph(char c) => c == '…' ? 95 : c >= 32 && c < 127 ? c - 32 : '?' - 32;
             float width = 0;
-            foreach (var c in text) width += font[Glyph(c)];
+            foreach (var c in text) width += glyphs.Lookup(c,font,small).advance;
             const float unit = CabinetSize.MenuRadius / 500;
             float scale = Math.Min(fontSize * localScale.x / 68, sizeDelta.x / Math.Max(1,width)) * unit;
             float left = anchoredPosition.x * unit - (width / 2 + 8) * scale;
             float top = anchoredPosition.y * unit + 44 * scale;
             foreach (var c in text)
             {
-                int glyph = Glyph(c);
+                var (glyph,advance) = glyphs.Lookup(c,font,small);
                 if (c != ' ')
                 {
                     int n = vertices.Count;
                     void Corner(int x,int y) => vertices.Add(new Vertex(
                         new Vector3(left+x*96*scale,top-y*96*scale,-.006f),color,default,
-                        new Vector2((glyph%16+x)/16f, (glyph/16+y+(small?6:0))/12f)));
+                        new Vector2((glyph%16+x)/16f, (glyph/16+y)/20f)));
                     Corner(0,0); Corner(0,1); Corner(1,0); Corner(1,1);
                     indices.Add(n); indices.Add(n+1); indices.Add(n+2);
                     indices.Add(n+2); indices.Add(n+1); indices.Add(n+3);
                 }
-                left += font[glyph] * scale;
+                left += advance * scale;
             }
         }
     }
@@ -112,6 +112,7 @@ namespace WashingVR.UI
 {
     public sealed partial class OrbitHud
     {
+        readonly TitleGlyphs glyphs = new();
         readonly byte[] display = Platform.Font("display"), labels = Platform.Font("labels");
         Text Line(string name, float y, int size, Color color) => new()
         {
@@ -119,9 +120,18 @@ namespace WashingVR.UI
             font = size >= 36 ? display : labels, fontSize = size, color = color
         };
 
+        // Index the font on the library worker before making any non-ASCII titles selectable.
+        internal void PrepareTitles(SongEntry[] entries)
+        {
+            foreach (var entry in entries)
+                foreach (char c in entry.Title)
+                    if (c >= 128) { glyphs.Open(); return; }
+        }
+
         internal void DrawLabels(List<Vertex> vertices, List<int> indices)
         {
-            void Draw(Text text) => text.Draw(vertices,indices,text.font == labels);
+            ++glyphs.Frame;
+            void Draw(Text text) => text.Draw(vertices,indices,text.font == labels,glyphs);
             Draw(header); Draw(value); Draw(detail); Draw(judgment);
             for (int i=0; i<line; ++i) Draw(lines[i]);
         }

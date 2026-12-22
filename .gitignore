@@ -28,6 +28,10 @@
 .env*
 *.blend[0-9]*
 /Songs/
+/Converts/
+/Converted/
+*.osz
+*.adx
 /Imports/
 /TestResult*.xml
 /Import/

@@ -42,7 +42,7 @@ Choose [Practice](Docs/practice.png) under **Play**. Drag the timeline with a tr
 
 **Quest hand tracking is experimental.** Set the controllers down and tap a record with either index finger. Touch the glass to play, lift between taps and keep contact through holds and slides. Bare hands always use direct touch.
 
-**With controllers**, line up either cursor with a record and squeeze the trigger. Choose **Play** or use the right grip. The left grip recenters the ring. In song select, use the left stick for reach and height and the right stick for note speed. **Tutorial** shows your current bindings. **Controls** lets you change them, choose a hit mode and switch between moving and steady lights. Steady lights also pause the washer drums and mascot.
+**With controllers**, line up either cursor with a record and squeeze the trigger. Choose **Play** or use the right grip. The left grip recenters the ring. In song select, use the left stick for reach and height and move the right stick up or down for note speed. On Quest, hold the right stick left or right to browse songs. **Tutorial** shows your current bindings. **Controls** lets you change them, choose a hit mode and switch between moving and steady lights. Steady lights also pause the washer drums and mascot.
 
 | Mode | When the circle reaches the dot |
 | --- | --- |
@@ -58,8 +58,13 @@ For a slider, hit the head and wait one beat. Follow the moving circle with the 
 
 ## Import songs
 
+On **Quest**, launch the game once, then open `Android/data/dev.washingvr.rhythm/files/` on the headset.
+
+- **AstroDX** — Copy your AstroDX folder or just `levels` into `Songs`. Restart WashingVR or choose **Library → Rescan**. Each supported difficulty gets its own record. [See song select with a Japanese title](Docs/quest-song-select.png).
+- **osu!** — Copy `.osz` sets into `Converts` and choose **Library → Convert OSZ**. Your originals stay in place.
+
 The [desktop importer](Docs/Playing.md#import-songs) accepts AstroDX folders, `.adx` and `.zip` packs, plus osu!standard and osu!mania maps in `.osu` and `.osz` files. On Windows, install .NET SDK 10 and FFmpeg, then drop a folder or file onto [Import-Songs.cmd](Tools/Import-Songs.cmd). Restart the game to see the new records. Conversion is experimental and supports a subset of chart patterns.
 
-The Quest build still needs headset testing. Windows PC VR is experimental. [On-device import and more slide shapes are planned](ROADMAP.md).
+The Quest build still needs headset testing. Windows PC VR is experimental. [Roadmap](ROADMAP.md)
 
 [Build and play](Docs/Playing.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Asset credits](ASSET_PROVENANCE.md) · [Third-party licenses](THIRD_PARTY_NOTICES.md)

@@ -41,6 +41,7 @@ public:
     void render(const SceneState& scene, const XrPosef& origin, const XrView* views,
                 XrCompositionLayerProjectionView* layers);
     void upload(int slot, const Vertex* vertices, int length, const int* indices, int count);
+    void glyph(int slot, const unsigned char* pixels);
     ~Renderer();
 
 private:
@@ -54,6 +55,7 @@ private:
     Eye eyes[2];
     Mesh meshes[3]{};
     EGLSurface surface = EGL_NO_SURFACE;
+    bool glyphsChanged{};
     GLuint program{}, fbo{}, texture{};
 };
 }

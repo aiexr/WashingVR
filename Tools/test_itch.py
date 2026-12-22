@@ -41,7 +41,7 @@ class ReleaseTests(unittest.TestCase):
             'dependencies': {'direct': {'version': '1'}, 'child': {'version': '2'}}
         }))
         sources = ['LICENSE', 'Assets/ThirdParty/SimaiSharp/LICENSE.md',
-                   'Licenses/LilitaOne-OFL.txt', 'Licenses/VarelaRound-OFL.txt',
+                   'Licenses/LilitaOne-OFL.txt', 'Licenses/VarelaRound-OFL.txt', 'Licenses/NotoSansJP-OFL.txt',
                    'Licenses/unity-companion-license.txt',
                    'Licenses/unity-package-distribution-license.txt', 'Licenses/unity-packages.txt']
         for name in sources:
@@ -81,7 +81,7 @@ class ReleaseTests(unittest.TestCase):
         self.signer.assert_not_called()
 
     def test_missing_or_modified_notices_block_push(self):
-        for remove in ('SimaiSharp', 'LilitaOne', 'VarelaRound', 'child@2', 'package license', 'release build'):
+        for remove in ('SimaiSharp', 'LilitaOne', 'VarelaRound', 'NotoSansJP', 'child@2', 'package license', 'release build'):
             (self.assets / itch.NOTICES).write_text(self.text.replace(remove, ''))
             with self.assertRaises(ValueError):
                 itch.run(SimpleNamespace(platform='windows', upload=True))

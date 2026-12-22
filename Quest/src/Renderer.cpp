@@ -65,7 +65,7 @@ void Renderer::init(XrInstance instance, XrSystemId system, AAssetManager* asset
     glGenFramebuffers(1,&fbo);
     glGenTextures(1,&texture);
     glBindTexture(GL_TEXTURE_2D,texture);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_R8,1536,1152,0,GL_RED,GL_UNSIGNED_BYTE,nullptr);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_R8,1536,1920,0,GL_RED,GL_UNSIGNED_BYTE,nullptr);
     for (int i=0;i<2;++i)
     {
         auto file=std::unique_ptr<AAsset,decltype(&AAsset_close)>(
@@ -94,8 +94,21 @@ void Renderer::init(XrInstance instance, XrSystemId system, AAssetManager* asset
     }
 }
 
+void Renderer::glyph(int slot,const unsigned char* pixels)
+{
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glTexSubImage2D(GL_TEXTURE_2D,0,slot%16*96,(12+slot/16)*96,96,96,GL_RED,GL_UNSIGNED_BYTE,pixels);
+    glyphsChanged=true;
+}
+
 void Renderer::upload(int slot,const Vertex* vertices,int length,const int* indices,int count)
 {
+    if (glyphsChanged)
+    {
+        glBindTexture(GL_TEXTURE_2D,texture);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glyphsChanged=false;
+    }
     auto& mesh=meshes[slot];
     auto usage=slot==2 ? GL_STREAM_DRAW : GL_STATIC_DRAW;
     glBindVertexArray(mesh.vao);

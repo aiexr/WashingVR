@@ -80,6 +80,29 @@ Select **Practice** under **Play**. Squeeze a trigger or hold the mouse button a
 
 ## Import songs
 
+### Quest library
+
+Launch WashingVR once to create the folders under `Android/data/dev.washingvr.rhythm/files/` in shared storage.
+
+**AstroDX** — Copy the whole AstroDX folder, its `levels` folder or individual levels into `Songs`. Keep each UTF-8 `maidata.txt` beside its `track.mp3`, `track.ogg` or `track.wav`. You can leave categories and artwork in place. A [collection](https://wiki.astrodx.com/en/playlist) alone contains no music.
+
+```text
+Songs/
+  AstroDX/
+    levels/
+      洗濯機のリズム/
+        maidata.txt
+        track.mp3
+```
+
+WashingVR scans at launch. If the game is open, choose **Library → Rescan**. Each supported difficulty appears as a [separate record](quest-song-select.png) with its chart number and level. Hold the right stick sideways to scroll. Japanese titles use Noto Sans JP.
+
+**osu!** — Copy `.osz` sets into `Converts`, then choose **Library → Convert OSZ**. The game checks the maps, stores supported charts and their audio under `Converted`, and refreshes song select. Difficulties that use the same track share one audio file. Repeating the conversion skips identical archives. You can keep the originals in `Converts` or move them elsewhere.
+
+The library skips missing tracks and unsupported charts. Audio loads when you choose Play or Practice. Use mono or stereo audio at 8–48 kHz, up to 64 MiB and ten minutes. For an unopened `.adx` or `.zip` pack, extract it into `Songs` or use the desktop importer below.
+
+### Desktop importer
+
 Install [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) and [FFmpeg](https://ffmpeg.org/download.html). Make sure `dotnet` and `ffmpeg` are on your path. On Windows, drag one file or a folder onto [Import-Songs.cmd](../Tools/Import-Songs.cmd). On macOS or Windows you can also run the importer from the repository root.
 
 ```sh

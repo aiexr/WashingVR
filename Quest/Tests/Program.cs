@@ -73,6 +73,7 @@ try
     game.Draw(default,false);
     if (Platform.Playing) throw new Exception("Focus loss did not pause");
     game.Close();
+    PulseDirector.CheckLibrary(root.FullName);
     Console.WriteLine("Quest host passed. Three charts, 40 perfect hits, both rings, haptics, save reload and focus loss.");
 }
 finally { root.Delete(true); }
@@ -86,9 +87,23 @@ namespace WashingVR.Quest
         public static double Seconds;
         public static bool Playing;
         public static byte[] Asset(string name) => File.ReadAllBytes("Quest/build/assets/"+name);
+        public static int GlyphCount;
+        public static void Glyph(int slot, byte[] pixels)
+        {
+            if (pixels.Length != 96*96 || pixels.Max()==0) throw new Exception("Blank title glyph");
+            ++GlyphCount;
+            if (output!=null) File.WriteAllBytes(Path.Join(output,"glyph"+slot+".bin"),pixels);
+        }
         public static byte[] Font(string name) => Asset(name+".bin")[..96];
         public static void Center() {}
         public static void Pulse(int hand,float strength,float duration) { if (duration>0) ++Pulses; }
+        public static LocalSong Decode(string text,string path,System.Threading.CancellationToken stop)
+        {
+            using var stream = File.OpenRead(path);
+            var wav = new LocalSong(text,stream);
+            if (wav.Channels != 1) throw new Exception("Expected mono fixture");
+            return new LocalSong(text,wav.Samples,wav.Rate);
+        }
         public static nint Audio(LocalSong data) => 1;
         public static double music_time(nint stream) => Seconds;
         public static void music_destroy(nint stream) {}
