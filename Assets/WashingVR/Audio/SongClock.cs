@@ -6,7 +6,9 @@ namespace WashingVR.Audio
     {
         readonly AudioSource source;
         double start;
-        public double Seconds => AudioSettings.dspTime - start;
+        double? frozen;
+        int scheduledSample;
+        public double Seconds => frozen ?? (AudioSettings.dspTime - start);
         public double Duration => (double)source.clip.samples / source.clip.frequency;
 
         public SongClock(AudioSource source, AudioClip song)
@@ -21,7 +23,7 @@ namespace WashingVR.Audio
 
         bool Seek(double position, float speed)
         {
-            source.Stop();
+            Stop();
             if (source.clip.loadState != AudioDataLoadState.Loaded) return false;
             source.pitch = speed;
             source.timeSamples = (int)(position * source.clip.frequency);
@@ -40,12 +42,39 @@ namespace WashingVR.Audio
         {
             // Cancel both a pending schedule and an already playing tail before retry.
             if (!Seek(position, speed)) return false;
+            scheduledSample = source.timeSamples;
             start = AudioSettings.dspTime + 1.0;
             source.PlayScheduled(start);
             return true;
         }
 
-        public void Stop() => source.Stop();
+        public void Pause()
+        {
+            if (frozen.HasValue) return;
+            frozen = Seconds;
+            // A scheduled clip has no playing voice to unpause yet.
+            if (frozen.Value < 0) source.Stop();
+            else source.Pause();
+        }
+
+        public void Resume()
+        {
+            if (!frozen.HasValue) return;
+            start = AudioSettings.dspTime - frozen.Value;
+            if (frozen.Value < 0)
+            {
+                source.timeSamples = scheduledSample;
+                source.PlayScheduled(start);
+            }
+            else source.UnPause();
+            frozen = null;
+        }
+
+        public void Stop()
+        {
+            frozen = null;
+            source.Stop();
+        }
 
         // Input actions use the realtime clock. Sample the offset at delivery,
         // preserving the event's age even when several arrive in one frame.

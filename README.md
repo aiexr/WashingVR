@@ -16,9 +16,11 @@ WashingVR is a VR rhythm game set in a tiny laundromat arcade. Tap the eight dot
 
 Choose a record with the mouse or **Page Up / Page Down**. Press **Space** to play or retry. Keys **1–8** run clockwise from the upper right. Click and drag for screen notes, holds and sliders. **R** returns to song select and recenters the board. Use the arrow keys there to adjust reach and height.
 
-## Practice a section
+## Note speed and practice
 
-Open [Controls → Note speed](Docs/note-speed.png) to preview how quickly notes reach the dots. The default is 1.25 seconds. Shorter times make notes move faster without changing the music.
+Set the global note speed in [Controls → Note speed](Docs/note-speed.png). Notes take 1.25 seconds to reach the dots by default. A shorter time makes them move faster without changing the music.
+
+During a song, press **Menu** on the left controller or **Esc** to [pause](Docs/pause.png). Move the left stick sideways or use the arrow keys to preview a speed. Choose **Save for song** or **Save as default**. Other songs keep their custom speeds.
 
 Choose [Practice](Docs/practice.png) under **Play**. Drag the timeline with a trigger or mouse to hear the song at that point. Set the speed from 50% to 150% and press **Start**. Pitch changes with speed. **Retry** repeats your settings. Practice scores stay out of your personal bests.
 

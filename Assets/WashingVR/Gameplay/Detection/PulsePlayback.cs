@@ -19,6 +19,7 @@ namespace WashingVR.Gameplay
         public int FirstPending { get; private set; }
         public int BeatsLeft { get; private set; }
         public bool Active => Input.Session != null;
+        public bool Playing => Active && !Input.Paused;
 
         public PulsePlayback(TapNote[] chart, double duration, bool bundled, int bpm = 120)
         {
@@ -64,7 +65,7 @@ namespace WashingVR.Gameplay
         public TapSession? Advance(double seconds)
         {
             var session = Input.Session;
-            if (session == null) return null;
+            if (session == null || Input.Paused) return null;
             Input.Advance(Calibrated(seconds));
             while (FirstPending < Notes.Length && session.GetJudgment(FirstPending) != Judgment.Pending)
                 ++FirstPending;

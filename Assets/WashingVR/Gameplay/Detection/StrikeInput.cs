@@ -13,12 +13,13 @@ namespace WashingVR.Gameplay
         public GestureVelocity Velocity(int hand) => crossing[hand].Velocity;
         readonly Vector2[] positions = new Vector2[3];
         readonly int[] contacts = { -1, -1, -1 };
-        bool mouseDown;
+        bool mouseDown, suppressPointer;
         readonly bool[] held = new bool[2];
         readonly bool[] waitingForClick = new bool[2];
         public TapMode Mode { get; private set; }
         readonly ZoneCrossing[] crossing = new ZoneCrossing[2];
         readonly List<(int zone, double time, int hand, int controller)> pending = new List<(int, double, int, int)>(16);
+        public bool Paused { get; private set; }
         public TapSession? Session { get; private set; }
         readonly bool[] fingertips = new bool[2];
         TapMode ModeFor(int hand) => fingertips[hand] ? TapMode.Hit : Mode;
@@ -34,13 +35,61 @@ namespace WashingVR.Gameplay
 
         public void Reset(TapSession? session, TapMode mode = TapMode.Hit)
         {
+            Paused = false;
             Session = session;
             Mode = mode;
+            ClearContacts();
+            pending.Clear();
+        }
+
+        public void Pause()
+        {
+            if (Session == null) return;
+            Paused = true;
+            ClearContacts();
+        }
+
+        void ClearContacts()
+        {
             LostTracking(0);
             LostTracking(1);
-            mouseDown = false;
             contacts[2] = -1;
-            pending.Clear();
+            mouseDown = suppressPointer = false;
+        }
+
+        public void Resume(bool pointerHeld)
+        {
+            // Keep pre-pause strikes in the reorder queue. Suppress the menu click.
+            Paused = false;
+            mouseDown = pointerHeld;
+            suppressPointer = pointerHeld && !Tracing(2);
+        }
+
+        bool Tracing(int hand)
+        {
+            if (Session == null) return false;
+            if (Session.Tracing(hand)) return true;
+            foreach (var hit in pending)
+                if (hit.hand == hand) return true;
+            return false;
+        }
+
+        public void RestoreHand(int hand, bool finger, bool pressed, float x, float y, float z,
+            double time, float radius, float sensitivity, double seconds)
+        {
+            if (Session == null) return;
+            SetFingertip(hand, finger);
+            if (!Tracing(hand))
+            {
+                if (ModeFor(hand) != TapMode.Trigger)
+                    crossing[hand].Sample(x, y, z, time, radius, sensitivity, out _, Session.InCountIn(seconds));
+                return;
+            }
+            positions[hand] = new Vector2(x / radius, y / radius);
+            contacts[hand] = Session.ScreenZone(positions[hand], seconds);
+            held[hand] = pressed;
+            if (ModeFor(hand) == TapMode.Trigger && !pressed) return;
+            crossing[hand].ResumeContact(x, y, ModeFor(hand) == TapMode.Trigger ? 0 : z, time, radius, sensitivity);
         }
 
         public void LostTracking(int hand)
@@ -54,7 +103,7 @@ namespace WashingVR.Gameplay
         public void Trigger(int hand, bool pressed, float x, float y, float z, double eventTime, double songSeconds,
             float radius, float sensitivity)
         {
-            if (Session == null || ModeFor(hand) == TapMode.Hit || held[hand] == pressed) return;
+            if (Paused || Session == null || ModeFor(hand) == TapMode.Hit || held[hand] == pressed) return;
             held[hand] = pressed;
             if (!pressed) contacts[hand] = -1;
             if (ModeFor(hand) == TapMode.Trigger)
@@ -77,7 +126,7 @@ namespace WashingVR.Gameplay
         public void Motion(int hand, float x, float y, float z, double eventTime, double songSeconds,
             float radius, float sensitivity)
         {
-            if (Session == null) return;
+            if (Paused || Session == null) return;
             if (ModeFor(hand) == TapMode.Trigger)
             {
                 if (!held[hand]) return;
@@ -109,7 +158,9 @@ namespace WashingVR.Gameplay
 
         public void Pointer(float x, float y, bool down, double time)
         {
-            if (Session == null) return;
+            if (Paused || Session == null) return;
+            if (!down) suppressPointer = false;
+            if (suppressPointer) return;
             bool pressed = down && !mouseDown;
             mouseDown = down;
             if (!down) { contacts[2] = -1; return; }
@@ -122,7 +173,7 @@ namespace WashingVR.Gameplay
 
         void Queue(int zone, double time, int hand)
         {
-            if (Session == null || Session.InCountIn(time)) return;
+            if (Paused || Session == null || Session.InCountIn(time)) return;
             // Interpolation can reverse delivery order between controllers.
             int index = pending.Count;
             while (index > 0 && pending[index - 1].time > time) --index;
@@ -133,7 +184,7 @@ namespace WashingVR.Gameplay
 
         public void Advance(double calibrated)
         {
-            if (Session == null) return;
+            if (Paused || Session == null) return;
             int consumed = 0;
             // Hold one typical sample interval for the other hand. Expiry
             // trails the longest valid swept contact by the full 80 ms.

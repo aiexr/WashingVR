@@ -18,6 +18,53 @@ namespace WashingVR.Tests
         void Click(bool down, double time, int hand = 0) =>
             input.Trigger(hand, down, .115f, .277f, -.43f, 10 + time, time, .3f, 1);
 
+        [TestCase(TapMode.Hit, false)]
+        [TestCase(TapMode.Trigger, false)]
+        [TestCase(TapMode.TriggerAndHit, false)]
+        [TestCase(TapMode.Trigger, true)]
+        public void ReestablishContactAfterPauseWithoutHittingAnotherHead(TapMode mode, bool finger)
+        {
+            var game = new TapSession(new[] { new TapNote(0, 1, NoteKind.Hold, .2), new TapNote(0, 1.1) }, .045, .11);
+            input.Reset(game, mode);
+            input.SetFingertip(0, finger);
+            Move(22.5f, -.05f, .96);
+            Click(true, 1);
+            Move(22.5f, 0, 1);
+            input.Advance(1.05);
+            Assert.IsTrue(game.Started(0));
+            input.Pause();
+            Click(true, 1.1);
+            Move(22.5f, -.05f, 1.08);
+            Move(22.5f, 0, 1.1);
+            input.Advance(40);
+            input.Resume(false);
+            float z = !finger && mode == TapMode.Trigger ? -.43f : 0;
+            input.RestoreHand(0, finger, !finger, .115f, .277f, z, 50, .3f, 1, 1.05);
+            input.Motion(0, .115f, .277f, z, 50.01, 1.06, .3f, 1);
+            input.Advance(1.1);
+            input.Advance(1.15);
+            input.Advance(1.2);
+            Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(1));
+        }
+
+        [Test]
+        public void ResumeClickCannotHitATouchNote()
+        {
+            var game = new TapSession(new[] { new TapNote(24, 1, NoteKind.Touch) }, .045, .11);
+            input.Reset(game);
+            input.Pause();
+            input.Pointer(0, 0, true, 1);
+            input.Resume(true);
+            input.Pointer(0, 0, true, 1);
+            input.Advance(1.02);
+            Assert.AreEqual(0, game.Score);
+            input.Pointer(0, 0, false, 1.02);
+            input.Pointer(0, 0, true, 1.03);
+            input.Advance(1.05);
+            Assert.AreEqual(1000000, game.Score);
+        }
+
         [TestCase(TapMode.Trigger)]
         [TestCase(TapMode.Hit)]
         public void UnevenIntervalsGiveSignedEndpointVelocities(TapMode mode)

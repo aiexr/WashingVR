@@ -29,7 +29,7 @@ Use Windows x64 and the Mono backend. Build to `Builds/Windows/WashingVR.exe`. C
 
 Use a controller trigger or mouse click to choose a record or press a button. On a keyboard, **Tab** changes focus, **Enter** selects, and **Esc** goes back. **F1** opens the tutorial and **F2** opens Controls. Select an action and press its new key or controller button. Choosing a button that's already in use swaps the two actions. Changes persist per device. The physical trigger still selects menu buttons.
 
-Open **Controls → Note speed** to try a pair of notes at the current speed. **Faster** shortens the approach by 0.05 seconds and **Slower** adds 0.05 seconds. The range is 0.45–2.40 seconds. **Default** restores 1.25 seconds. In song select, the right stick also adjusts approach time. Push up for faster notes or down for slower ones. Playback speed and scoring windows stay the same.
+Open **Controls → Note speed** to preview and set the global speed. **Faster** shortens the approach by 0.05 seconds and **Slower** adds 0.05 seconds. The range is 0.45–2.40 seconds. **Default** restores 1.25 seconds. In song select, the right stick also adjusts approach time. Push up for faster notes or down for slower ones. Playback speed and scoring windows stay the same.
 
 **Pulse** and **Redline** use the eight white dots. **Drift** adds touches, holds, sliders and breaks.
 
@@ -43,6 +43,19 @@ Open **Controls → Note speed** to try a pair of notes at the current speed. **
 On desktop use the mouse for gestures and the number keys for a second dot. Two simultaneous traces require two tracked hands or controllers.
 
 Choose **Details** after a song to see timing by note type. Critical and Perfect both earn full points. Great and Good earn 60%. A miss breaks the chain. Fast and Late count successful hits outside the critical window. Lost shows the percentage points each row cost you. **Next** returns to song select.
+
+## Pause and note speed
+
+Press **Menu** on the left Quest controller or **Esc** during play or practice. The song and score freeze while two preview notes keep moving. Use **Slower** or **Faster**, move the left stick sideways, or press the left and right arrow keys.
+
+- **Save for song** remembers the speed for this chart, including practice runs.
+- **Save as default** applies it to this song and every song without a custom speed.
+- **Use default** removes this song’s custom speed. It appears when the song has one.
+- **Cancel** discards the edit and returns to the pause menu.
+
+Saving resumes playback. Press **Menu** or **Esc** again to resume without saving. You have one second to put your hands back on any holds or slides. **Retry** restarts the run and **Songs** returns to song select.
+
+![Pause menu with a note speed preview and both save options](pause.png)
 
 ## Practice
 

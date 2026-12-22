@@ -13,7 +13,7 @@ namespace WashingVR.UI
     // rectangles drive the labels, drawn faces and pointer hit tests.
     public sealed partial class OrbitHud
     {
-        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Playing, Results, Details }
+        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Playing, Paused, Results, Details }
         readonly List<Text> lines = new List<Text>();
         readonly List<(int x, int y, int width, int height, bool primary, bool sleeve, Action select)> buttons =
             new List<(int, int, int, int, bool, bool, Action)>();
@@ -24,7 +24,7 @@ namespace WashingVR.UI
         string error;
         int previousBest;
         int line, focus, slot;
-        float timeout, pageOpened;
+        float timeout, pageOpened, previewStart;
         bool revealing;
         string actionName;
 
@@ -73,7 +73,7 @@ namespace WashingVR.UI
             }
             if (next != page || lines.Count == 0)
             {
-                pageOpened = Time.unscaledTime;
+                pageOpened = previewStart = Time.unscaledTime;
                 revealing = true;
                 carousel.Settle();
             }
@@ -86,6 +86,9 @@ namespace WashingVR.UI
             {
                 case Page.Lobby:
                     SongSelect();
+                    break;
+                case Page.Paused:
+                    PausePage();
                     break;
                 case Page.Practice:
                     PracticePage();
@@ -119,7 +122,7 @@ namespace WashingVR.UI
                     EditPage();
                     break;
                 case Page.Approach:
-                    Label("Note speed", 0, 80, 64, Pearl);
+                    Label("Global note speed", 0, 80, 64, Pearl);
                     Label(approach.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s", 0, -34, 62, Gold);
                     Button("Slower", -260, -34, 222, () => SetApproach(approach + .05f));
                     Button("Faster", 260, -34, 222, () => SetApproach(approach - .05f));
@@ -203,8 +206,9 @@ namespace WashingVR.UI
             Row(-14, "Lights", xr ? Hands(ControlLayout.HandLights) : Key(ControlLayout.Lights));
             Row(-86, "Reach / height", xr ? "Left stick" : "Arrow keys");
             if (xr) Row(-158, "Size / speed", "Right stick");
-            Button("Done", -127, -286, 216, Back);
-            Button("Edit", 127, -286, 216, Controls);
+            Row(xr ? -230 : -158, "Pause", xr ? "Left Menu" : "Esc");
+            Button("Done", -127, -339, 216, Back);
+            Button("Edit", 127, -339, 216, Controls);
         }
 
         void EditPage()
@@ -242,10 +246,19 @@ namespace WashingVR.UI
             Button("Reset", 244, -333, 172, () => Show(Page.Reset));
         }
 
+        // Keep preview notes in place while their travel time changes.
+        void RetimePreview(float from, float to)
+        {
+            float phase = Mathf.Repeat(Time.unscaledTime - previewStart, from + .26f);
+            previewStart = Time.unscaledTime - (phase < from ? phase * to / from : to + (phase - from));
+        }
+
         public void SetApproach(float seconds)
         {
+            float previousSeconds = approach;
             approach = Math.Clamp(seconds, .45f, 2.4f);
             if (page != Page.Approach) return;
+            RetimePreview(previousSeconds, approach);
             int previous = focus;
             ApproachChanged?.Invoke(approach);
             Show(Page.Approach);
@@ -308,14 +321,15 @@ namespace WashingVR.UI
                 view.Timeline(scale, SeekHalfWidth, SeekY, lastStart > 0 ? (float)(PracticeStart / lastStart) : 0);
             if (page == Page.Results) DrawScorecard(view, scale);
             if (page == Page.Details) DrawTable(view, scale);
-            if (page == Page.Approach)
+            if (page == Page.Approach || Paused)
             {
-                float phase = Mathf.Repeat(Time.unscaledTime - pageOpened, approach + .26f);
+                float seconds = Paused ? draftApproach : approach;
+                float phase = Mathf.Repeat(Time.unscaledTime - previewStart, seconds + .26f);
                 for (int zone = 0; zone <= 7; zone += 7)
                 {
                     view.Target(zone, radius);
-                    if (phase < approach + .08f)
-                        view.Note(zone, radius, Mathf.Min(1, phase / approach), true);
+                    if (phase < seconds + .08f)
+                        view.Note(zone, radius, Mathf.Min(1, phase / seconds), true);
                 }
             }
             if (page == Page.Tutorial)

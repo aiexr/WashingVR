@@ -103,6 +103,19 @@ namespace WashingVR.Gameplay
             return zone;
         }
 
+        // Restore a held trace without sweeping through the pause menu.
+        public void ResumeContact(float x, float y, float z, double time, float radius, float sensitivity)
+        {
+            this = default;
+            if (z < -.012f || z > .075f) return;
+            touching = true;
+            contact = ZoneAt(x, y, radius, sensitivity) + 1;
+            previousTime = time;
+            lastX = x;
+            lastY = y;
+            lastZ = z;
+        }
+
         // A held trigger projects straight onto the ring at any reach.
         public int Project(float x, float y, float z, double time, float radius, float sensitivity)
         {

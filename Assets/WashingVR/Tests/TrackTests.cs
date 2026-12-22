@@ -12,6 +12,49 @@ namespace WashingVR.Tests
     public sealed class TrackTests
     {
         [Test]
+        public void PauseKeepsPracticeTimingScoreAndQueuedHitsButIgnoresMenuInput()
+        {
+            var run = new PulsePlayback(new[] { new TapNote(0, 4), new TapNote(1, 5), new TapNote(2, 5) }, 8, false);
+            run.Begin(.045, .11, 0, start: 3, speed: .5f);
+            var input = run.Input;
+            input.PreviewTap(0, 2);
+            run.Advance(2.1);
+            input.PreviewTap(1, 4);
+            input.Pause();
+            input.PreviewTap(2, 4);
+            Assert.IsNull(run.Advance(60));
+            Assert.IsFalse(run.Playing);
+            Assert.IsTrue(run.Active);
+            Assert.AreEqual(1, input.Session.Combo);
+            input.Resume(false);
+            run.Advance(4.02);
+            Assert.AreEqual(2, input.Session.Combo);
+            Assert.AreEqual(Judgment.Pending, input.Session.GetJudgment(2));
+            Assert.AreEqual(5, run.SongPosition(4));
+            input.PreviewTap(2, 4.03);
+            Assert.AreEqual(1000000, run.Advance(10).Score);
+        }
+
+        [Test]
+        public void PausedRunCanRetryOrExitWithoutAResult()
+        {
+            var run = new PulsePlayback(new[] { new TapNote(0, 2) }, 4, true);
+            run.Begin(.045, .11, 0);
+            run.Advance(.3);
+            run.Input.Pause();
+            Assert.IsNull(run.Advance(60));
+            Assert.AreEqual(4, run.BeatsLeft);
+            run.Begin(.045, .11, 0);
+            Assert.IsTrue(run.Playing);
+            Assert.AreEqual(0, run.BeatsLeft);
+            run.Input.Pause();
+            run.Stop();
+            Assert.IsFalse(run.Input.Paused);
+            Assert.IsFalse(run.Active);
+            Assert.IsNull(run.Advance(60));
+        }
+
+        [Test]
         public void CarouselRetargetsWithoutJumpingAcrossLibraryEnds()
         {
             var records = new RecordCarousel(3);

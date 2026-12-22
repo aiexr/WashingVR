@@ -14,6 +14,7 @@ namespace WashingVR.XR
         event Action<bool, Vector3, double> TriggerChanged;
         bool Tracked { get; }
         bool Fingertip { get; }
+        bool TapHeld { get; }
         void Poll();
         Vector3 Position { get; }
         void BindTap(string path);
@@ -30,6 +31,7 @@ namespace WashingVR.XR
         public event Action<bool, Vector3, double> TriggerChanged;
         public Vector3 Position { get; private set; }
         public bool Fingertip { get; private set; }
+        public bool TapHeld => !Fingertip && trigger.IsPressed();
         public bool Tracked => Fingertip || ControllerTracked;
         bool ControllerTracked
         {

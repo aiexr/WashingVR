@@ -124,6 +124,7 @@ namespace WashingVR.UI
                 value.text = points;
                 detail.text = session.Combo + " chain";
             }
+            if (!changed) return;
             switch (session.LastJudgment)
             {
                 case Judgment.Perfect: judgment.text = "PERFECT"; break;

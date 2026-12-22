@@ -10,11 +10,12 @@ namespace WashingVR.XR
     public sealed class PlayerControls : IDisposable
     {
         readonly InputActionMap map = new InputActionMap("WashingVR");
-        readonly InputAction start, center, leftStick, rightStick, lights, mode;
+        readonly InputAction start, pause, center, leftStick, rightStick, lights, mode;
         readonly InputAction[] keyboard = new InputAction[12];
         public ControlLayout Layout { get; } = new ControlLayout();
         const string Preferences = "WashingVR.bindings.v1.";
         public bool Start => start.WasPressedThisFrame();
+        public bool Pause => pause.WasPressedThisFrame();
         public bool Center => center.WasPressedThisFrame();
         public bool NextMode => mode.WasPressedThisFrame();
         public bool ToggleLights => lights.WasPressedThisFrame();
@@ -32,6 +33,8 @@ namespace WashingVR.XR
             foreach (ControlDevice device in Enum.GetValues(typeof(ControlDevice)))
                 Layout.Restore(device, PlayerPrefs.GetString(Preferences + device));
 
+            pause = map.AddAction("Pause", InputActionType.Button, "<XRController>{LeftHand}/menuButton");
+            pause.AddBinding("<Keyboard>/escape");
             start = keyboard[ControlLayout.Play] = map.AddAction("Start", InputActionType.Button);
             center = keyboard[ControlLayout.Center] = map.AddAction("Center", InputActionType.Button);
             mode = keyboard[ControlLayout.Mode] = map.AddAction("Mode", InputActionType.Button);

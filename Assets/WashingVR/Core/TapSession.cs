@@ -87,6 +87,7 @@ namespace WashingVR.Core
         public Judgment GetJudgment(int index) => results[index];
         public bool IsPaired(int index) => paired[index];
 
+        public bool Tracing(int hand) => traces[hand].Index >= 0;
         public bool Started(int index) => starts[index] != long.MinValue;
         public double StartTime(int index) => Started(index) ? starts[index] / 1000000.0 : notes[index].Seconds;
 
