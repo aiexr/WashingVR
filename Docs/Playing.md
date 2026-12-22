@@ -6,14 +6,13 @@ Start with the [Unity project](../README.md#play-from-source). The included scen
 
 Install Android Build Support with the SDK, NDK and OpenJDK for the project's editor version. Select Android, ARM64, IL2CPP and Vulkan. Under Android OpenXR, check **Meta Quest Support** and **Hand Tracking Subsystem**. Turn off **Build App Bundle** and **Split Application Binary** for a single APK. Build to `Builds/WashingVR.apk`.
 
-For a local test, [enable developer mode](https://developers.meta.com/vr/documentation/android-apps/enable-developer-mode/), connect by USB and accept the headset's debugging prompt. With [Android platform tools](https://developer.android.com/tools/releases/platform-tools) on your path, run these commands from the repository root.
+For a local test, [enable developer mode](https://developers.meta.com/vr/documentation/android-apps/enable-developer-mode/), connect one Quest by USB and accept the headset's debugging prompt. Put `adb` from [Android platform tools](https://developer.android.com/tools/releases/platform-tools) and `aapt` from Android SDK Build Tools on your path. Run this from the repository root for both first installs and updates.
 
 ```sh
-adb devices
-adb install -r Builds/WashingVR.apk
+python3 Tools/install_quest.py
 ```
 
-Check that one authorized headset appears as `device` before installing. Open WashingVR from **Unknown Sources** in the headset's app library. An update requires a compatible signing key. Back up local imports and settings before uninstalling a differently signed build.
+Open WashingVR from **Unknown Sources** in the headset's app library. The installer checks the package ID and updates in place with `adb install -r`. Keep the same signing key and package ID (`dev.washingvr.rhythm`) across builds. If Android rejects an update, rebuild with the original key and an equal or higher version code. Uninstalling or clearing app data can erase scores and imported songs.
 
 ### Hand tracking (experimental)
 
