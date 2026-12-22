@@ -37,7 +37,9 @@ namespace WashingVR.UI
         {
             Button("Start", 0, -283, 230, Play, true, 100);
             Label("Practice", 0, 397, 68, Pearl);
-            Label(Name(Track, 18), 0, 313, 40, Paper);
+            string title = Name(Track, 18);
+            if (songs[carousel.Selected].Charts.Length > 1) title += "   /   " + SelectedLevel();
+            Label(title, 0, 313, 40, Paper, 736);
             Label("Start at   " + Timestamp(PracticeStart), 0, 211, 48, Aqua);
             Button("-1s", -304, 211, 138, () => Nudge(-1, 0), height: 74);
             Button("+1s", 304, 211, 138, () => Nudge(1, 0), height: 74);

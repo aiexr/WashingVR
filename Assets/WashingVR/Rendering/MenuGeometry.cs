@@ -33,6 +33,36 @@ namespace WashingVR.Rendering
             Quad(a + top, a + bottom, b + top, b + bottom, color);
         }
 
+        public void FolderIcon(float scale, int x, int y, bool selected)
+        {
+            Vector3 P(int u, int v) => new Vector3((x + u) * scale, (y + v) * scale, 0);
+            Quad(P(-31, 22), P(-31, -23), P(-6, 22), P(8, -23), Ink);
+            Quad(P(-31, 14), P(-31, -23), P(28, 14), P(28, -23), Ink);
+            Quad(P(-26, 8), P(-31, -23), P(34, 8), P(28, -23), Ink);
+            Quad(P(-22, 4), P(-26, -18), P(28, 4), P(24, -18), selected ? Aqua : Gold);
+        }
+
+        public void DropArrow(float scale, int x, int y)
+        {
+            Vector3 P(int u, int v) => new Vector3((x + u) * scale, (y + v) * scale, 0);
+            Stroke(P(-16, 8), P(3, -11), 5 * scale, Ink);
+            Stroke(P(-3, -11), P(16, 8), 5 * scale, Ink);
+        }
+
+        public void Heart(float scale, int x, int y, bool saved, float size)
+        {
+            var center = new Vector3(x * scale, y * scale, 0);
+            void Fill(float unit, Color32 color)
+            {
+                Vector3 P(float u, float v) => center + new Vector3(u * unit, v * unit, 0);
+                Arc(P(-13, 9), 17 * unit, 17 * unit, 0, 360, 28, color);
+                Arc(P(13, 9), 17 * unit, 17 * unit, 0, 360, 28, color);
+                Quad(P(0, 16), P(-25, -3), P(25, -3), P(0, -29), color);
+            }
+            Fill(scale * size, saved ? Vermilion : Ink);
+            if (!saved) Fill(scale * size * .70f, Pearl);
+        }
+
         // Each track gets a vinyl sleeve made from the same arcs as the board.
         public void Sleeve(float scale, float x, float y, float size, int index, int bpm, bool focus, float emphasis, float turn = 0)
         {

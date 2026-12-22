@@ -9,10 +9,14 @@ using WashingVR.ChartImport;
 namespace WashingVR.Quest;
 
 // Keep paths and difficulty slots only. All difficulties share the original audio.
-sealed class LibraryTrack(string title, string chart, string audio, int slot, string difficulty)
-    : SongEntry(title,0,Path.GetDirectoryName(chart))
+sealed class LibraryTrack(string title, string chart, string audio, int slot, string difficulty,
+    string songId, string collection)
+    : SongEntry(title,0,Path.GetDirectoryName(chart),songId,collection,slot == 0 ? Path.GetFileName(chart) : slot.ToString())
 {
-    public override string Description => difficulty.Length > 18 ? difficulty[..17] + "…" : difficulty;
+    public override string Description => Slot > 0 && difficulty.Length > 0
+        ? "Chart " + Slot + "   " + DifficultyLabel : DifficultyLabel;
+    public override string DifficultyLabel => Slot == 0 ? difficulty :
+        difficulty.Length > 0 ? "Lv. " + difficulty : "Chart " + Slot;
     public readonly string Chart = chart;
     public readonly int Slot = slot;
 
@@ -74,6 +78,16 @@ sealed class SongLibrary(string root)
         throw new InvalidDataException("Missing track.");
     }
 
+    static string AstroFolder(string relative)
+    {
+        // Skip the copy's wrapper directories and the level's own folder.
+        string[] parts = relative.Split('/');
+        int start = 0;
+        while (start < parts.Length-1 && parts[start].ToLowerInvariant() is "astrodx" or "files" or "levels" or "songs")
+            ++start;
+        return start == parts.Length-1 ? "AstroDX" : "AstroDX/" + string.Join("/",parts,start,parts.Length-start-1);
+    }
+
     void AddLevel(List<LibraryTrack> tracks, string path, CancellationToken stop)
     {
         string folder = Path.GetDirectoryName(path);
@@ -82,13 +96,16 @@ sealed class SongLibrary(string root)
         if (path.EndsWith(".osu",StringComparison.OrdinalIgnoreCase))
         {
             var map = new OsuMap(text);
-            tracks.Add(new LibraryTrack(Title(map.Title),path,audio,0,Title(map.Difficulty)));
+            tracks.Add(new LibraryTrack(Title(map.Title),path,audio,0,Title(map.Difficulty),
+                "Converted/" + Path.GetRelativePath(Converted,folder),"Converted"));
             return;
         }
 
         var fields = AstroLevel.Fields(text);
         string title = Title(fields.GetValueOrDefault("title",""));
         if (title.Length == 0) title = Path.GetFileName(folder);
+        string relative = Path.GetRelativePath(Songs,folder);
+        string collection = AstroFolder(relative);
         bool found = false;
         foreach (var (slot,body) in AstroLevel.Difficulties(fields))
         {
@@ -99,8 +116,7 @@ sealed class SongLibrary(string root)
                 // Unsupported patterns in one slot must not hide playable siblings.
                 AstroLevel.ReadChart(body);
                 string level = fields.GetValueOrDefault("lv_"+slot,"");
-                string label = "Chart " + slot + (level.Length > 0 ? "   Lv. " + Title(level) : "");
-                tracks.Add(new LibraryTrack(title,path,audio,slot,label));
+                tracks.Add(new LibraryTrack(title,path,audio,slot,Title(level),"Songs/" + relative,collection));
             }
             catch (Exception e) when (BadFile(e)) { ++Skipped; }
         }

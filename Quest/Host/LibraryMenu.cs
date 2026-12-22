@@ -1,6 +1,4 @@
 using System;
-using WashingVR.ChartImport;
-using WashingVR.Core;
 using WashingVR.Quest;
 using static WashingVR.Rendering.CabinetPalette;
 
@@ -29,21 +27,15 @@ public sealed partial class OrbitHud
         if (result == null) status = "Could not read library";
         else
         {
-            var current = Track;
-            int index = Array.FindIndex(result.Tracks, t => t.Folder == current.Folder && t.Title == current.Title &&
-                (current is not LibraryTrack a || (t is LibraryTrack b && a.Chart == b.Chart && a.Slot == b.Slot)));
-            songs = result.Tracks;
-            carousel = new RecordCarousel(songs.Length);
-            carousel.Browse(Math.Max(index,0),Time.unscaledTime);
-            carousel.Settle();
+            SetLibrary(result.Tracks);
             int count = 0;
-            foreach (var track in songs) if (track.Local) ++count;
+            foreach (var track in result.Tracks) if (track.Local) ++count;
             status = $"{count} local charts   /   {result.Skipped} skipped";
             if (convert)
                 conversion = result.Added+result.Existing+result.Failed == 0 ? "No OSZ files found" :
                     $"{result.Added} added   {result.Existing} existing sets   {result.Failed} skipped";
         }
-        if (LibraryOpen || Browsing) Show(page);
+        if (LibraryOpen || Browsing || ChoosingFolder) Show(page);
     }
 
     void LibraryPage()

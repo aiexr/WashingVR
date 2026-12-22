@@ -95,7 +95,9 @@ Songs/
         track.mp3
 ```
 
-WashingVR scans at launch. If the game is open, choose **Library → Rescan**. Each supported difficulty appears as a [separate record](quest-song-select.png) with its chart number and level. Hold the right stick sideways to scroll. Japanese titles use Noto Sans JP.
+WashingVR scans at launch. If the game is open, choose **Library → Rescan**. Open [All songs](folders.png) to filter by folder. The count includes songs in subfolders. Tap the heart to add or remove the whole song from **Favorites**. Favorites are saved on the device. Moving or renaming a song folder can break the link to its favorite.
+
+Each AstroDX level folder gets [one record](quest-song-select.png). Tap a difficulty under the title or click the left stick for the previous chart and the right stick for the next. Hold the right stick sideways to change songs. WashingVR remembers the last difficulty you chose for each song until you quit. Japanese titles use Noto Sans JP.
 
 **osu!** — Copy `.osz` sets into `Converts`, then choose **Library → Convert OSZ**. The game checks the maps, stores supported charts and their audio under `Converted`, and refreshes song select. Difficulties that use the same track share one audio file. Repeating the conversion skips identical archives. You can keep the originals in `Converts` or move them elsewhere.
 
@@ -131,6 +133,6 @@ For manual imports, create a subfolder named after each song. Add a UTF-8 `chart
 (120){4},1,3/7,5,E
 ```
 
-A pair placed directly in `Import` appears as **Local**. Restart the player after changing files. Select a song and press **Play** to load it. If a pair fails validation, choose another record.
+A pair placed directly in `Import` appears as **Local**. You can also organize songs into subfolders. Sibling folders named `Title [Easy]` and `Title [Hard]` appear as one record with two difficulties. On a keyboard, use `[` and `]` to switch charts. Restart the player after changing files. Select a song and press **Play** to load it. If a pair fails validation, choose another record.
 
 In the Unity scene Inspector, **Play Settings** controls sensitivity, horizontal offset, timing windows and latency. Positive latency subtracts milliseconds from input time. Saved placement settings override Inspector defaults. Approach speed changes the visual lead time.

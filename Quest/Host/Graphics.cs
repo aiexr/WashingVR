@@ -123,9 +123,17 @@ namespace WashingVR.UI
         // Index the font on the library worker before making any non-ASCII titles selectable.
         internal void PrepareTitles(SongEntry[] entries)
         {
+            static bool NeedsFont(string text)
+            {
+                foreach (char c in text) if (c >= 128) return true;
+                return false;
+            }
             foreach (var entry in entries)
-                foreach (char c in entry.Title)
-                    if (c >= 128) { glyphs.Open(); return; }
+                if (NeedsFont(entry.Title) || NeedsFont(entry.Description) || NeedsFont(entry.Collection))
+                {
+                    glyphs.Open();
+                    return;
+                }
         }
 
         internal void DrawLabels(List<Vertex> vertices, List<int> indices)

@@ -17,7 +17,7 @@ namespace WashingVR.UI
     // rectangles drive the labels, drawn faces and pointer hit tests.
     public sealed partial class OrbitHud
     {
-        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Playing, Paused, Results, Details, Library, Loading }
+        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Playing, Paused, Results, Details, Library, Loading, Folders }
         readonly List<Text> lines = new List<Text>();
         readonly List<(int x, int y, int width, int height, bool primary, bool sleeve, Action select)> buttons =
             new List<(int, int, int, int, bool, bool, Action)>();
@@ -50,13 +50,18 @@ namespace WashingVR.UI
             if (page == Page.Controls || page == Page.Lobby) Show(page);
         }
 
-        void Label(string caption, int x, int y, int size, Color color)
+        void Label(string caption, int x, int y, int size, Color color, int width = 1400)
         {
             if (line == lines.Count) lines.Add(Line("Menu", y, size, color));
             var text = lines[line++];
             text.rectTransform.anchoredPosition = new Vector2(x, y);
             text.font = size >= 36 ? display : labels;
-            text.rectTransform.sizeDelta = new Vector2(1400, Math.Max(120, size * 2));
+            text.rectTransform.sizeDelta = new Vector2(width, Math.Max(120, size * 2));
+#if !WASHING_QUEST
+            text.resizeTextForBestFit = width < 1400;
+            text.resizeTextMinSize = 16;
+            text.resizeTextMaxSize = size;
+#endif
             text.fontSize = size;
             text.color = color;
             text.text = caption;
@@ -84,10 +89,14 @@ namespace WashingVR.UI
             page = next;
             foreach (var text in lines) text.text = "";
             buttons.Clear();
+            selectedButton = -1;
             line = 0;
             focus = -1;
             switch (page)
             {
+                case Page.Folders:
+                    FolderPage();
+                    break;
                 case Page.Lobby:
                     SongSelect();
                     break;
@@ -356,8 +365,10 @@ namespace WashingVR.UI
             {
                 var b = buttons[i];
                 if (b.sleeve) continue; // Record sleeves have their own focus border.
-                view.MenuButton(scale, b.x, b.y, b.width, b.height, b.primary, i == focus);
+                view.MenuButton(scale, b.x, b.y, b.width, b.height, b.primary, i == focus, i == selectedButton);
             }
+            if (page == Page.Lobby) DrawRecordButtons(view, scale);
+            if (page == Page.Folders) DrawFolders(view, scale);
             if (reveal < 1) view.Dim(CabinetSize.MenuRadius, 1 - reveal);
         }
     }

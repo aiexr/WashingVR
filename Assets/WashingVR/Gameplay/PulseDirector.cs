@@ -492,6 +492,8 @@ namespace WashingVR.Gameplay
                     if (keyboard.downArrowKey.wasPressedThisFrame) hud.Nudge(0, -5);
                     if (keyboard.upArrowKey.wasPressedThisFrame) hud.Nudge(0, 5);
                 }
+                if (hud.Browsing && keyboard.leftBracketKey.wasPressedThisFrame) { hud.ChangeDifficulty(-1); return true; }
+                if (hud.Browsing && keyboard.rightBracketKey.wasPressedThisFrame) { hud.ChangeDifficulty(1); return true; }
                 if (hud.Browsing && keyboard.pageUpKey.wasPressedThisFrame) { hud.Browse(-1); return true; }
                 if (hud.Browsing && keyboard.pageDownKey.wasPressedThisFrame) { hud.Browse(1); return true; }
                 if (!hud.Paused && keyboard.f1Key.wasPressedThisFrame) { hud.Tutorial(); return true; }

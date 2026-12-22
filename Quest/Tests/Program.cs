@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -89,11 +90,12 @@ namespace WashingVR.Quest
         public static bool Playing;
         public static byte[] Asset(string name) => File.ReadAllBytes("Quest/build/assets/"+name);
         public static int GlyphCount;
+        static readonly Dictionary<int,byte[]> glyphs = new();
         public static void Glyph(int slot, byte[] pixels)
         {
             if (pixels.Length != 96*96 || pixels.Max()==0) throw new Exception("Blank title glyph");
             ++GlyphCount;
-            if (output!=null) File.WriteAllBytes(Path.Join(output,"glyph"+slot+".bin"),pixels);
+            if (output!=null) glyphs[slot]=(byte[])pixels.Clone();
         }
         public static byte[] Font(string name) => Asset(name+".bin")[..96];
         public static void Center() {}
@@ -127,6 +129,9 @@ namespace WashingVR.Quest
         public static void Capture(string name)
         {
             if (output==null) return;
+            // Atlas slots can be reused after a restart or when browsing a large library.
+            foreach (var (slot,pixels) in glyphs)
+                File.WriteAllBytes(Path.Join(output,name+"-glyph"+slot+".bin"),pixels);
             foreach (var suffix in new[]{".v",".i"})
                 File.Copy(Path.Join(output,"2"+suffix),Path.Join(output,name+suffix),true);
         }

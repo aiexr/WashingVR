@@ -146,7 +146,7 @@ namespace WashingVR.Rendering
         }
 
         // Menu faces share the playfield mesh and sit just behind the HUD text.
-        public void MenuButton(float scale, int x, int y, int width, int height, bool primary, bool focused)
+        public void MenuButton(float scale, int x, int y, int width, int height, bool primary, bool focused, bool selected = false)
         {
             float r = 14 * scale;
             float dx = width * scale / 2 - r, dy = height * scale / 2 - r;
@@ -169,7 +169,7 @@ namespace WashingVR.Rendering
             }
             if (focused) Face(r + 6 * scale, -3, Aqua);
             Face(r, -6, primary ? Tint(0xa12d23) : Tint(0x92978e));
-            Face(r, 0, primary ? Vermilion : Pearl);
+            Face(r, 0, primary ? Vermilion : selected ? Gold : Pearl);
         }
 
         public void Note(int zone, float r, float progress, bool paired = false)

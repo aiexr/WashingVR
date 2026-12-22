@@ -89,7 +89,7 @@ public sealed partial class PulseDirector
     void UpdateLibrary()
     {
         // Never replace the selection during practice, a run or its scorecard.
-        if (scan?.IsCompleted == true && (hud.Browsing || hud.LibraryOpen))
+        if (scan?.IsCompleted == true && (hud.Browsing || hud.LibraryOpen || hud.ChoosingFolder))
         {
             if (scan.IsFaulted) Console.Error.WriteLine(scan.Exception.GetBaseException().GetType().Name);
             hud.Refresh(scan.IsCompletedSuccessfully ? scan.Result : null,converting);
@@ -111,6 +111,11 @@ public sealed partial class PulseDirector
             }
         }
 
+        if (hud.Browsing && (hands[0].Pressed(64) || hands[1].Pressed(64)))
+        {
+            hud.ChangeDifficulty(hands[0].Pressed(64) ? -1 : 1);
+            return;
+        }
         float axis = hands[1].Stick.x;
         int step = hud.Browsing && Math.Abs(axis) > .65f ? Math.Sign(axis) : 0;
         if (step != 0 && (step != direction || Time.unscaledTime >= repeatAt))

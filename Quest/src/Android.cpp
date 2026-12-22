@@ -53,7 +53,7 @@ struct Controls
 {
     XrActionSet set{};
     XrAction posture[2]{}, trigger[2]{}, grip[2]{}, primary[2]{}, secondary[2]{},
-             x[2]{}, y[2]{}, haptic[2]{}, menu{};
+             x[2]{}, y[2]{}, stickClick[2]{}, haptic[2]{}, menu{};
     XrSpace hands[2]{};
     XrHandTrackerEXT tracker[2]{};
     PFN_xrLocateHandJointsEXT locate{};
@@ -103,6 +103,7 @@ struct Controls
             secondary[h] = bind(h,"secondary",h ? "b/click" : "y/click",XR_ACTION_TYPE_BOOLEAN_INPUT);
             x[h] = bind(h,"horizontal","thumbstick/x",XR_ACTION_TYPE_FLOAT_INPUT);
             y[h] = bind(h,"vertical","thumbstick/y",XR_ACTION_TYPE_FLOAT_INPUT);
+            stickClick[h] = bind(h,"difficulty","thumbstick/click",XR_ACTION_TYPE_BOOLEAN_INPUT);
             trigger[h] = bind(h,"trigger","trigger/value",XR_ACTION_TYPE_FLOAT_INPUT);
             posture[h] = bind(h,"pose","grip/pose",XR_ACTION_TYPE_POSE_INPUT);
         }
@@ -162,7 +163,7 @@ struct Controls
                 p=location.pose.position;
                 auto down=[&](float value,int mask) { return value >= (held[h]&mask ? .35f : .65f); };
                 held[h]=(down(analog(trigger[h]),1)?1:0) | (down(analog(grip[h]),2)?2:0)
-                       | (button(primary[h])?4:0) | (button(secondary[h])?8:0);
+                       | (button(primary[h])?4:0) | (button(secondary[h])?8:0) | (button(stickClick[h])?64:0);
                 hand.flags=16|held[h];
                 hand.x=analog(x[h]);
                 hand.y=analog(y[h]);

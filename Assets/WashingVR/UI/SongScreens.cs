@@ -22,29 +22,39 @@ namespace WashingVR.UI
             return name.Length <= limit ? name : name.Substring(0, limit - 5) + "…" + name.Substring(name.Length - 4);
         }
 
-        int titleLine, infoLine, leftLine, rightLine;
+        int titleLine, infoLine, leftLine, rightLine, countLine;
         int firstSleeve, displayed;
 
         public void Browse(int step)
         {
+            if (songs.Length < 2) return;
+            bool hadChoices = songs[carousel.Selected].Charts.Length > 1;
             carousel.Browse(step, Time.unscaledTime);
             if (error != null) displayed = -1;
             error = null;
             focus = -1;
-            if (!Browsing) Show(Page.Lobby);
+            if (!Browsing || hadChoices || songs[carousel.Selected].Charts.Length > 1) Show(Page.Lobby);
         }
 
-        string Info(SongEntry track, int index) =>
-            (track.Local ? track.Description : track.Bpm + " BPM") + "     /     " + (index + 1) + " of " + songs.Length;
+        static int TitleY(bool choices, string info) => !choices ? -86 : string.IsNullOrEmpty(info) ? -75 : -54;
+
+        string SelectedLevel()
+        {
+            var record = songs[carousel.Selected];
+            return record.Charts.Length > 1 ? record.TabName(record.Difficulty) : record.Info();
+        }
 
         void SongSelect()
         {
-            Label("Song Select", 0, 400, 68, Pearl);
+            countLine = line;
+            Label((carousel.Selected + 1) + " / " + songs.Length, 0, 515, 34, Paper);
             displayed = carousel.Selected;
             titleLine = line;
-            Label(Name(Track, 16), 0, -86, Track.Local ? 40 : 70, Pearl);
+            bool choices = songs[displayed].Charts.Length > 1;
+            string info = error ?? songs[displayed].Info();
+            Label(Name(Track, 16), 0, TitleY(choices, info), Track.Local ? 48 : 70, Pearl);
             infoLine = line;
-            Label(error ?? Info(Track, displayed), 0, -159, 34, error == null ? Aqua : Coral);
+            Label(info, 0, choices ? -106 : -168, choices ? 30 : 36, error == null ? Aqua : Coral, 640);
             Button("Play", 0, -295, 218, Play, true, 106);
 #if WASHING_QUEST
             Button("Practice", -132, -410, 244, OpenPractice);
@@ -54,27 +64,30 @@ namespace WashingVR.UI
 #endif
             Button("Tutorial", -248, -295, 222, Tutorial);
             Button("Controls", 248, -295, 222, Controls);
+            RecordButtons();
             firstSleeve = buttons.Count;
             for (int i = -1; i <= 1; i++)
             {
+                if (songs.Length == 1 && i != 0) continue;
                 int side = i;
                 var pose = RecordCarousel.Pose(side);
                 buttons.Add(((int)pose.x, (int)pose.y, (int)pose.size, (int)pose.size, false, true,
                     side == 0 ? Play : () => Browse(side)));
             }
+            if (songs.Length == 1) return;
             for (int side = -1; side <= 1; side += 2)
             {
                 int step = side;
                 if (side < 0) leftLine = line;
                 else rightLine = line;
-                Label(Name(songs[carousel.Index(side)], 9), side * 334, -8, 30, Pearl);
+                Label(Name(songs[carousel.Index(side)].Track, 9), side * 334, -8, 30, Pearl);
                 Button(side < 0 ? "<" : ">", side * 501, 145, 86, () => Browse(step), height: 80);
             }
         }
 
         bool SleeveHit(int button, float x, float y)
         {
-            int side = button - firstSleeve - 1;
+            int side = songs.Length == 1 ? 0 : button - firstSleeve - 1;
             float offset = carousel.Offset(Time.unscaledTime);
             // A second tap on the same side must never launch the incoming track.
             if (side == 0 && Math.Abs(offset) > .08f) return false;
@@ -85,6 +98,11 @@ namespace WashingVR.UI
         void DrawSelection(OrbitView view, float scale, float reveal)
         {
             float offset = carousel.Offset(Time.unscaledTime);
+            if (songs.Length == 1)
+            {
+                view.Sleeve(scale, 0, 145, 316, songs[0].Cover, Track.Bpm, focus == firstSleeve, 1);
+                return;
+            }
             int left = (int)Math.Floor(-offset) - 1;
             for (int side = left; side < left + 4; ++side)
             {
@@ -93,7 +111,7 @@ namespace WashingVR.UI
                 if (pose.size <= 0) continue;
                 int index = carousel.Index(side);
                 bool focused = Math.Abs(side) <= 1 && focus == firstSleeve + side + 1;
-                view.Sleeve(scale, pose.x, pose.y, pose.size, index, songs[index].Bpm,
+                view.Sleeve(scale, pose.x, pose.y, pose.size, songs[index].Cover, songs[index].Track.Bpm,
                     focused, pose.emphasis, slot * 48);
             }
             // Keep captions with the nearest record until it moves out of focus.
@@ -102,18 +120,20 @@ namespace WashingVR.UI
             if (current != displayed)
             {
                 displayed = current;
-                var track = songs[current];
+                var track = songs[current].Track;
+                lines[countLine].text = (current + 1) + " / " + songs.Length;
                 lines[titleLine].text = Name(track, 16);
-                lines[titleLine].fontSize = track.Local ? 40 : 70;
-                lines[infoLine].text = Info(track, current);
+                lines[titleLine].fontSize = track.Local ? 48 : 70;
+                lines[infoLine].text = songs[current].Info();
                 lines[infoLine].color = Aqua;
-                lines[leftLine].text = Name(songs[carousel.Index(nearest - 1)], 9);
-                lines[rightLine].text = Name(songs[carousel.Index(nearest + 1)], 9);
+                lines[leftLine].text = Name(songs[carousel.Index(nearest - 1)].Track, 9);
+                lines[rightLine].text = Name(songs[carousel.Index(nearest + 1)].Track, 9);
             }
             float shift = offset + nearest;
             float fade = 1 - Math.Abs(shift) * 2;
-            lines[titleLine].rectTransform.anchoredPosition = new Vector2(110 * shift, -86);
-            lines[infoLine].rectTransform.anchoredPosition = new Vector2(60 * shift, -159);
+            bool choices = songs[carousel.Selected].Charts.Length > 1;
+            lines[titleLine].rectTransform.anchoredPosition = new Vector2(110 * shift, TitleY(choices, lines[infoLine].text));
+            lines[infoLine].rectTransform.anchoredPosition = new Vector2(60 * shift, choices ? -106 : -168);
             Opacity(lines[titleLine], reveal * fade);
             Opacity(lines[infoLine], reveal * fade);
             Opacity(lines[leftLine], reveal * fade);
@@ -124,7 +144,7 @@ namespace WashingVR.UI
         {
             Label(Practicing ? "PRACTICE" : "RESULTS", 0, 405, 68, Ink);
             Label(Name(Track, 18), 0, 313, 46, Pearl);
-            Label(Track.Local ? "Local" : Track.Bpm + " BPM", -327, -52, 31, Pearl);
+            Label(SelectedLevel(), -327, -52, 31, Pearl, 244);
             Label(results.Rank, 0, 120, results.Rank.Length == 3 ? 112 : 130, Gold);
             Label(Percent(Math.Floor(results.Score / 100.0) / 100), 0, 14, 36, Pearl);
             void Stat(string title, int count, int y, Color color)
@@ -162,7 +182,7 @@ namespace WashingVR.UI
         {
             view.Band(scale, 405, 642, 90, Pearl);
             view.Band(scale, 67, 958, 340, Ink);
-            view.Sleeve(scale, -327, 105, 210, carousel.Selected, Track.Bpm, false, 1);
+            view.Sleeve(scale, -327, 105, 210, songs[carousel.Selected].Cover, Track.Bpm, false, 1);
             view.Medal(scale, 90, results.Score / 1000000f * Reveal(.52f));
             view.Band(scale, -171, 820, 106, Pearl);
         }

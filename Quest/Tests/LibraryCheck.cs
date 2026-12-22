@@ -48,7 +48,7 @@ public sealed partial class PulseDirector
         var level = Directory.CreateDirectory(Path.Join(library.Songs,"AstroDX","levels","テスト",title)).FullName;
         string chart = Path.Join(level,"maidata.txt");
         string text = $"&title={title}\n&first=0.25\n&lv_1=3+\n&inote_1=(120){{4}}1,2,3,E\n" +
-            "&inote_2=\n&inote_3=(120){4}1b,2,3,E\n&inote_4=(120)1?,E";
+            "&inote_2=\n&lv_3=7\n&inote_3=(120){4}1b,2,3,E\n&inote_4=(120)1?,E";
         File.WriteAllText(chart,text,System.Text.Encoding.UTF8);
         byte[] wav = Platform.Asset("Pulse.wav");
         File.WriteAllBytes(Path.Join(level,"TRACK.WAV"),wav);
@@ -97,14 +97,37 @@ public sealed partial class PulseDirector
         game.WaitForLibrary();
         game.Click(0,-363);
         for (int n=0;n<3;n++) game.Click(501,145);
+        Require(game.hud.Track.Collection=="AstroDX/テスト","Copied wrapper folder is visible");
+        game.Click(245,408);
         game.CaptureMenu("japanese");
         Require(game.hud.Track.Title==title && Platform.GlyphCount>=title.Distinct().Count(),"Missing Japanese glyphs");
+        game.Click(135,-177);
+        Require(game.hud.Track.ChartKey=="3","Difficulty tab");
+        game.Draw(new FrameInput {left=new HandState {flags=16|64}},true);
+        Require(game.hud.Track.ChartKey=="1","Left stick click");
+        game.Draw(new FrameInput {right=new HandState {flags=16|64}},true);
+        Require(game.hud.Track.ChartKey=="3","Right stick click");
+        game.Draw(default,true);
+        game.Click(0,408);
+        game.CaptureMenu("folders");
+        game.Click(0,58);
+        Require(game.hud.Track.Collection=="AstroDX/テスト" && game.hud.Hit(501,145)<0,"Filter by subfolder");
+        game.Click(0,408);
+        game.Click(197,307);
+        game.CaptureMenu("favorites");
+        Require(game.hud.Track.ChartKey=="3" && game.hud.Hit(501,145)<0,"Favorite groups difficulties");
+        game.Click(132,-410);
+        game.Click(0,67);
+        game.WaitForLibrary();
+        game.Click(0,-363);
+        Require(game.hud.Track.ChartKey=="3" && game.hud.Hit(501,145)<0,"Lost filter or difficulty on rescan");
         game.Click(-132,-410);
         game.WaitForLibrary();
         Require(game.hud.ChoosingPractice && Platform.Playing,"Practice preview");
         game.CaptureMenu("jp-practice");
         game.Click(0,-283);
         Require(game.playback.Active && game.loaded.Title==title,"Play from practice");
+        Require(game.playback.Notes[0].Kind==NoteKind.Break,"Practice loaded wrong chart");
         Platform.Seconds=-.5;
         game.Draw(default,true);
         Platform.Capture("jp-play");
@@ -113,6 +136,58 @@ public sealed partial class PulseDirector
         game.CaptureMenu("jp-results");
         Require(!game.playback.Active,"Results");
         game.Close();
+        PlayerPrefs.Open(root);
+        game = new PulseDirector();
+        game.WaitForLibrary();
+        game.Click(0,408);
+        game.Click(197,307);
+        Require(game.hud.Track.Title==title && game.hud.Hit(501,145)<0,"Lost favorite on restart");
+        game.Click(245,408);
+        Require(game.hud.Track.Title==title && game.hud.Hit(501,145)>=0,"Removing final favorite");
+        game.Click(0,408);
+        game.Click(197,307);
+        Require(game.hud.ChoosingFolder,"Empty favorites");
+        game.Click(0,-54);
+        Require(game.hud.Track.Title=="青い空" && game.hud.Hit(501,145)<0,"Grouped converted set");
+        game.Click(135,-177);
+        Require(game.hud.Track.Description=="Hard","Converted difficulty");
+        game.Click(245,408);
+        game.Click(0,408);
+        game.Click(-197,307);
+        game.Click(-501,145);
+        game.Click(245,408);
+        game.Click(0,408);
+        game.Click(197,307);
+        game.Click(245,408);
+        Require(game.hud.Track.Description=="Hard" && game.hud.Hit(501,145)<0,"Retain next favorite and difficulty");
+        game.Click(245,408);
+        game.Close();
+        Require(File.ReadAllText(Path.Join(root,"player.json")).Contains("1000000"),"Favorites overwrote Pulse score");
+
+        // Sibling difficulties group within a pack, never across packs with the same title.
+        foreach (string pack in new[]{"Else","Pack"})
+            for (int i=1;i<=(pack=="Else" ? 1 : 6);++i)
+            {
+                string path = Directory.CreateDirectory(Path.Join(root,"Import",pack,$"Title [{i}]")).FullName;
+                File.WriteAllText(Path.Join(path,"chart.txt"),"(120){4}1,2,3,E");
+            }
+        game = new PulseDirector();
+        game.WaitForLibrary();
+        game.Click(0,408);
+        game.Click(227,-350);
+        game.Click(0,58);
+        Require(game.hud.Track.Collection=="Imports/Pack" && game.hud.Hit(501,145)<0,"Nested folder on page two");
+        game.Click(-416,-177);
+        Require(game.hud.Track.ChartKey=="6","Last difficulty past five visible tabs");
+        game.Click(416,-177);
+        Require(game.hud.Track.ChartKey=="1","Wrap difficulty");
+        game.Click(0,408);
+        game.Click(-227,-350);
+        game.Click(0,-166);
+        game.Click(501,145);
+        Require(game.hud.Track.Collection=="Imports/Else","Parent folder or duplicate title");
+        game.Close();
+        Console.WriteLine("Folders, favorites, restart and difficulty choices passed.");
         Console.WriteLine("Library passed. Nested levels, shared audio, OSZ conversion, rescan, Japanese titles and practice.");
     }
 }

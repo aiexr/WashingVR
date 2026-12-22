@@ -20,9 +20,9 @@ namespace WashingVR.UI
         readonly RectTransform panel;
 #endif
         readonly Text header, value, detail, judgment;
-        SongEntry[] songs;
+        Record[] songs;
         RecordCarousel carousel;
-        public SongEntry Track => songs[carousel.Selected];
+        public SongEntry Track => songs[carousel.Selected].Track;
         readonly ControlLayout bindings;
         TapMode mode;
         bool xr, movingLights;
@@ -38,8 +38,7 @@ namespace WashingVR.UI
 #endif
             displayOptions = options;
             bindings = layout;
-            this.songs = songs;
-            carousel = new RecordCarousel(songs.Length);
+            SetLibrary(songs);
 #if !WASHING_QUEST
             var canvas = new GameObject("Display", typeof(RectTransform), typeof(Canvas)).GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
