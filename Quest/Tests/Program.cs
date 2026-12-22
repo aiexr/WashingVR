@@ -1,0 +1,118 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using WashingVR.Quest;
+using WashingVR.ChartImport;
+using WashingVR.Gameplay;
+using WashingVR.Core;
+
+// Exercise the actual Quest director on desktop. Stand in only for Android,
+// OpenXR and the audio callback. The build supplies the packed songs and fonts.
+if (Marshal.SizeOf<FrameInput>() != 52 || Marshal.SizeOf<SceneState>() != 60 ||
+    Marshal.SizeOf<Vertex>() != 36) throw new Exception("Native ABI mismatch");
+var root = Directory.CreateTempSubdirectory();
+try
+{
+    Platform.Import = Directory.CreateDirectory(Path.Join(root.FullName,"Import")).FullName;
+    PlayerPrefs.Open(root.FullName);
+    PlayerPrefs.SetInt("WashingVR.tapMode",1);
+    var game = new PulseDirector();
+    game.Draw(default,true);
+    System.Threading.Thread.Sleep(220);
+    var state = game.Draw(default,true);
+    Platform.Capture("lobby");
+    foreach (string name in new[]{"Pulse","Drift","Redline"})
+    {
+        using var wav = new MemoryStream(Platform.Asset(name+".wav"));
+        var song = new LocalSong(System.Text.Encoding.UTF8.GetString(Platform.Asset(name+"Chart.txt")),wav);
+        if (song.Notes.Length == 0) throw new Exception(name);
+    }
+    var input = new FrameInput();
+    input.right.flags = 18;
+    game.Draw(input,true);
+    if (Platform.Seconds != -1) throw new Exception("Start failed");
+    input.right.flags = 16;
+    game.Draw(input,true);
+    var chart = SimaiChart.Parse(File.ReadAllText("Quest/build/assets/PulseChart.txt"));
+    foreach (var group in chart.GroupBy(n => n.Seconds))
+    {
+        Platform.Seconds = group.Key - .12;
+        game.Draw(default,true);
+        input = default;
+        int i = 0;
+        foreach (var note in group)
+        {
+            float angle = CabinetSize.LaneDegrees(note.Zone) * MathF.PI/180;
+            float radius = i == 0 ? CabinetSize.ButtonRadius : CabinetSize.DotRadius;
+            var hand = new HandState { flags=17, position=state.board +
+                new Vector3(MathF.Sin(angle)*radius, MathF.Cos(angle)*radius,-.18f) };
+            if (i++ == 0) input.left = hand; else input.right = hand;
+        }
+        Platform.Seconds = group.Key;
+        game.Draw(input,true);
+        Platform.Seconds += .02;
+        game.Draw(input,true);
+        if (group.Key==5) Platform.Capture("playing");
+    }
+    Platform.Seconds = 21;
+    game.Draw(default,true);
+    game.Close();
+    PlayerPrefs.Open(root.FullName);
+    if (!File.ReadAllText(Path.Combine(root.FullName,"player.json")).Contains("1000000"))
+        throw new Exception("Pulse best missing after restart");
+    if (Platform.Pulses != 40) throw new Exception($"Expected 40 haptics, got {Platform.Pulses}");
+    game = new PulseDirector();
+    input = new FrameInput { right = new HandState { flags = 18 } };
+    game.Draw(input,true);
+    game.Draw(new FrameInput { menu=1, left=new HandState {stick=new Vector2(0,.7f)} },true);
+    if (Platform.Playing) throw new Exception("Menu did not pause");
+    game.Close();
+    game = new PulseDirector();
+    game.Draw(input,true);
+    game.Draw(default,false);
+    if (Platform.Playing) throw new Exception("Focus loss did not pause");
+    game.Close();
+    Console.WriteLine("Quest host passed. Three charts, 40 perfect hits, both rings, haptics, save reload and focus loss.");
+}
+finally { root.Delete(true); }
+
+namespace WashingVR.Quest
+{
+    static class Platform
+    {
+        public static string Import;
+        public static int Pulses;
+        public static double Seconds;
+        public static bool Playing;
+        public static byte[] Asset(string name) => File.ReadAllBytes("Quest/build/assets/"+name);
+        public static byte[] Font(string name) => Asset(name+".bin")[..96];
+        public static void Center() {}
+        public static void Pulse(int hand,float strength,float duration) { if (duration>0) ++Pulses; }
+        public static nint Audio(LocalSong data) => 1;
+        public static double music_time(nint stream) => Seconds;
+        public static void music_destroy(nint stream) {}
+        public static void music_stop(nint stream) => Playing=false;
+        public static void music_seek(nint stream,double start,float rate,double elapsed,int preview)
+        {
+            Seconds=elapsed;
+            Playing=true;
+        }
+        static readonly string output = Environment.GetEnvironmentVariable("WASHING_MESH_DIR");
+        public static void Upload(int slot,Span<Vertex> data,Span<int> indices)
+        {
+            if (indices.IsEmpty || indices.Length%3!=0) throw new Exception("Invalid triangles");
+            foreach (var index in indices)
+                if ((uint)index>=data.Length) throw new Exception("Index outside vertex data");
+            if (output==null) return;
+            File.WriteAllBytes(Path.Join(output, slot+".v"),MemoryMarshal.AsBytes(data));
+            File.WriteAllBytes(Path.Join(output, slot+".i"),MemoryMarshal.AsBytes(indices));
+        }
+        public static void Capture(string name)
+        {
+            if (output==null) return;
+            foreach (var suffix in new[]{".v",".i"})
+                File.Copy(Path.Join(output,"2"+suffix),Path.Join(output,name+suffix),true);
+        }
+    }
+}

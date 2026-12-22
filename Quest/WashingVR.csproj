@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>32</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ApplicationId>dev.washingvr.rhythm</ApplicationId>
+    <ApplicationTitle>WashingVR</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <AndroidManifest>AndroidManifest.xml</AndroidManifest>
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <AndroidUseAssemblyStore>false</AndroidUseAssemblyStore>
+    <AndroidLinkMode>None</AndroidLinkMode>
+    <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <Optimize>false</Optimize>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);WASHING_QUEST</DefineConstants>
+    <DefaultItemExcludes>$(DefaultItemExcludes);build/**;Tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <Import Project="Shared.projitems" />
+  <ItemGroup>
+    <AndroidNativeLibrary Include="build/lib/arm64-v8a/*.so" Abi="arm64-v8a" />
+    <AndroidAsset Include="build/assets/**" Link="assets/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

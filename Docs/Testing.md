@@ -21,7 +21,15 @@ Check the configuration log and Edit Mode results for failures. The portable che
 
 ### Quest smoke check
 
-Build and run Pulse on the connected Quest after Android validation and Edit Mode checks pass.
+Build the [native APK](Playing.md#meta-quest) first. Run these checks without a headset from the repository root.
+
+```sh
+dotnet run --project Quest/Tests
+c++ -std=c++17 Quest/Tests/Mixer.cpp -o Quest/build/mixer-test
+Quest/build/mixer-test
+```
+
+The desktop harness runs the Quest game loop with simulated input and audio. It checks the native data layout, triangles, bundled charts, a full Pulse run, haptic requests, pause and score reload. The C++ test exercises the mixer separately. For device checks, install the signed APK and start Pulse.
 
 - Inspect the merged APK manifest for `com.oculus.permission.HAND_TRACKING` and optional `oculus.software.handtracking`. Launch with controllers first, then put both down. With hand tracking enabled, verify two independent index cursors, one selection per touch, practice scrubbing and direct hits in each saved controller mode. Cover one hand and bring it back at the glass. Require a withdrawal before its next strike.
 - Verify controller pulses on the correct side for menu presses, taps, both ends of a hold or slide, and a stronger break. Check both sides on a pair. Misses and bare hands should stay silent. Check cancellation on pause, tracking loss and retry.

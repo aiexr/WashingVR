@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
+#if WASHING_QUEST
+using WashingVR.Quest;
+#else
 using UnityEngine;
-using static WashingVR.Rendering.CabinetPalette;
 using UnityEngine.UI;
+#endif
+using static WashingVR.Rendering.CabinetPalette;
 using WashingVR.Core;
 using WashingVR.Gameplay;
 using WashingVR.Rendering;

@@ -13,7 +13,11 @@ The original font files are bundled under the SIL Open Font License 1.1. Their f
 - [Lilita One](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/lilitaone), copyright 2011 Juan Montoreano. [License and reserved name](Licenses/LilitaOne-OFL.txt).
 - [Varela Round](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/varelaround), copyright 2023 The Varela Round Project Authors. [License and reserved names](Licenses/VarelaRound-OFL.txt).
 
-## Unity
+## Native Quest player
+
+The OpenXR session, rendering helpers, font atlas builder and packaging adapt the MIT-licensed VRTaiko and USC VR ports. See the [OpenTaiko notice](Quest/licenses/OpenTaiko.txt), [USC notice](Quest/licenses/USC.txt) and [component inventory](Quest/licenses/Components.txt). The APK includes these notices, the .NET and Android Mono notices, the Khronos loader and dependency licenses, NDK notices, font licenses and SimaiSharp and WashingVR licenses in `assets/licenses/`.
+
+## Unity desktop and legacy Android project
 
 Install the editor separately under the [Unity Editor terms](https://unity.com/legal/editor-terms-of-service/software). The runtime and packages are not covered by WashingVR's MIT license. The [manifest](Packages/manifest.json) requests the following packages. The actual versions and license files must be checked after Unity resolves the dependency graph.
 
@@ -32,7 +36,7 @@ Install the editor separately under the [Unity Editor terms](https://unity.com/l
 
 The [package notices](Licenses/unity-packages.txt) include the six registry packages above, Mathematics 1.2.6 (including the MIT noise routines) and XR Legacy Input Helpers 2.1.11 (including Google arm models). These last two versions are declared dependencies and may be superseded during resolution. See the [Unity Companion License](Licenses/unity-companion-license.txt) and [Unity Package Distribution License](Licenses/unity-package-distribution-license.txt).
 
-Quest support is enabled for Android. The OpenXR notice identifies the Oculus OpenXR Mobile SDK, copyright © Facebook Technologies, LLC and its affiliates, and the [Meta Platforms Technologies SDK License Agreement](https://developers.meta.com/vr/licenses/oculussdk/). Check applicable distribution and end-user requirements for the actual SDK in the APK before sharing it.
+The legacy Unity project also has Android support. The standalone APK uses the native build above. The OpenXR notice identifies the Oculus OpenXR Mobile SDK, copyright © Facebook Technologies, LLC and its affiliates, and the [Meta Platforms Technologies SDK License Agreement](https://developers.meta.com/vr/licenses/oculussdk/). Check applicable distribution and end-user requirements for the actual SDK in the APK before sharing it.
 
 The following unmodified reports come from [Unity 6000.3.31f1, Third Party Notices](https://unity.com/releases/editor/whats-new/6000.3.31f1). They cover the player runtime for each backend.
 

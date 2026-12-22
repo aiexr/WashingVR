@@ -29,7 +29,7 @@ namespace WashingVR.ChartImport
             if (!text.TrimStart().StartsWith("&", StringComparison.Ordinal)) return SimaiChart.Parse(text);
             var fields = Fields(text);
             double offset = 0;
-            if (fields.TryGetValue("first", out string first) &&
+            if (fields.TryGetValue("first", out var first) &&
                 !double.TryParse(first, NumberStyles.Float, CultureInfo.InvariantCulture, out offset))
                 throw new FormatException("Invalid audio offset.");
             string? body = null;

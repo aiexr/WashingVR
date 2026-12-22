@@ -1,6 +1,6 @@
 # Architecture
 
-The Pulse scene has one entry point, `Gameplay/PulseDirector.cs`. It connects devices, local resources, audio playback, a session and a display. Files live under `Assets/WashingVR` unless otherwise indicated.
+The Quest app starts in `Quest/Host/Android.cs`. Its render thread calls the C++ OpenXR host in `Quest/src/Android.cpp` to begin a frame and read both hands. It advances the shared C# game loop, streams a single playfield mesh with HUD glyphs and submits both eye views. The room and cabinet use static meshes. `Quest/Shared.projitems` selects the shared sources and `WASHING_QUEST` selects the Android adapters. The desktop player enters through Unity's Pulse scene. Both hosts use `Gameplay/PulseDirector.cs`. Paths below are relative to `Assets/WashingVR` unless marked otherwise.
 
 | Area | Responsibility |
 | --- | --- |
@@ -8,16 +8,16 @@ The Pulse scene has one entry point, `Gameplay/PulseDirector.cs`. It connects de
 | ChartImport | Discover local tracks and adapt Simai and osu! charts to board coordinates and timestamps |
 | Gameplay | Session lifecycle, sorted controller events, visible note range and hit dispatch |
 | Gameplay/Detection | Swept contacts, projected clicks, slides and per-hand velocity |
-| XR | Input System actions for head and hands, controller abstraction and toolkit haptics |
+| XR | Native OpenXR actions, joints and haptics on Quest, Unity Input System on desktop |
 | Rendering | Dynamic ring, two static booth meshes and separate stereo shaders for scenery and gameplay |
 | Audio | Schedule the song and convert input timestamps into song time |
 | UI | Song carousel, practice controls, tutorial, control bindings, score and results |
-| Storage | Local JSON settings using PlayerPrefs |
+| Storage | Quest stores scores, preferences and bindings in an atomically replaced private player.json. Desktop uses PlayerPrefs |
 | Tests | Shared NUnit cases for the Unity test runner and portable command-line runner |
 
 ## Time and input
 
-`AudioSource.PlayScheduled` uses an absolute start on `AudioSettings.dspTime`. Song time is the current DSP clock minus that start. A controller sample carries its Input System timestamp. The clock subtracts sample age and the selected latency offset. Negative times are valid during count-in.
+On Quest, the AAudio callback counts output frames and interpolates PCM at the selected speed. A generation number keeps old preview callbacks from changing the clock after a seek. The desktop implementation of `AudioSource.PlayScheduled` uses an absolute start on `AudioSettings.dspTime`. Song time is the current DSP clock minus that start. A controller sample carries its Input System timestamp. The clock subtracts sample age and the selected latency offset. Negative times are valid during count-in.
 
 Practice seeks the audio source by sample and sets its pitch. The song clock still measures elapsed DSP seconds. At the start of a run, playback skips notes whose heads precede the selected position and divides remaining offsets, holds, slider delays and travel times by the speed multiplier. Input timestamps, tracking velocity, latency and hit windows stay in real time. Practice results bypass the personal best store.
 
@@ -36,8 +36,8 @@ The session never reads a render clock. Input is processed before expiring old n
 - Core, Detection, ChartImport and the parser have engine-free assembly boundaries. The .NET host compiles their source against .NET Standard 2.1 and C# 9. Unity-specific code stays in the scene host and editor.
 - SimaiSharp is pinned as source with its notice to allow offline chart conversion. The adapter rejects unsupported syntax and duplicate chord zones before creating a session. The first slice caps input size at 131,072 characters and note times at one hour.
 - The renderer reuses a single dynamic mesh and preallocated lists across frames. There is no per-note GameObject lifecycle. Only the visible portion of the sorted chart is submitted.
-- Recenter aligns the booth to the viewer in tracking space. Reach and radius changes move the cabinet with the ring, leaving the room stationary. The cabinet glass is recessed behind the input plane. The room and cabinet share one depth-writing material. The booth shader uses smooth bevel normals, cel shading, per-eye reflections and a separate phase for the washer drums and blinking mascot. Steady lighting stops these animations. Gameplay feedback uses a separate material. The mode and lighting preferences are stored separately from placement.
-- Project setup creates package-owned URP and OpenXR assets through editor APIs. After first import, review the generated settings, package lock and resolved license files together. Test both platform profiles in a clean checkout.
+- Recenter aligns the booth to the viewer in tracking space. Reach and height changes move the cabinet with the ring, leaving the room stationary. The cabinet glass is recessed behind the input plane. The room and cabinet share one depth-writing material. The booth shader uses smooth bevel normals, cel shading, per-eye reflections and a separate phase for the washer drums and blinking mascot. Steady lighting stops these animations. Gameplay feedback uses a separate material. The mode and lighting preferences are stored separately from placement.
+- Desktop project setup creates package-owned URP and OpenXR assets through editor APIs. After first import, review the generated settings, package lock and resolved license files together. Test both platform profiles in a clean checkout.
 - The desktop importer converts supported audio with a separately installed FFmpeg. It looks up files within the input set and writes fixed filenames to a new song folder. The player validates chart syntax, PCM layout and all note end times before scheduling one selected local track.
 - The same normalized paths drive the slider mesh and contact test. Travel begins one beat after the recorded head hit. A trace tolerates a contact gap of 80 ms. A hold ends on the chart clock. One note earns one judgment, including each member of a pair.
 - Details split each successful timing band at its midpoint. With default windows, Critical ends at 22.5 ms, Perfect at 45 ms, Great at 77.5 ms and Good at 110 ms. SSS requires 100%, SS 98%, S 95%, A 90%, B 80% and C 70%. Lower scores earn D. Best scores are local to the chart and its location.

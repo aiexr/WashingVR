@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <Game>$(MSBuildThisFileDirectory)../Assets/WashingVR</Game>
+    <Nullable>annotations</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Game)/Core/**/*.cs;$(Game)/ChartImport/**/*.cs;$(Game)/../ThirdParty/SimaiSharp/src/**/*.cs" />
+    <Compile Include="$(Game)/Gameplay/**/*.cs;$(Game)/Rendering/*.cs;$(Game)/UI/*.cs;$(Game)/Storage/*.cs" />
+  </ItemGroup>
+</Project>

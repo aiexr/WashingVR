@@ -1,5 +1,9 @@
 using System;
+#if WASHING_QUEST
+using WashingVR.Quest;
+#else
 using UnityEngine;
+#endif
 using WashingVR.Core;
 
 namespace WashingVR.Storage
@@ -7,14 +11,38 @@ namespace WashingVR.Storage
     [Serializable]
     public sealed class PlaySettings
     {
-        [Range(.32f, .8f)] public float reach = .59f;
-        [Range(-.55f, .2f)] public float height = -.032f;
-        [Range(-.3f, .3f)] public float horizontal;
-        [Range(.45f, 2.4f)] public float approachSeconds = 1.25f;
-        [Range(.6f, 1.6f)] public float sensitivity = 1;
-        [Range(10, 100)] public int perfectMs = 45;
-        [Range(35, 220)] public int goodMs = 110;
-        [Range(-200, 200)] public int latencyMs;
+#if !WASHING_QUEST
+        [Range(.32f, .8f)]
+#endif
+        public float reach = .59f;
+#if !WASHING_QUEST
+        [Range(-.55f, .2f)]
+#endif
+        public float height = -.032f;
+#if !WASHING_QUEST
+        [Range(-.3f, .3f)]
+#endif
+        public float horizontal;
+#if !WASHING_QUEST
+        [Range(.45f, 2.4f)]
+#endif
+        public float approachSeconds = 1.25f;
+#if !WASHING_QUEST
+        [Range(.6f, 1.6f)]
+#endif
+        public float sensitivity = 1;
+#if !WASHING_QUEST
+        [Range(10, 100)]
+#endif
+        public int perfectMs = 45;
+#if !WASHING_QUEST
+        [Range(35, 220)]
+#endif
+        public int goodMs = 110;
+#if !WASHING_QUEST
+        [Range(-200, 200)]
+#endif
+        public int latencyMs;
 
         public PlayDisplay display = new PlayDisplay();
 
@@ -22,15 +50,23 @@ namespace WashingVR.Storage
 
         public void Load()
         {
+#if WASHING_QUEST
+            PlayerPrefs.LoadSettings(this);
+#else
             if (PlayerPrefs.HasKey(Preferences))
                 JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Preferences), this);
+#endif
             approachSeconds = Mathf.Clamp(approachSeconds, .45f, 2.4f);
             goodMs = Mathf.Max(goodMs, perfectMs + 1);
         }
 
         public void Save()
         {
+#if !WASHING_QUEST
             PlayerPrefs.SetString(Preferences, JsonUtility.ToJson(this));
+#else
+            PlayerPrefs.SaveSettings(this);
+#endif
             PlayerPrefs.Save();
         }
     }

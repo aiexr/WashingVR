@@ -1,10 +1,16 @@
 # Playing WashingVR
 
-Start with the [Unity project](../README.md#play-from-source). The included scene is `Assets/WashingVR/Gameplay/Pulse.unity`. Both builds below are experimental. For each target, switch the active profile in **File → Build Profiles**, confirm Pulse is enabled, then open **Project Settings → XR Plug-in Management → Project Validation**. Resolve blocking issues before building. Use **WashingVR → Configure project** to repeat setup if needed. It changes rendering, Android and OpenXR settings.
-
 ## Meta Quest
 
-Install Android Build Support with the SDK, NDK and OpenJDK for the project's editor version. Select Android, ARM64, IL2CPP and Vulkan. Under Android OpenXR, check **Meta Quest Support** and **Hand Tracking Subsystem**. Turn off **Build App Bundle** and **Split Application Binary** for a single APK. Build to `Builds/WashingVR.apk`.
+The standalone build uses .NET 10 for Android, C++17, OpenXR, OpenGL ES 3 and AAudio. On macOS install Xcode Command Line Tools, Python 3, [JDK 21](https://adoptium.net/temurin/releases/?version=21), the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [Android command-line tools](https://developer.android.com/studio#command-tools). Set `ANDROID_HOME` if your SDK lives outside `~/Library/Android/sdk`.
+
+```sh
+dotnet workload install android
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.1.0" "ndk;28.2.13676358" "cmake;3.22.1"
+./Quest/build-apk.sh
+```
+
+The script downloads the pinned Khronos loader on first use. It builds and verifies a signed ARM64 APK at `Builds/WashingVR.apk`. The default local build uses the .NET Android debug certificate. See [release signing](Release.md#players) before distributing a build.
 
 For a local test, [enable developer mode](https://developers.meta.com/vr/documentation/android-apps/enable-developer-mode/), connect one Quest by USB and accept the headset's debugging prompt. Put `adb` from [Android platform tools](https://developer.android.com/tools/releases/platform-tools) and `aapt` from Android SDK Build Tools on your path. Run this from the repository root for both first installs and updates.
 
@@ -22,7 +28,7 @@ Each tracked controller takes priority on its side. Your selected trigger mode a
 
 ## Windows PC VR
 
-Use Windows x64 and the Mono backend. Build to `Builds/Windows/WashingVR.exe`. Copy the entire output folder to the Windows PC. Select the headset's active OpenXR runtime, connect the controllers, then launch `WashingVR.exe` beside `UnityPlayer.dll` and `WashingVR_Data`. Controller profiles are configured for Touch, Index and Vive. Hardware compatibility still needs testing.
+Start with the [desktop setup](../README.md#desktop-and-pc-vr). Open **File → Build Profiles** and enable Pulse. Resolve blocking issues under **Project Settings → XR Plug-in Management → Project Validation**. Use Windows x64 and the Mono backend. Build to `Builds/Windows/WashingVR.exe`. Copy the entire output folder to the Windows PC. Select the headset's active OpenXR runtime, connect the controllers, then launch `WashingVR.exe` beside `UnityPlayer.dll` and `WashingVR_Data`. Controller profiles are configured for Touch, Index and Vive. Hardware compatibility still needs testing.
 
 ## Song select
 
@@ -104,4 +110,4 @@ For manual imports, create a subfolder named after each song. Add a UTF-8 `chart
 
 A pair placed directly in `Import` appears as **Local**. Restart the player after changing files. Select a song and press **Play** to load it. If a pair fails validation, choose another record.
 
-In the scene Inspector, **Play Settings** controls sensitivity, horizontal offset, timing windows and latency. Positive latency subtracts milliseconds from input time. Saved placement settings override Inspector defaults. Approach speed changes the visual lead time.
+In the Unity scene Inspector, **Play Settings** controls sensitivity, horizontal offset, timing windows and latency. Positive latency subtracts milliseconds from input time. Saved placement settings override Inspector defaults. Approach speed changes the visual lead time.

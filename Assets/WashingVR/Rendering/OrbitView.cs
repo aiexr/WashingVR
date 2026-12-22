@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+#if WASHING_QUEST
+using WashingVR.Quest;
+#else
 using UnityEngine;
+#endif
 using static WashingVR.Rendering.CabinetPalette;
 using WashingVR.Core;
 using WashingVR.Gameplay;
@@ -9,7 +13,10 @@ namespace WashingVR.Rendering
 {
     // The ring, approach markers and fingertips share one reusable triangle
     // stream. Dot centers and the strike detector share the same clockwise layout.
-    public sealed partial class OrbitView : IDisposable
+    public sealed partial class OrbitView
+#if !WASHING_QUEST
+        : IDisposable
+#endif
     {
         readonly List<Vector3> vertices = new List<Vector3>(8192);
         readonly List<Color32> colors = new List<Color32>(8192);
@@ -18,6 +25,7 @@ namespace WashingVR.Rendering
         readonly (Vector3 position, NoteKind kind, Judgment result, float until)[] impacts =
             new (Vector3, NoteKind, Judgment, float)[16];
         int nextImpact;
+#if !WASHING_QUEST
         readonly Mesh mesh = new Mesh { name = "Orbit stream" };
         readonly Material material;
         public Transform Root { get; }
@@ -35,7 +43,7 @@ namespace WashingVR.Rendering
         {
             UnityEngine.Object.Destroy(mesh);
         }
-
+#endif
         static Vector3 Radial(float angle) =>
             new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), Mathf.Cos(angle * Mathf.Deg2Rad), 0);
 
@@ -189,6 +197,7 @@ namespace WashingVR.Rendering
             Arc(tip, .03f, .002f, 0, 360, 24, color);
         }
 
+#if !WASHING_QUEST
         public void Submit()
         {
             mesh.Clear();
@@ -196,5 +205,6 @@ namespace WashingVR.Rendering
             mesh.SetColors(colors);
             mesh.SetTriangles(indices, 0);
         }
+#endif
     }
 }

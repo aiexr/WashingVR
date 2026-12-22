@@ -1,4 +1,8 @@
+#if WASHING_QUEST
+using WashingVR.Quest;
+#else
 using UnityEngine;
+#endif
 using WashingVR.Core;
 
 namespace WashingVR.Rendering

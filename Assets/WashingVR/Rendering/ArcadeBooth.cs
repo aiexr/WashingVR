@@ -1,11 +1,16 @@
 using System;
 using System.Collections.Generic;
+#if WASHING_QUEST
+using WashingVR.Quest;
+#else
 using UnityEngine;
+#endif
 using WashingVR.Core;
 
 namespace WashingVR.Rendering
 {
     // The room follows recentering only. The cabinet follows reach and height adjustments.
+#if !WASHING_QUEST
     public sealed class ArcadeBooth : IDisposable
     {
         readonly Material paint;
@@ -76,9 +81,9 @@ namespace WashingVR.Rendering
             UnityEngine.Object.Destroy(paint);
         }
     }
-
+#endif
     // Each wall is drawn facing the player. Positive depth goes away from them.
-    sealed class BoothGeometry
+    sealed partial class BoothGeometry
     {
         const int Ink = 0x1c2224, Steel = 0x909993, Teal = 0x126363;
         const int Red = CabinetPalette.Paint, Cream = CabinetPalette.Enamel, Aqua = CabinetPalette.Lamp;
@@ -96,6 +101,7 @@ namespace WashingVR.Rendering
         int wall;
         float drumX, drumY;
 
+#if !WASHING_QUEST
         public Mesh Build(string name)
         {
             var mesh = new Mesh { name = name };
@@ -107,7 +113,7 @@ namespace WashingVR.Rendering
             mesh.UploadMeshData(true);
             return mesh;
         }
-
+#endif
         Vector3 Rotate(float x, float y, float z) =>
             wall == 1 ? new Vector3(z, y, -x) : wall == 2 ? new Vector3(-x, y, -z) :
                 wall == 3 ? new Vector3(-z, y, x) : new Vector3(x, y, z);

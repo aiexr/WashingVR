@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>WASHING_QUEST</DefineConstants>
+  </PropertyGroup>
+  <Import Project="../Shared.projitems" />
+  <ItemGroup>
+    <Compile Include="../Host/*.cs" Exclude="../Host/Android.cs" />
+  </ItemGroup>
+</Project>

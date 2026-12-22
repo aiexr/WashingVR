@@ -1,5 +1,6 @@
 """Preview or upload a WashingVR player build with itch.io's Butler CLI."""
 import argparse
+import quest_package
 import json
 from pathlib import Path
 import shutil
@@ -82,10 +83,7 @@ def run(args):
         with ZipFile(source) as apk:
             for name in apk.namelist():
                 check_file(name)
-            required = {'AndroidManifest.xml', 'lib/arm64-v8a/libunity.so', 'lib/arm64-v8a/libil2cpp.so'}
-            if not required <= set(apk.namelist()):
-                raise ValueError(f'Expected an ARM64 IL2CPP Unity APK at {source}')
-            check_notices(lambda name: apk.read('assets/' + name), 'Android-IL2CPP')
+            quest_package.verify(apk, ROOT)
         if args.upload:
             check_signature(source)
     else:

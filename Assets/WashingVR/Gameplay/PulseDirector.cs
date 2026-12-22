@@ -1,25 +1,38 @@
+#if !WASHING_QUEST
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
 using WashingVR.Audio;
+using WashingVR.XR;
+#else
+using WashingVR.Quest;
+#endif
 using WashingVR.ChartImport;
 using WashingVR.Core;
 using WashingVR.Rendering;
 using WashingVR.Storage;
 using WashingVR.UI;
-using WashingVR.XR;
 
 namespace WashingVR.Gameplay
 {
+#if !WASHING_QUEST
     public sealed class PulseDirector : MonoBehaviour
     {
         [SerializeField] PlaySettings settings = new PlaySettings();
         readonly IHandInput[] hands = new IHandInput[2];
+#else
+    public sealed partial class PulseDirector
+    {
+        readonly PlaySettings settings = new PlaySettings();
+        readonly HandInput[] hands = { new HandInput(0), new HandInput(1) };
+#endif
         readonly ZoneCrossing[] menuTouches = new ZoneCrossing[2];
         readonly bool[] pressedGlass = new bool[2];
         PulsePlayback playback;
         PlayerControls controls;
+#if !WASHING_QUEST
         Camera head;
+#endif
         OrbitView view;
         ArcadeBooth booth;
         const string LightsKey = "WashingVR.movingLights";
@@ -33,15 +46,18 @@ namespace WashingVR.Gameplay
         bool previewPending, previewing;
         double nextPreview;
         bool centered, adjusted;
+#if !WASHING_QUEST
         Vector3 origin;
         Quaternion facing;
 
         AudioSource source;
         AudioClip importedClip;
+#endif
         SongEntry loaded;
         string bestKey, speedKey;
         float runApproach, resumeAt;
 
+#if !WASHING_QUEST
         bool LoadTrack(SongEntry track)
         {
             if (track == loaded) return true;
@@ -127,6 +143,17 @@ namespace WashingVR.Gameplay
             booth = new ArcadeBooth(transform, board);
             var songs = SongEntry.Discover(System.IO.Path.Combine(Application.persistentDataPath, "Import"));
             hud = new OrbitHud(board, head, songs, controls.Layout, settings.display);
+#else
+        public PulseDirector()
+        {
+            settings.Load();
+            controls = new PlayerControls(hands);
+            view = new OrbitView();
+            booth = new ArcadeBooth();
+            var songs = SongEntry.Discover(Platform.Import);
+            hud = new OrbitHud(songs, controls.Layout, settings.display);
+            centered = true;
+#endif
             hud.DisplayChanged += settings.Save;
             LoadTrack(hud.Track);
             hud.SetApproach(settings.approachSeconds);
@@ -172,17 +199,25 @@ namespace WashingVR.Gameplay
         void Center()
         {
             LeaveSong();
+#if !WASHING_QUEST
             origin = head.transform.localPosition;
             facing = Quaternion.Euler(0, head.transform.localEulerAngles.y, 0);
             booth.Center(origin, facing);
+#else
+            Platform.Center();
+#endif
             Place();
         }
 
         void Place()
         {
+#if !WASHING_QUEST
             var board = view.Root;
             board.localRotation = facing;
             board.localPosition = origin + facing * new Vector3(settings.horizontal, settings.height, settings.reach);
+#else
+            booth.State.board = new Vector3(settings.horizontal, settings.height, settings.reach);
+#endif
         }
 
         void Adjust()
@@ -257,7 +292,11 @@ namespace WashingVR.Gameplay
 
         void Resume()
         {
+#if !WASHING_QUEST
             playback.Input.Resume(Mouse.current?.leftButton.isPressed == true);
+#else
+            playback.Input.Resume(false);
+#endif
             for (int i = 0; i < hands.Length; i++)
             {
                 var hand = hands[i];
@@ -266,7 +305,16 @@ namespace WashingVR.Gameplay
                 playback.Input.RestoreHand(i, hand.Fingertip, hand.TapHeld, p.x, p.y, p.z,
                     Time.realtimeSinceStartupAsDouble, CabinetSize.DotRadius, settings.sensitivity, playback.Calibrated(song.Seconds));
             }
+#if WASHING_QUEST
+            if (!song.Resume())
+            {
+                LeaveSong();
+                hud.AudioUnavailable("Audio unavailable");
+                return;
+            }
+#else
             song.Resume();
+#endif
             hud.ResumePlay();
         }
 
@@ -278,9 +326,12 @@ namespace WashingVR.Gameplay
             if (pulse.amplitude > 0) hands[hand].Pulse(pulse.amplitude, pulse.duration);
         }
 
+#if !WASHING_QUEST
         Vector3 ToBoard(Vector3 localPose) =>
             Quaternion.Inverse(facing) * (localPose - view.Root.localPosition);
-
+#else
+        Vector3 ToBoard(Vector3 position) => position - booth.State.board;
+#endif
         void Motion(int hand, Vector3 position, double eventTime)
         {
             if (!playback.Playing) return;
@@ -295,7 +346,9 @@ namespace WashingVR.Gameplay
             for (int i = 0; i < hands.Length; i++)
             {
                 var hand = hands[i];
+#if !WASHING_QUEST
                 hand.Poll();
+#endif
                 pressedGlass[i] = false;
                 if (!hand.Fingertip || (playback.Active && !hud.Paused)) menuTouches[i] = default;
                 if (!hand.Tracked)
@@ -306,7 +359,17 @@ namespace WashingVR.Gameplay
                 if (playback.Playing)
                 {
                     playback.Input.SetFingertip(i, hand.Fingertip);
+#if WASHING_QUEST
+                    Motion(i, hand.Position, time);
+                    if (hand.TapChanged)
+                    {
+                        var p = ToBoard(hand.Position);
+                        playback.Input.Trigger(i, hand.TapHeld, p.x, p.y, p.z, time, playback.Calibrated(song.Seconds),
+                            CabinetSize.DotRadius, settings.sensitivity);
+                    }
+#else
                     if (hand.Fingertip) Motion(i, hand.Position, time);
+#endif
                 }
                 else if (hand.Fingertip && (!playback.Active || hud.Paused))
                 {
@@ -356,6 +419,7 @@ namespace WashingVR.Gameplay
             hud.Settings(mode, movingLights);
         }
 
+#if !WASHING_QUEST
         bool PointerPosition(Mouse mouse, out Vector3 p)
         {
             var ray = head.ScreenPointToRay(mouse.position.ReadValue());
@@ -369,7 +433,7 @@ namespace WashingVR.Gameplay
             p = default;
             return false;
         }
-
+#endif
         // Limit restarts while dragging so each preview gets audible playback.
         // Always play the last requested position once the drag settles.
         void UpdatePreview()
@@ -381,17 +445,28 @@ namespace WashingVR.Gameplay
                 scrubber = -1;
                 return;
             }
-            if (!previewPending || AudioSettings.dspTime < nextPreview) return;
+            if (!previewPending || Time.realtimeSinceStartupAsDouble < nextPreview) return;
             previewPending = false;
             previewing = song.Preview(hud.PracticeStart, hud.Speed);
             if (!previewing) hud.AudioUnavailable("Audio unavailable");
-            nextPreview = AudioSettings.dspTime + .12;
+            nextPreview = Time.realtimeSinceStartupAsDouble + .12;
         }
+
+#if WASHING_QUEST
+        bool MenuHeld(int hand) => hands[hand].Held(1);
+        bool MenuPressed(int hand) => hands[hand].Pressed(1);
+        string CaptureBinding() => controls.Capture(hud.Target);
+#else
+        bool MenuHeld(int hand) => PlayerControls.Held(hand, "triggerPressed");
+        bool MenuPressed(int hand) => PlayerControls.Pressed(hand, "triggerPressed");
+        string CaptureBinding() => PlayerControls.Capture(hud.Target);
+#endif
 
         // Menu navigation remains available even after changing every song binding.
         // An assignment or a button click consumes the whole frame.
         bool MenuInput()
         {
+#if !WASHING_QUEST
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && !hud.Browsing && !hud.Paused)
             {
@@ -414,20 +489,25 @@ namespace WashingVR.Gameplay
                 if (keyboard.tabKey.wasPressedThisFrame) { hud.Tab(); return true; }
                 if (keyboard.enterKey.wasPressedThisFrame) { hud.Confirm(); return true; }
             }
-
+#endif
             const float scale = 500 / CabinetSize.MenuRadius;
+#if !WASHING_QUEST
             var mouse = Mouse.current;
+#endif
             if (hud.ChoosingPractice)
             {
                 if (scrubber >= 0)
                 {
+#if !WASHING_QUEST
                     if (scrubber == 2)
                     {
                         if (mouse != null && mouse.leftButton.isPressed && PointerPosition(mouse, out var point))
                             return hud.Seek(point.x * scale, point.y * scale, true);
                     }
-                    else if (hands[scrubber].Tracked && (hands[scrubber].Fingertip
-                        ? menuTouches[scrubber].Touching : PlayerControls.Held(scrubber, "triggerPressed")))
+                    else
+#endif
+                    if (hands[scrubber].Tracked && (hands[scrubber].Fingertip
+                        ? menuTouches[scrubber].Touching : MenuHeld(scrubber)))
                     {
                         var point = ToBoard(hands[scrubber].Position);
                         return hud.Seek(point.x * scale, point.y * scale, true);
@@ -440,7 +520,7 @@ namespace WashingVR.Gameplay
             {
                 if (!hands[hand].Tracked) continue;
                 Vector3 p = ToBoard(hands[hand].Position);
-                bool pressed = hands[hand].Fingertip ? pressedGlass[hand] : PlayerControls.Pressed(hand, "triggerPressed");
+                bool pressed = hands[hand].Fingertip ? pressedGlass[hand] : MenuPressed(hand);
                 if (hud.ChoosingPractice && pressed &&
                     hud.Seek(p.x * scale, p.y * scale, false))
                 {
@@ -457,6 +537,7 @@ namespace WashingVR.Gameplay
                     return true;
                 }
             }
+#if !WASHING_QUEST
             if (mouse != null)
             {
                 if (PointerPosition(mouse, out var p))
@@ -475,10 +556,11 @@ namespace WashingVR.Gameplay
                     if (mouse.delta.ReadValue().sqrMagnitude > 0) hud.Hover(hit);
                 }
             }
+#endif
             if (hover >= 0) hud.Hover(hover);
             if (hud.Capturing)
             {
-                hud.Capture(PlayerControls.Capture(hud.Target), Time.unscaledDeltaTime);
+                hud.Capture(CaptureBinding(), Time.unscaledDeltaTime);
                 return true;
             }
             if (hud.ChoosingPractice && controls.Start) { Begin(); return true; }
@@ -487,12 +569,14 @@ namespace WashingVR.Gameplay
 
         void LateUpdate()
         {
+#if !WASHING_QUEST
             if (!centered && !playback.Active && UnityEngine.InputSystem.InputSystem.GetDevice<XRHMD>() is XRHMD headset &&
                 headset.isTracked.isPressed)
             {
                 centered = true;
                 Center();
             }
+#endif
             UpdateHands();
             if (playback.Active && controls.Pause)
             {
@@ -531,11 +615,13 @@ namespace WashingVR.Gameplay
             booth.Lights(movingLights, lightPhase);
             if (playback.Playing)
             {
+#if !WASHING_QUEST
                 var mouse = Mouse.current;
                 if (mouse != null && PointerPosition(mouse, out var p))
                     playback.Input.Pointer(p.x / CabinetSize.DotRadius, p.y / CabinetSize.DotRadius,
                         mouse.leftButton.isPressed, playback.Calibrated(now));
                 else playback.Input.Pointer(0, 0, false, playback.Calibrated(now));
+#endif
                 var results = playback.Advance(now);
                 if (results != null)
                 {
@@ -560,9 +646,14 @@ namespace WashingVR.Gameplay
                     view.Hand(hand, ToBoard(hands[hand].Position),
                         !hands[hand].Fingertip && (!showChart || mode == TapMode.Trigger));
             }
+#if !WASHING_QUEST
             view.Submit();
+#else
+            view.Submit(hud);
+#endif
         }
 
+#if !WASHING_QUEST
         void OnApplicationPause(bool paused)
         {
             if (!paused || view == null) return;
@@ -588,5 +679,6 @@ namespace WashingVR.Gameplay
             booth?.Dispose();
             if (importedClip) Destroy(importedClip);
         }
+#endif
     }
 }

@@ -10,7 +10,19 @@ WashingVR is a VR rhythm game set in a tiny laundromat arcade. Tap a white dot o
 
 [Download the source ZIP](https://github.com/aiexr/WashingVR/archive/refs/heads/main.zip) and extract it, or clone this repository. There is no packaged game download yet.
 
-1. Install [Unity Hub](https://unity.com/download) and [Unity 6000.3.31f1](https://unity.com/releases/editor/whats-new/6000.3.31f1). For Quest, include Android Build Support, Android SDK & NDK Tools and OpenJDK. For Windows PC VR, include Windows Build Support.
+### Meta Quest
+
+The standalone Quest APK runs on .NET for Android and OpenXR. Follow the [macOS setup guide](Docs/Playing.md#meta-quest), then build from the repository root.
+
+```sh
+./Quest/build-apk.sh
+```
+
+The script writes `Builds/WashingVR.apk`. With one authorized Quest connected, run `python3 Tools/install_quest.py` and open **WashingVR** under **Unknown Sources**. Keep the same signing key for updates so your scores and songs stay on the headset.
+
+### Desktop and PC VR
+
+1. Install [Unity Hub](https://unity.com/download) and [Unity 6000.3.31f1](https://unity.com/releases/editor/whats-new/6000.3.31f1). For Windows PC VR, include Windows Build Support.
 2. In Unity Hub, add the folder containing `Assets`, `Packages` and `ProjectSettings`. Open it and let Unity finish importing. The editor sets up rendering and OpenXR on first import.
 3. Open [Pulse.unity](Assets/WashingVR/Gameplay/Pulse.unity) in the editor and press **Play**. Click the Game view for keyboard input.
 
@@ -48,6 +60,6 @@ For a slider, hit the head and wait one beat. Follow the moving circle with the 
 
 The [desktop importer](Docs/Playing.md#import-songs) accepts AstroDX folders, `.adx` and `.zip` packs, plus osu!standard and osu!mania maps in `.osu` and `.osz` files. On Windows, install .NET SDK 10 and FFmpeg, then drop a folder or file onto [Import-Songs.cmd](Tools/Import-Songs.cmd). Restart the game to see the new records. Conversion is experimental and supports a subset of chart patterns.
 
-Meta Quest and Windows PC VR are the intended OpenXR targets. Both still need verified builds. [On-device import and more slide shapes are planned](ROADMAP.md).
+The Quest build still needs headset testing. Windows PC VR is experimental. [On-device import and more slide shapes are planned](ROADMAP.md).
 
 [Build and play](Docs/Playing.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Asset credits](ASSET_PROVENANCE.md) · [Third-party licenses](THIRD_PARTY_NOTICES.md)

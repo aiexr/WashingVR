@@ -10,6 +10,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import itch
+import quest_package
 
 
 class ReleaseTests(unittest.TestCase):
@@ -53,10 +54,23 @@ class ReleaseTests(unittest.TestCase):
             (self.root / 'Licenses' / name).write_text(platform)
         (self.assets / 'Player-Windows-Mono-1.pdf').write_text('Windows-Mono')
         with ZipFile(self.builds / 'WashingVR.apk', 'w') as apk:
-            for name in ('AndroidManifest.xml', 'lib/arm64-v8a/libunity.so', 'lib/arm64-v8a/libil2cpp.so'):
+            for name in quest_package.RUNTIME:
                 apk.writestr(name, 'fixture')
-            apk.write(self.assets / itch.NOTICES, 'assets/' + itch.NOTICES)
-            apk.writestr('assets/Player-Android-IL2CPP-1.pdf', 'Android-IL2CPP')
+            for name in quest_package.ASSETS:
+                source = self.root / 'Quest/build/assets' / name
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text(name)
+                apk.write(source, 'assets/' + name)
+            lib = self.root / 'Quest/build/lib/arm64-v8a'
+            lib.mkdir(parents=True)
+            for name in ('libwashing.so', 'libopenxr_loader.so'):
+                (lib / name).write_text('fixture')
+
+    def test_stale_native_notice_blocks_upload(self):
+        (self.root / 'Quest/build/assets/licenses/Components.txt').write_text('changed')
+        with self.assertRaisesRegex(ValueError, 'stale Quest asset'):
+            itch.run(SimpleNamespace(platform='quest', upload=True))
+        self.butler.assert_not_called()
 
     def test_preview_is_read_only_and_returns_butler_status(self):
         for platform, channel in [('quest', 'android-quest'), ('windows', 'windows-pcvr')]:

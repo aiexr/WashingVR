@@ -42,3 +42,5 @@
 *.p7b
 *.apk.*
 __pycache__/
+
+/Quest/build/

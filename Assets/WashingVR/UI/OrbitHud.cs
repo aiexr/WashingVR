@@ -1,6 +1,10 @@
+#if WASHING_QUEST
+using WashingVR.Quest;
+#else
 using UnityEngine;
-using static WashingVR.Rendering.CabinetPalette;
 using UnityEngine.UI;
+#endif
+using static WashingVR.Rendering.CabinetPalette;
 using WashingVR.Core;
 using static WashingVR.Core.ReadoutPosition;
 using WashingVR.ChartImport;
@@ -10,9 +14,11 @@ namespace WashingVR.UI
 {
     public sealed partial class OrbitHud
     {
+#if !WASHING_QUEST
         readonly Font display = Resources.Load<Font>("WashingVR/LilitaOne-Regular");
         readonly Font labels = Resources.Load<Font>("WashingVR/VarelaRound-Regular");
         readonly RectTransform panel;
+#endif
         readonly Text header, value, detail, judgment;
         readonly SongEntry[] songs;
         readonly RecordCarousel carousel;
@@ -23,12 +29,18 @@ namespace WashingVR.UI
         float beatAt, judgedAt;
         int previousBeat, previousScore, previousCombo, previousMiss;
 
+#if !WASHING_QUEST
         public OrbitHud(Transform parent, Camera camera, SongEntry[] songs, ControlLayout layout, PlayDisplay options)
         {
+#else
+        public OrbitHud(SongEntry[] songs, ControlLayout layout, PlayDisplay options)
+        {
+#endif
             displayOptions = options;
             bindings = layout;
             this.songs = songs;
             carousel = new RecordCarousel(songs.Length);
+#if !WASHING_QUEST
             var canvas = new GameObject("Display", typeof(RectTransform), typeof(Canvas)).GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.worldCamera = camera;
@@ -38,6 +50,7 @@ namespace WashingVR.UI
             panel.sizeDelta = new Vector2(1600, 1600);
             // The marquee and judgment are printed on the frame, outside the glass.
             panel.localScale = Vector3.one * (CabinetSize.MenuRadius / 500);
+#endif
             const float frame = CabinetSize.FrameScale / CabinetSize.MenuRadius;
             header = Line("Title", 682 * frame, 54, Pearl);
             value = Line("Score", 34, 74, Pearl);
@@ -45,6 +58,7 @@ namespace WashingVR.UI
             judgment = Line("Judgment", -696 * frame, 62, Ink);
         }
 
+#if !WASHING_QUEST
         Text Line(string name, float y, int size, Color color)
         {
             var text = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
@@ -59,7 +73,7 @@ namespace WashingVR.UI
             text.raycastTarget = false;
             return text;
         }
-
+#endif
         public void Ready(bool inVR)
         {
             xr = inVR;

@@ -1,6 +1,10 @@
 using System;
 using System.Globalization;
+#if WASHING_QUEST
+using WashingVR.Quest;
+#else
 using UnityEngine;
+#endif
 using static WashingVR.Rendering.CabinetPalette;
 using WashingVR.ChartImport;
 using WashingVR.Core;
