@@ -2,6 +2,8 @@ Shader "WashingVR/Booth"
 {
     Properties
     {
+        [HideInInspector] _PressA ("Buttons 1-4", Vector) = (0,0,0,0)
+        [HideInInspector] _PressB ("Buttons 5-8", Vector) = (0,0,0,0)
         [HideInInspector] _Motion ("Moving lights", Float) = 0
         [HideInInspector] _Chase ("Light phase", Float) = 0
         [HideInInspector] _Travel ("Drum phase", Float) = 0
@@ -23,6 +25,7 @@ Shader "WashingVR/Booth"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Motion, _Chase, _Travel;
+                float4 _PressA, _PressB;
             CBUFFER_END
 
             struct Input
@@ -48,6 +51,14 @@ Shader "WashingVR/Booth"
                 Varyings output;
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                if (input.surface.x <= -2.0 && input.surface.y == 0.0)
+                {
+                    int lane = (int)(-input.surface.x - 2.0);
+                    float4 bank = lane < 4 ? _PressA : _PressB;
+                    float press = bank[lane % 4];
+                    input.position.z += 0.022 * press;
+                    input.tint.rgb = lerp(input.tint.rgb, float3(0.96, 1.0, 0.88), 0.5 * press);
+                }
                 output.position = TransformObjectToHClip(input.position);
                 output.local = input.position;
                 output.eye = TransformWorldToObject(GetCameraPositionWS()) - input.position;

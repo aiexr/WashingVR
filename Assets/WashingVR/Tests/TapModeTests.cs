@@ -18,6 +18,56 @@ namespace WashingVR.Tests
         void Click(bool down, double time, int hand = 0) =>
             input.Trigger(hand, down, .115f, .277f, -.43f, 10 + time, time, .3f, 1);
 
+        [TestCase(TapMode.Hit)]
+        [TestCase(TapMode.Trigger)]
+        [TestCase(TapMode.TriggerAndHit)]
+        public void BothRingsHitAllEightLanesWithoutDoubleCounting(TapMode mode)
+        {
+            for (int lane = 0; lane < 8; lane++)
+            {
+                float angle = (lane + .5f) * (float)Math.PI / 4;
+                float x = (float)Math.Sin(angle), y = (float)Math.Cos(angle);
+                var game = new TapSession(new[] { new TapNote(lane, 1), new TapNote(lane, 1.04) }, .045, .11);
+                input.Reset(game, mode);
+                const float dot = CabinetSize.DotRadius, cap = CabinetSize.ButtonRadius;
+                input.Motion(0, x * cap, y * cap, -.06f, 10.98, .98, dot, 1);
+                input.Trigger(0, true, x * cap, y * cap, 0, 11, 1, dot, 1);
+                input.Motion(0, x * cap, y * cap, 0, 11.01, 1.01, dot, 1);
+                Assert.AreEqual(1 << lane, input.ButtonsDown);
+                input.Advance(1.03);
+                Assert.AreEqual(Judgment.Perfect, game.GetJudgment(0));
+                input.Motion(0, x * dot, y * dot, 0, 11.04, 1.04, dot, 1);
+                Assert.AreEqual(0, input.ButtonsDown);
+                input.Advance(1.06);
+                Assert.AreEqual(Judgment.Pending, game.GetJudgment(1));
+                input.Trigger(0, false, x * dot, y * dot, -.04f, 11.07, 1.07, dot, 1);
+                input.Motion(0, x * dot, y * dot, -.04f, 11.07, 1.07, dot, 1);
+                input.Trigger(0, true, x * dot, y * dot, 0, 11.08, 1.08, dot, 1);
+                input.Motion(0, x * dot, y * dot, 0, 11.08, 1.08, dot, 1);
+                input.Advance(1.10);
+                Assert.AreEqual(2, game.PerfectCount);
+            }
+        }
+
+        [Test]
+        public void BezelHoldsAndGapsRespectTheButtonShape()
+        {
+            var note = new TapNote(1, 1, NoteKind.Hold, .2);
+            var point = note.Point(0) * (CabinetSize.ButtonRadius / CabinetSize.DotRadius);
+            var game = new TapSession(new[] { note }, .045, .11);
+            input.Reset(game);
+            input.Pointer(point.Length(), 0, true, .97);
+            input.Pointer(0, 0, false, .98);
+            input.Advance(1);
+            Assert.IsFalse(game.Started(0));
+            input.Pointer(point.X, point.Y, true, 1);
+            for (int i = 1; i <= 4; i++) input.Advance(1 + i * .05);
+            Assert.AreEqual(1, game.PerfectCount);
+            Assert.AreEqual(2, input.ButtonsDown);
+            input.Pointer(0, 0, false, 1.21);
+            Assert.AreEqual(0, input.ButtonsDown);
+        }
+
         [TestCase(TapMode.Hit, false)]
         [TestCase(TapMode.Trigger, false)]
         [TestCase(TapMode.TriggerAndHit, false)]

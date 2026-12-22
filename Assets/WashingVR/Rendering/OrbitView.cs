@@ -108,21 +108,25 @@ namespace WashingVR.Rendering
             indices.Clear();
             colors.Clear();
             // Sink the glass behind the targets. Markers stay on the hit plane.
+            const float menu = CabinetSize.MenuRadius;
+            const float edge = CabinetSize.GlassRadius;
             Vector3 glass = new Vector3(0, 0, r * .056f);
-            Arc(glass, r * 1.22f, r * 1.22f, 0, 360, 96, Charcoal);
-            Arc(glass, r * 1.22f, r * .008f, 0, 360, 96, Rail);
+            Arc(glass, edge, edge, 0, 360, 96, Charcoal);
+            Arc(glass, edge, r * .008f, 0, 360, 96, Rail);
             if (!showDots)
             {
                 // Printed scale around the glass. Eight long marks line up with the dots.
                 for (int i = 0; i < 128; ++i)
                 {
                     bool major = i % 16 == 8;
-                    Arc(glass, r * 1.183f, r * (major ? .055f : .022f),
+                    Arc(glass, menu * 1.183f, menu * (major ? .055f : .022f),
                         i * 360f / 128 - .35f, .7f, 1, major ? Vermilion : Rail);
                 }
                 return;
             }
-            if (playing) Arc(glass, r * .37f, r * .009f, 0, 360, 64, Rail);
+            if (playing)
+                for (int i = 0; i < 8; ++i)
+                    Arc(glass, r * TapNote.SpawnRadius, r * .009f, ZoneCrossing.CenterDegrees(i) - 9, 18, 6, Rail);
             Arc(glass, r * 1.005f, r * .01f, 0, 360, 128, Tint(0x697376));
             for (int i = 0; i < 8; ++i) Target(i, r);
             if (playing) DrawImpacts(r);
@@ -165,8 +169,7 @@ namespace WashingVR.Rendering
         public void Note(int zone, float r, float progress, bool paired = false)
         {
             if (vertices.Count > 53000) return;
-            float distance = r * (.38f + .62f * progress);
-            Vector3 center = Radial(ZoneCrossing.CenterDegrees(zone)) * distance;
+            Vector3 center = Radial(ZoneCrossing.CenterDegrees(zone)) * (r * TapNote.ApproachRadius(progress));
             r *= Entry(progress);
             // Leave the center clear so the white target stays visible at impact.
             Arc(center, r * .113f, r * .056f, 0, 360, 36, Ink);
@@ -177,7 +180,7 @@ namespace WashingVR.Rendering
         public void Hand(int hand, Vector3 tip, bool projected)
         {
             Color32 color = hand == 0 ? Aqua : Vermilion;
-            if (projected) tip.z = 0;
+            if (projected) tip.z = -.015f;
             Arc(tip, .025f, .006f, 0, 360, 24, color);
             Arc(tip, .008f, .008f, 0, 360, 16, Pearl);
             if (projected) return;

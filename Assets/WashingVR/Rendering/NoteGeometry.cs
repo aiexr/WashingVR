@@ -111,8 +111,7 @@ namespace WashingVR.Rendering
             float entry = started ? 1 : Entry(approach);
             if (entry <= 0) return;
             if (slide) Slider(note, r, elapsed - note.Delay, paired, entry);
-            var point = Position(note.Point(t), r);
-            if (!started && !note.Screen && !slide) point = point * (.38f + .62f * approach);
+            var point = Position(started ? note.Point(t) : note.ApproachPoint(approach), r);
             r *= entry;
             Arc(point, r * .123f, r * .123f, 0, 360, 36, Ink);
             Arc(point, r * .112f, r * .112f, 0, 360, 36, color);
@@ -139,7 +138,7 @@ namespace WashingVR.Rendering
                 for (int i = 0; i < 4; ++i)
                     Arc(point, outer * r, .021f * r, 90 * i + gap / 2, 90 - gap, 12, color);
             }
-            else if (started || slide)
+            else if (started)
                 Arc(point, outer * r, .016f * r, 0, 360 * fraction, 48, color);
         }
     }

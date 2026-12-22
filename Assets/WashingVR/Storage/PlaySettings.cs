@@ -1,12 +1,12 @@
 using System;
 using UnityEngine;
+using WashingVR.Core;
 
 namespace WashingVR.Storage
 {
     [Serializable]
     public sealed class PlaySettings
     {
-        [Range(.18f, .4f)] public float radius = .29f;
         [Range(.32f, .8f)] public float reach = .59f;
         [Range(-.55f, .2f)] public float height = -.032f;
         [Range(-.3f, .3f)] public float horizontal;
@@ -15,6 +15,8 @@ namespace WashingVR.Storage
         [Range(10, 100)] public int perfectMs = 45;
         [Range(35, 220)] public int goodMs = 110;
         [Range(-200, 200)] public int latencyMs;
+
+        public PlayDisplay display = new PlayDisplay();
 
         const string Preferences = "WashingVR.play.v1";
 

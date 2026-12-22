@@ -12,6 +12,69 @@ namespace WashingVR.Tests
     public sealed class TrackTests
     {
         [Test]
+        public void DotAndButtonCentersShareEachLaneAtFixedPhysicalDistances()
+        {
+            Assert.AreEqual(.26, CabinetSize.MenuRadius * CabinetSize.GlassUnits, .00001);
+            Assert.AreEqual(.35, CabinetSize.FrameScale * CabinetSize.RimUnits, .00001);
+            for (int lane = 0; lane < 8; lane++)
+            {
+                var dot = new TapNote(lane, 1).Point(0) * CabinetSize.DotRadius;
+                double a = ZoneCrossing.CenterDegrees(lane) * Math.PI / 180;
+                var button = new Vector2((float)Math.Sin(a), (float)Math.Cos(a)) * CabinetSize.ButtonRadius;
+                Assert.AreEqual(.235, dot.Length(), .00001);
+                Assert.AreEqual(.305, button.Length(), .00001);
+                Assert.AreEqual(.070, Vector2.Distance(dot, button), .00001);
+                Assert.AreEqual(lane, CabinetSize.ButtonZone(button / CabinetSize.DotRadius));
+                Assert.AreEqual(-1, CabinetSize.ButtonZone(dot / CabinetSize.DotRadius));
+            }
+        }
+
+        [Test]
+        public void RingHeadsStartAtTheInnerMarkersAndReachTheDotTogether()
+        {
+            for (int zone = 0; zone < 8; zone++)
+            {
+                foreach (var note in new[] { new TapNote(zone, 1), new TapNote(zone, 1, NoteKind.Break),
+                    new TapNote(zone, 1, NoteKind.Hold, .5), new TapNote(zone, 1, NoteKind.Slide, .5, (zone + 3) % 8, .5) })
+                {
+                    var dot = note.Point(0);
+                    Assert.AreEqual(dot * .25f, note.ApproachPoint(0));
+                    Assert.AreEqual(dot * .625f, note.ApproachPoint(.5f));
+                    Assert.AreEqual(dot, note.ApproachPoint(1));
+                }
+            }
+        }
+
+        [Test]
+        public void ScreenHeadsStayAtTheirChartPositions()
+        {
+            var route = new SlideRoute(new[] { new Vector2(.4f, .2f), Vector2.UnitY }, 1);
+            foreach (var note in new[] { new TapNote(12, 1, NoteKind.Touch), new TapNote(21, 1, NoteKind.TouchHold, .5),
+                new TapNote(17, 1, NoteKind.Slide, .5, 1, .5, route: route) })
+            {
+                Assert.AreEqual(note.Point(0), note.ApproachPoint(0));
+                Assert.AreEqual(note.Point(0), note.ApproachPoint(.5f));
+                Assert.AreEqual(note.Point(0), note.ApproachPoint(1));
+            }
+        }
+
+        [Test]
+        public void HidingEitherReadoutSurvivesChartsThatNeedTheCenter()
+        {
+            var display = new PlayDisplay();
+            foreach (ReadoutPosition score in Enum.GetValues(typeof(ReadoutPosition)))
+            foreach (ReadoutPosition combo in Enum.GetValues(typeof(ReadoutPosition)))
+            {
+                display.score = score;
+                display.combo = combo;
+                var clear = display.Layout(true);
+                Assert.AreEqual(score == ReadoutPosition.Off ? score : ReadoutPosition.Top, clear.score);
+                Assert.AreEqual(combo == ReadoutPosition.Off ? combo : ReadoutPosition.Top, clear.combo);
+                Assert.AreEqual((score, combo), display.Layout(false));
+            }
+        }
+
+        [Test]
         public void PauseKeepsPracticeTimingScoreAndQueuedHitsButIgnoresMenuInput()
         {
             var run = new PulsePlayback(new[] { new TapNote(0, 4), new TapNote(1, 5), new TapNote(2, 5) }, 8, false);

@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using WashingVR.Core;
 
 namespace WashingVR.Rendering
 {
-    // Two fixed meshes. The room follows recentering only. The cabinet uses
-    // board radii as units so the glass always fits the eight strike zones.
+    // The room follows recentering only. The cabinet follows reach and height adjustments.
     public sealed class ArcadeBooth : IDisposable
     {
         readonly Material paint;
@@ -13,6 +13,10 @@ namespace WashingVR.Rendering
         readonly Mesh shell, machine;
         static readonly int Chase = Shader.PropertyToID("_Chase");
         static readonly int Travel = Shader.PropertyToID("_Travel");
+        static readonly int PressA = Shader.PropertyToID("_PressA");
+        static readonly int PressB = Shader.PropertyToID("_PressB");
+        readonly float[] press = new float[8];
+        int movingButtons;
         float travel;
         static readonly int Motion = Shader.PropertyToID("_Motion");
 
@@ -23,6 +27,7 @@ namespace WashingVR.Rendering
             room.SetParent(trackingSpace, false);
             cabinet = new GameObject("Bubble cabinet").transform;
             cabinet.SetParent(board, false);
+            cabinet.localScale = Vector3.one * CabinetSize.FrameScale;
             shell = Attach(room, BoothGeometry.Room());
             machine = Attach(cabinet, BoothGeometry.Cabinet());
         }
@@ -41,7 +46,20 @@ namespace WashingVR.Rendering
             room.localRotation = facing;
         }
 
-        public void Resize(float radius) => cabinet.localScale = Vector3.one * radius;
+        public void Buttons(int down)
+        {
+            if ((movingButtons | down) == 0) return;
+            float dt = Time.unscaledDeltaTime;
+            movingButtons = 0;
+            for (int lane = 0; lane < 8; lane++)
+            {
+                bool held = (down & (1 << lane)) != 0;
+                press[lane] = held ? Math.Min(1, press[lane] + dt * 60) : Math.Max(0, press[lane] - dt * 10);
+                if (press[lane] > 0) movingButtons |= 1 << lane;
+            }
+            paint.SetVector(PressA, new Vector4(press[0], press[1], press[2], press[3]));
+            paint.SetVector(PressB, new Vector4(press[4], press[5], press[6], press[7]));
+        }
 
         public void Lights(bool moving, float phase)
         {
@@ -178,11 +196,13 @@ namespace WashingVR.Rendering
         void Bezel()
         {
             // Each pair is a radius and a depth behind the strike plane.
+            const float inner = CabinetSize.RimUnits * CabinetSize.GlassRadius / CabinetSize.RimRadius;
             var profile = new (float radius, float z, int color)[] {
-                (1.34f, .085f, Ink), (1.331f, .048f, Steel), (1.315f, .018f, Cream),
+                (CabinetSize.RimUnits, .085f, Ink), (1.331f, .048f, Steel), (1.315f, .018f, Cream),
                 (1.30f, .003f, Cream), (1.29f, .003f, Red), (1.276f, .003f, Red),
-                (1.265f, .009f, Cream), (1.246f, .022f, Steel), (1.24f, .034f, Ink),
-                (1.227f, .055f, Ink), (1.215f, .084f, Ink)
+                (1.265f, .009f, Cream), (1.24f, .012f, Cream), (1.06f, .012f, Cream),
+                (1.04f, .007f, Cream), (1.023f, .012f, Steel), (1.012f, .027f, Ink),
+                (inner, .05f, Ink), (inner - .006f, .084f, Ink)
             };
             for (int i = 0; i <= 96; i++)
             {
@@ -192,11 +212,44 @@ namespace WashingVR.Rendering
                 {
                     var p = profile[j];
                     int n = positions.Count;
-                    float direction = j < 4 ? 1 : -1;
+                    // The flat annulus faces the player. Only the rolled edges tilt.
+                    var before = profile[Math.Max(0, j - 1)];
+                    var after = profile[Math.Min(profile.Length - 1, j + 1)];
+                    float radial = before.z - after.z, depth = after.radius - before.radius;
+                    float length = (float)Math.Sqrt(radial * radial + depth * depth);
                     Point(x * p.radius, y * p.radius, p.z,
-                        p.color, -1, direction * x * .75f, direction * y * .75f, -.66f);
+                        p.color, -1, x * radial / length, y * radial / length, depth / length);
                     if (i > 0 && j > 0) Quad(n - profile.Length - 1, n - profile.Length, n, n - 1);
                 }
+            }
+        }
+
+        void BezelButton(int lane)
+        {
+            // Build a horizontal rocker at twelve o'clock, then rotate its local axes into the lane.
+            const float units = CabinetSize.RimUnits / CabinetSize.RimRadius;
+            const float y = CabinetSize.ButtonRadius * units;
+            const float w = CabinetSize.ButtonWidth * units, h = CabinetSize.ButtonHeight * units;
+            int first = positions.Count;
+            Enamel(0, y, -.004f, w + .040f, h + .040f, h / 2 + .020f, .015f, Ink);
+            Enamel(0, y, -.009f, w + .021f, h + .021f, h / 2 + .0105f, .009f, Steel);
+            Panel(0, y, -.011f, w + .010f, h + .010f, Ink, h / 2 + .005f);
+
+            // Negative keys identify moving vertices without adding a draw call per button.
+            float key = -2 - lane;
+            Enamel(0, y, -.034f, w, h, h / 2, .032f, Teal, key);
+            Enamel(0, y, -.040f, w - .032f, h - .032f, h / 2 - .016f, .017f, 0x72e2d8, key);
+            for (int rib = -1; rib <= 1; rib++)
+                Panel(rib * .044f, y, -.043f, .016f, rib == 0 ? .088f : .060f,
+                    Teal, .008f, phase: key);
+
+            float angle = CabinetSize.LaneDegrees(lane) * Mathf.Deg2Rad;
+            float sin = Mathf.Sin(angle), cos = Mathf.Cos(angle);
+            Vector3 RotateKey(Vector3 v) => new Vector3(cos * v.x + sin * v.y, cos * v.y - sin * v.x, v.z);
+            for (int i = first; i < positions.Count; i++)
+            {
+                positions[i] = RotateKey(positions[i]);
+                normals[i] = RotateKey(normals[i]);
             }
         }
 
@@ -223,16 +276,10 @@ namespace WashingVR.Rendering
             g.Enamel(0, 1.405f, .032f, 1.51f, .23f, .10f, .055f, Ink);
 
             g.Bezel();
+            for (int lane = 0; lane < 8; lane++) g.BezelButton(lane);
 
             for (int s = -1; s <= 1; s += 2)
             {
-                for (int i = 0; i < 11; i++)
-                {
-                    float y = (i - 5) * .17f;
-                    float x = s * (1.368f - .28f * y * y);
-                    g.Panel(x, y, .056f, .062f, .145f, Ink, .031f);
-                    g.Enamel(x, y, .024f, .044f, .123f, .022f, .021f, s < 0 ? Aqua : Red, i * .08f);
-                }
                 for (int i = 0; i < 5; i++)
                 {
                     g.Vent(s * (.86f + i * .088f), 1.37f, .18f);

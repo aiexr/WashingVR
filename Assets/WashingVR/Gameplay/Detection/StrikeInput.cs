@@ -144,8 +144,23 @@ namespace WashingVR.Gameplay
             if (!waitingForClick[hand]) Queue(zone, songSeconds - (eventTime - crossed), hand);
         }
 
-        bool Down(int hand) => hand == 2 ? mouseDown : ModeFor(hand) == TapMode.Trigger ? held[hand] :
+        bool Down(int hand) => hand == 2 ? mouseDown && !suppressPointer : ModeFor(hand) == TapMode.Trigger ? held[hand] :
             crossing[hand].Touching && (ModeFor(hand) == TapMode.Hit || held[hand]);
+
+        public int ButtonsDown
+        {
+            get
+            {
+                int mask = 0;
+                for (int hand = 0; hand < positions.Length; ++hand)
+                {
+                    if (!Down(hand)) continue;
+                    int zone = CabinetSize.ButtonZone(positions[hand]);
+                    if (zone >= 0) mask |= 1 << zone;
+                }
+                return mask;
+            }
+        }
 
         bool Contact(int hand, float x, float y, float radius, double time)
         {
@@ -164,9 +179,9 @@ namespace WashingVR.Gameplay
             bool pressed = down && !mouseDown;
             mouseDown = down;
             if (!down) { contacts[2] = -1; return; }
-            if (Contact(2, x, y, 1, time) || !pressed || Math.Abs(positions[2].Length() - 1) > .24) return;
-            int zone = ((int)Math.Floor(Math.Atan2(x, y) * 4 / Math.PI) + 8) % 8;
-            Queue(zone, time, 2);
+            if (Contact(2, x, y, 1, time) || !pressed) return;
+            int zone = ZoneCrossing.ZoneAt(x, y, 1, 1);
+            if (zone >= 0) Queue(zone, time, 2);
         }
 
         public void PreviewTap(int zone, double songSeconds) => Queue(zone, songSeconds, -1);

@@ -189,7 +189,8 @@ namespace WashingVR.Core
             float t = Math.Min(1, (float)(now - start) / Micros(note.Duration));
             if (now - trace.LastContact > 80000)
                 Miss(i, t);
-            else if (down && Vector2.DistanceSquared(position, note.Point(t)) <= .22f * .22f)
+            else if (down && (Vector2.DistanceSquared(position, note.Point(t)) <= .22f * .22f ||
+                (note.Kind == NoteKind.Hold && CabinetSize.ButtonZone(position) == note.Zone)))
             {
                 trace.LastContact = now;
                 if (now < end) return;

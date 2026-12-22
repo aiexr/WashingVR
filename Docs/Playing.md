@@ -31,7 +31,13 @@ Use a controller trigger or mouse click to choose a record or press a button. On
 
 Open **Controls → Note speed** to preview and set the global speed. **Faster** shortens the approach by 0.05 seconds and **Slower** adds 0.05 seconds. The range is 0.45–2.40 seconds. **Default** restores 1.25 seconds. In song select, the right stick also adjusts approach time. Push up for faster notes or down for slower ones. Playback speed and scoring windows stay the same.
 
-**Pulse** and **Redline** use the eight white dots. **Drift** adds touches, holds, sliders and breaks.
+Open [Display](display.png) from **Controls** or **Pause** to place score and combo independently at the center or top, or turn either off. Charts that use the center for touches or sliders move visible counters to the top. Turn off **Judgments** to hide timing text. These settings leave scoring and results unchanged.
+
+## Playing notes
+
+Each white dot lines up with a bezel button. Tap either when the note reaches the dot. If you start a slider on a button, move to the dot during the waiting beat. The cabinet has fixed dimensions based on estimated arcade spacing. The dots sit 23.5 cm from the center and the buttons sit 30.5 cm from it.
+
+**Pulse** and **Redline** use the eight ring lanes. **Drift** adds touches, holds, sliders and breaks.
 
 | Color | How to play |
 | --- | --- |

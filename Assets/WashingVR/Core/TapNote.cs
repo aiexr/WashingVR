@@ -62,6 +62,13 @@ namespace WashingVR.Core
         public float Length => route != null ? route.Length : Shape == SlideShape.Line ? Vector2.Distance(Polar(Zone, 1), Polar(EndZone, 1)) :
             Shape == SlideShape.Fold ? 2 : Math.Abs(Sweep) * (float)Math.PI / 4;
 
+        // Outer heads grow on the inner ring and meet their target on the beat.
+        // A screen note closes in place. Its position can be anywhere on the glass.
+        public const float SpawnRadius = .25f;
+        public static float ApproachRadius(float progress) =>
+            SpawnRadius + (1 - SpawnRadius) * Math.Clamp(progress, 0, 1);
+        public Vector2 ApproachPoint(float progress) => Screen ? Point(0) : Point(0) * ApproachRadius(progress);
+
         public Vector2 Point(float progress)
         {
             if (route != null)

@@ -2,6 +2,7 @@ using UnityEngine;
 using static WashingVR.Rendering.CabinetPalette;
 using UnityEngine.UI;
 using WashingVR.Core;
+using static WashingVR.Core.ReadoutPosition;
 using WashingVR.ChartImport;
 using WashingVR.Gameplay;
 
@@ -22,8 +23,9 @@ namespace WashingVR.UI
         float beatAt, judgedAt;
         int previousBeat, previousScore, previousCombo, previousMiss;
 
-        public OrbitHud(Transform parent, Camera camera, SongEntry[] songs, ControlLayout layout)
+        public OrbitHud(Transform parent, Camera camera, SongEntry[] songs, ControlLayout layout, PlayDisplay options)
         {
+            displayOptions = options;
             bindings = layout;
             this.songs = songs;
             carousel = new RecordCarousel(songs.Length);
@@ -34,13 +36,16 @@ namespace WashingVR.UI
             panel.SetParent(parent, false);
             panel.localPosition = new Vector3(0, 0, -.006f);
             panel.sizeDelta = new Vector2(1600, 1600);
-            header = Line("Title", 682, 54, Pearl);
+            // The marquee and judgment are printed on the frame, outside the glass.
+            panel.localScale = Vector3.one * (CabinetSize.MenuRadius / 500);
+            const float frame = CabinetSize.FrameScale / CabinetSize.MenuRadius;
+            header = Line("Title", 682 * frame, 54, Pearl);
             value = Line("Score", 34, 74, Pearl);
             detail = Line("Combo", -45, 34, Aqua);
-            judgment = Line("Judgment", -696, 62, Ink);
+            judgment = Line("Judgment", -696 * frame, 62, Ink);
         }
 
-        Text Line(string name, int y, int size, Color color)
+        Text Line(string name, float y, int size, Color color)
         {
             var text = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
             text.rectTransform.SetParent(panel, false);
@@ -54,8 +59,6 @@ namespace WashingVR.UI
             text.raycastTarget = false;
             return text;
         }
-
-        public void Scale(float radius) => panel.localScale = Vector3.one * (radius / 500);
 
         public void Ready(bool inVR)
         {
@@ -81,6 +84,8 @@ namespace WashingVR.UI
             previousBeat = previousMiss = previousScore = previousCombo = -1;
             header.text = Name(Track, 14);
             value.rectTransform.localScale = Vector3.one;
+            value.fontSize = 74;
+            value.rectTransform.anchoredPosition = new Vector2(0, 0);
             value.text = "Ready";
             detail.text = judgment.text = "";
         }
@@ -113,18 +118,19 @@ namespace WashingVR.UI
                 detail.text = "";
                 return;
             }
-            string points = score.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-            if (session.UsesCenter)
-            {
-                header.text = points + "     " + session.Combo + " chain";
-                value.text = detail.text = "";
-            }
-            else
-            {
-                value.text = points;
-                detail.text = session.Combo + " chain";
-            }
-            if (!changed) return;
+            var layout = displayOptions.Layout(session.UsesCenter);
+            string points = layout.score == Off ? "" : Number(score);
+            string combo = layout.combo == Off ? "" : session.Combo + " combo";
+            if (layout.score == Top)
+                header.text = layout.combo == Top ? points + "    " + combo : points;
+            else if (layout.combo == Top) header.text = combo;
+
+            bool stacked = layout.score == Center && layout.combo == Center;
+            value.rectTransform.anchoredPosition = new Vector2(0, stacked ? 26 : 0);
+            value.fontSize = layout.score == Center ? 44 : 62;
+            value.text = layout.score == Center ? points : layout.combo == Center ? session.Combo.ToString() : "";
+            detail.text = stacked ? combo : "";
+            if (!changed || !displayOptions.judgments) return;
             switch (session.LastJudgment)
             {
                 case Judgment.Perfect: judgment.text = "PERFECT"; break;

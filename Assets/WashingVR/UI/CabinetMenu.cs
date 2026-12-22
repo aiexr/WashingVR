@@ -9,11 +9,11 @@ using WashingVR.Rendering;
 
 namespace WashingVR.UI
 {
-    // All menu positions use the HUD's 500 units per board radius. The same
+    // All menu positions use the HUD's 500 units per menu radius. The same
     // rectangles drive the labels, drawn faces and pointer hit tests.
     public sealed partial class OrbitHud
     {
-        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Playing, Paused, Results, Details }
+        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Playing, Paused, Results, Details }
         readonly List<Text> lines = new List<Text>();
         readonly List<(int x, int y, int width, int height, bool primary, bool sleeve, Action select)> buttons =
             new List<(int, int, int, int, bool, bool, Action)>();
@@ -87,6 +87,9 @@ namespace WashingVR.UI
                 case Page.Lobby:
                     SongSelect();
                     break;
+                case Page.Display:
+                    DisplayPage();
+                    break;
                 case Page.Paused:
                     PausePage();
                     break;
@@ -105,7 +108,7 @@ namespace WashingVR.UI
                 case Page.Notes:
                     Label("Notes", 0, 411, 64, Pearl);
                     Label("Tap / Hold", 0, 304, 44, Vermilion);
-                    Label("Tap on the dot. Hold the bars until the ring empties.", 0, 246, 32, Pearl);
+                    Label("Tap the dot or button. Hold until the ring empties.", 0, 246, 32, Pearl);
                     Label("Touch / Slide", 0, 147, 44, NoteBlue);
                     Label("Touch as the ring closes. For slides, tap the head,", 0, 89, 32, Pearl);
                     Label("wait one beat and follow the arrows.", 0, 45, 32, Pearl);
@@ -122,7 +125,7 @@ namespace WashingVR.UI
                     EditPage();
                     break;
                 case Page.Approach:
-                    Label("Global note speed", 0, 80, 64, Pearl);
+                    Label("Global note speed", 0, 62, 60, Pearl);
                     Label(approach.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s", 0, -34, 62, Gold);
                     Button("Slower", -260, -34, 222, () => SetApproach(approach + .05f));
                     Button("Faster", 260, -34, 222, () => SetApproach(approach - .05f));
@@ -157,7 +160,8 @@ namespace WashingVR.UI
             Show(Page.Controls);
         }
 
-        public void Back() => Show(page == Page.Capture || page == Page.Reset || page == Page.Approach ? Page.Controls :
+        public void Back() => Show(EditingDisplay ? displayFrom :
+            page == Page.Capture || page == Page.Reset || page == Page.Approach ? Page.Controls :
             page == Page.Details ? Page.Results : page == Page.Notes ? Page.Tutorial : Page.Lobby);
 
         void TutorialPage()
@@ -167,12 +171,12 @@ namespace WashingVR.UI
             if (xr)
             {
                 if (mode == TapMode.Hit)
-                    Label("Touch the dot, then pull back", 0, 28, 34, Aqua);
+                    Label("Tap the dot or its button, then pull back", 0, 28, 34, Aqua);
                 else
                 {
                     Label(Hands(ControlLayout.HandTap), 0, 32, 38, Aqua);
                     Label(mode == TapMode.Trigger ? "Aim from any distance and press" :
-                        "Hold while touching the dot", 0, -32, 34, Pearl);
+                        "Hold while tapping the dot or button", 0, -32, 34, Pearl);
                 }
                 Label(mode == TapMode.Hit ? "Trace the ring to slide" : "Keep holding to slide", 0, -105, 34, Pearl);
             }
@@ -205,7 +209,7 @@ namespace WashingVR.UI
             Row(58, "Mode", xr ? Hands(ControlLayout.HandMode) : Key(ControlLayout.Mode));
             Row(-14, "Lights", xr ? Hands(ControlLayout.HandLights) : Key(ControlLayout.Lights));
             Row(-86, "Reach / height", xr ? "Left stick" : "Arrow keys");
-            if (xr) Row(-158, "Size / speed", "Right stick");
+            if (xr) Row(-158, "Note speed", "Right stick");
             Row(xr ? -230 : -158, "Pause", xr ? "Left Menu" : "Esc");
             Button("Done", -127, -339, 216, Back);
             Button("Edit", 127, -339, 216, Controls);
@@ -213,7 +217,8 @@ namespace WashingVR.UI
 
         void EditPage()
         {
-            Label("Controls", 0, 353, 54, Pearl);
+            Label("Controls", -124, 357, 54, Pearl);
+            Button("Display", 137, 357, 226, OpenDisplay, height: 76);
             Button(ModeName, -150, 252, 298, ChangeMode);
             Button(movingLights ? "Moving lights" : "Steady lights", 160, 252, 280, ChangeLights);
             string tab = xr ? device + " hand" : dots ? "Dots" : "Keyboard";
@@ -309,7 +314,7 @@ namespace WashingVR.UI
 
         public void DrawMenu(OrbitView view, float radius)
         {
-            float scale = radius / 500;
+            float scale = CabinetSize.MenuRadius / 500;
             float reveal = revealing ? Reveal(.20f) : 1;
             if (revealing)
             {
@@ -321,7 +326,7 @@ namespace WashingVR.UI
                 view.Timeline(scale, SeekHalfWidth, SeekY, lastStart > 0 ? (float)(PracticeStart / lastStart) : 0);
             if (page == Page.Results) DrawScorecard(view, scale);
             if (page == Page.Details) DrawTable(view, scale);
-            if (page == Page.Approach || Paused)
+            if (page == Page.Approach || page == Page.Paused)
             {
                 float seconds = Paused ? draftApproach : approach;
                 float phase = Mathf.Repeat(Time.unscaledTime - previewStart, seconds + .26f);
@@ -340,7 +345,7 @@ namespace WashingVR.UI
                 if (b.sleeve) continue; // Record sleeves have their own focus border.
                 view.MenuButton(scale, b.x, b.y, b.width, b.height, b.primary, i == focus);
             }
-            if (reveal < 1) view.Dim(radius, 1 - reveal);
+            if (reveal < 1) view.Dim(CabinetSize.MenuRadius, 1 - reveal);
         }
     }
 }

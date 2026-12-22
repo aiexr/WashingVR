@@ -1,6 +1,6 @@
 # WashingVR
 
-WashingVR is a VR rhythm game set in a tiny laundromat arcade. Tap the eight dots around the cabinet, hold notes on the glass and follow moving sliders. Start with **Pulse**, try the touch targets in **Drift**, or take on **Redline** at 150 BPM.
+WashingVR is a VR rhythm game set in a tiny laundromat arcade. Tap a white dot or its matching bezel button, hold notes and follow sliders across the glass. Start with **Pulse**, try the touch targets in **Drift**, or take on **Redline** at 150 BPM.
 
 ![Song select in the WashingVR arcade](Docs/lobby.png)
 
@@ -22,19 +22,21 @@ Set the global note speed in [Controls → Note speed](Docs/note-speed.png). Not
 
 During a song, press **Menu** on the left controller or **Esc** to [pause](Docs/pause.png). Move the left stick sideways or use the arrow keys to preview a speed. Choose **Save for song** or **Save as default**. Other songs keep their custom speeds.
 
+In [Display](Docs/display.png), choose **Center**, **Top** or **Off** separately for score and combo. You can also hide judgment text. Open Display from Controls or the pause menu.
+
 Choose [Practice](Docs/practice.png) under **Play**. Drag the timeline with a trigger or mouse to hear the song at that point. Set the speed from 50% to 150% and press **Start**. Pitch changes with speed. **Retry** repeats your settings. Practice scores stay out of your personal bests.
 
 ## Playing in VR
 
 **Quest hand tracking is experimental.** Set the controllers down and tap a record with either index finger. Touch the glass to play, lift between taps and keep contact through holds and slides. Bare hands always use direct touch.
 
-**With controllers**, line up either cursor with a record and squeeze the trigger. Choose **Play** or use the right grip. The left grip recenters the ring. In song select, use the left stick for reach and height and the right stick for size and speed. **Tutorial** shows your current bindings. **Controls** lets you change them, choose a hit mode and switch between moving and steady lights. Steady lights also pause the washer drums and mascot.
+**With controllers**, line up either cursor with a record and squeeze the trigger. Choose **Play** or use the right grip. The left grip recenters the ring. In song select, use the left stick for reach and height and the right stick for note speed. **Tutorial** shows your current bindings. **Controls** lets you change them, choose a hit mode and switch between moving and steady lights. Steady lights also pause the washer drums and mascot.
 
 | Mode | When the circle reaches the dot |
 | --- | --- |
-| Hit (default) | Tap through the dot. Pull back before another tap. |
+| Hit (default) | Tap the dot or its button. Pull back before another tap. |
 | Trigger | Line up the cursor and squeeze the trigger. You can keep your hands close to you. |
-| Trigger + hit | Touch the dot with the trigger squeezed on that hand. |
+| Trigger + hit | Touch the dot or its button with the trigger squeezed on that hand. |
 
 Red notes are taps or holds. Blue notes are touches or sliders. Start yellow notes together. An orange diamond marks a break worth five taps.
 

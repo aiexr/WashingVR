@@ -117,7 +117,7 @@ namespace WashingVR.Gameplay
                     if (!playback.Playing) return;
                     Vector3 p = ToBoard(position);
                     playback.Input.Trigger(hand, pressed, p.x, p.y, p.z, time, playback.Calibrated(song.AtInput(time)),
-                        settings.radius, settings.sensitivity);
+                        CabinetSize.DotRadius, settings.sensitivity);
                 };
                 hands[i].Moved += (position, time) => Motion(hand, position, time);
             }
@@ -126,7 +126,8 @@ namespace WashingVR.Gameplay
             view = new OrbitView(board);
             booth = new ArcadeBooth(transform, board);
             var songs = SongEntry.Discover(System.IO.Path.Combine(Application.persistentDataPath, "Import"));
-            hud = new OrbitHud(board, head, songs, controls.Layout);
+            hud = new OrbitHud(board, head, songs, controls.Layout, settings.display);
+            hud.DisplayChanged += settings.Save;
             LoadTrack(hud.Track);
             hud.SetApproach(settings.approachSeconds);
             hud.ApproachChanged += seconds =>
@@ -182,20 +183,17 @@ namespace WashingVR.Gameplay
             var board = view.Root;
             board.localRotation = facing;
             board.localPosition = origin + facing * new Vector3(settings.horizontal, settings.height, settings.reach);
-            hud.Scale(settings.radius);
-            booth.Resize(settings.radius);
         }
 
         void Adjust()
         {
             Vector2 placement = controls.Placement;
-            Vector2 scale = controls.Scale;
-            if (placement.sqrMagnitude < .16f && scale.sqrMagnitude < .16f) return;
+            float speed = controls.SpeedAxis;
+            if (placement.sqrMagnitude < .16f && Mathf.Abs(speed) < .4f) return;
             float dt = Time.unscaledDeltaTime;
             settings.height = Mathf.Clamp(settings.height + placement.y * dt * .25f, -.55f, .2f);
             settings.reach = Mathf.Clamp(settings.reach + placement.x * dt * .18f, .32f, .8f);
-            settings.radius = Mathf.Clamp(settings.radius + scale.x * dt * .1f, .18f, .4f);
-            settings.approachSeconds = Mathf.Clamp(settings.approachSeconds - scale.y * dt, .45f, 2.4f);
+            settings.approachSeconds = Mathf.Clamp(settings.approachSeconds - speed * dt, .45f, 2.4f);
             hud.SetApproach(settings.approachSeconds);
             adjusted = true;
             Place();
@@ -266,7 +264,7 @@ namespace WashingVR.Gameplay
                 if (!hand.Tracked) continue;
                 var p = ToBoard(hand.Position);
                 playback.Input.RestoreHand(i, hand.Fingertip, hand.TapHeld, p.x, p.y, p.z,
-                    Time.realtimeSinceStartupAsDouble, settings.radius, settings.sensitivity, playback.Calibrated(song.Seconds));
+                    Time.realtimeSinceStartupAsDouble, CabinetSize.DotRadius, settings.sensitivity, playback.Calibrated(song.Seconds));
             }
             song.Resume();
             hud.ResumePlay();
@@ -288,7 +286,7 @@ namespace WashingVR.Gameplay
             if (!playback.Playing) return;
             Vector3 p = ToBoard(position);
             playback.Input.Motion(hand, p.x, p.y, p.z, eventTime, playback.Calibrated(song.AtInput(eventTime)),
-                settings.radius, settings.sensitivity);
+                CabinetSize.DotRadius, settings.sensitivity);
         }
 
         void UpdateHands()
@@ -314,7 +312,7 @@ namespace WashingVR.Gameplay
                 {
                     var p = ToBoard(hand.Position);
                     bool touching = menuTouches[i].Touching;
-                    menuTouches[i].Sample(p.x, p.y, p.z, time, settings.radius, 1, out _);
+                    menuTouches[i].Sample(p.x, p.y, p.z, time, CabinetSize.DotRadius, 1, out _);
                     pressedGlass[i] = !touching && menuTouches[i].Touching;
                 }
             }
@@ -332,12 +330,12 @@ namespace WashingVR.Gameplay
                 float progress = Mathf.Clamp01(1 - (float)remaining / runApproach);
                 var note = chart[i];
                 bool paired = session.IsPaired(i);
-                if (note.Kind == NoteKind.Tap) view.Note(note.Zone, settings.radius, progress, paired);
+                if (note.Kind == NoteKind.Tap) view.Note(note.Zone, CabinetSize.DotRadius, progress, paired);
                 else
                 {
                     // Slides are relative to contact. Holds finish at the chart's end time.
                     double start = note.Kind == NoteKind.Slide ? session.StartTime(i) : note.Seconds;
-                    view.Special(note, settings.radius, progress, session.Started(i), playback.Calibrated(now) - start, paired);
+                    view.Special(note, CabinetSize.DotRadius, progress, session.Started(i), playback.Calibrated(now) - start, paired);
                 }
             }
         }
@@ -417,7 +415,7 @@ namespace WashingVR.Gameplay
                 if (keyboard.enterKey.wasPressedThisFrame) { hud.Confirm(); return true; }
             }
 
-            float scale = 500 / settings.radius;
+            const float scale = 500 / CabinetSize.MenuRadius;
             var mouse = Mouse.current;
             if (hud.ChoosingPractice)
             {
@@ -498,7 +496,8 @@ namespace WashingVR.Gameplay
             UpdateHands();
             if (playback.Active && controls.Pause)
             {
-                if (hud.Paused) PrepareResume();
+                if (hud.EditingDisplay) hud.Back();
+                else if (hud.Paused) PrepareResume();
                 else Pause();
             }
             else if (playback.Input.Paused)
@@ -534,7 +533,7 @@ namespace WashingVR.Gameplay
             {
                 var mouse = Mouse.current;
                 if (mouse != null && PointerPosition(mouse, out var p))
-                    playback.Input.Pointer(p.x / settings.radius, p.y / settings.radius,
+                    playback.Input.Pointer(p.x / CabinetSize.DotRadius, p.y / CabinetSize.DotRadius,
                         mouse.leftButton.isPressed, playback.Calibrated(now));
                 else playback.Input.Pointer(0, 0, false, playback.Calibrated(now));
                 var results = playback.Advance(now);
@@ -550,10 +549,11 @@ namespace WashingVR.Gameplay
                 }
                 else hud.Update(playback.Input.Session, now, playback.BeatsLeft);
             }
+            booth.Buttons(playback.Playing ? playback.Input.ButtonsDown : 0);
             bool showChart = playback.Active && !hud.Paused;
-            view.Begin(settings.radius, showChart, hud.ShowDots);
+            view.Begin(CabinetSize.DotRadius, showChart, hud.ShowDots);
             if (showChart) DrawNotes(now);
-            else hud.DrawMenu(view, settings.radius);
+            else hud.DrawMenu(view, CabinetSize.DotRadius);
             for (int hand = 0; hand < 2; ++hand)
             {
                 if (hands[hand].Tracked)

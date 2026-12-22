@@ -20,7 +20,7 @@ namespace WashingVR.XR
         public bool NextMode => mode.WasPressedThisFrame();
         public bool ToggleLights => lights.WasPressedThisFrame();
         public Vector2 Placement => leftStick.ReadValue<Vector2>();
-        public Vector2 Scale => rightStick.ReadValue<Vector2>();
+        public float SpeedAxis => rightStick.ReadValue<Vector2>().y;
         public event Action<int, double> PreviewTap;
 
         public PlayerControls(Camera head)
@@ -43,7 +43,7 @@ namespace WashingVR.XR
             leftStick.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/upArrow")
                 .With("Down", "<Keyboard>/downArrow").With("Left", "<Keyboard>/leftArrow")
                 .With("Right", "<Keyboard>/rightArrow");
-            rightStick = map.AddAction("Scale", InputActionType.Value, "<XRController>{RightHand}/primary2DAxis");
+            rightStick = map.AddAction("Note speed", InputActionType.Value, "<XRController>{RightHand}/primary2DAxis");
             for (int i = 0; i < 8; i++)
             {
                 int zone = i;

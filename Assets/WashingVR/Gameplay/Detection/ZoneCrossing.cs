@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using WashingVR.Core;
 
 namespace WashingVR.Gameplay
 {
@@ -9,7 +10,7 @@ namespace WashingVR.Gameplay
     {
         // Twelve o'clock is the seam between dots 8 and 1.
         public const float SectorDegrees = 45;
-        public static float CenterDegrees(int zone) => (zone + .5f) * SectorDegrees;
+        public static float CenterDegrees(int zone) => CabinetSize.LaneDegrees(zone);
 
         // Keep screen contact through the middle of the ring, where no zone is active.
         bool touching, approaching;
@@ -97,7 +98,7 @@ namespace WashingVR.Gameplay
             y -= dy * back;
             when = time - dt * back;
             int zone = ZoneAt(x, y, radius, sensitivity);
-            touching = onScreen && Math.Sqrt(x * x + y * y) <= radius * (1 + .24f * sensitivity);
+            touching = onScreen && (zone >= 0 || Math.Sqrt(x * x + y * y) <= radius * (1 + .24f * sensitivity));
             if (touching) contact = zone + 1;
             else approaching = false;
             return zone;
@@ -159,9 +160,13 @@ namespace WashingVR.Gameplay
             return zone;
         }
 
-        static int ZoneAt(float x, float y, float radius, float sensitivity)
+        internal static int ZoneAt(float x, float y, float radius, float sensitivity)
         {
-            if (Math.Abs(Math.Sqrt(x * x + y * y) - radius) > radius * .24f * sensitivity) return -1;
+            double distance = Math.Sqrt(x * x + y * y);
+            const float buttonEdge = (CabinetSize.ButtonRadius - CabinetSize.ButtonHeight / 2) / CabinetSize.DotRadius;
+            if (distance >= radius * buttonEdge)
+                return CabinetSize.ButtonZone(new Vector2(x, y) / radius);
+            if (Math.Abs(distance - radius) > radius * .24f * sensitivity) return -1;
             int sector = (int)Math.Floor(Math.Atan2(x, y) * (180 / Math.PI) / SectorDegrees);
             return (sector + 8) % 8;
         }
