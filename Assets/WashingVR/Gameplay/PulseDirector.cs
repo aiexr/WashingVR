@@ -248,16 +248,21 @@ namespace WashingVR.Gameplay
             hud.Practice(playback.LastStart);
         }
 
-        void Begin()
+        void SavePlacement()
         {
-#if WASHING_QUEST
-            if (StartLoading(false)) return;
-#endif
             if (adjusted)
             {
                 settings.Save();
                 adjusted = false;
             }
+        }
+
+        void Begin()
+        {
+#if WASHING_QUEST
+            if (StartLoading(false)) return;
+#endif
+            SavePlacement();
             ClearFeedback();
             if (!LoadTrack(hud.Track))
             {
@@ -392,7 +397,7 @@ namespace WashingVR.Gameplay
                 {
                     var p = ToBoard(hand.Position);
                     bool touching = menuTouches[i].Touching;
-                    menuTouches[i].Sample(p.x, p.y, p.z, time, CabinetSize.DotRadius, 1, out _);
+                    menuTouches[i].Sample(p.x, p.y, p.z, time, CabinetSize.DotRadius, 1, out _, finger: true);
                     pressedGlass[i] = !touching && menuTouches[i].Touching;
                 }
             }
@@ -597,6 +602,8 @@ namespace WashingVR.Gameplay
             }
 #endif
             UpdateHands();
+            if (adjusted && (!hud.Browsing || (controls.Placement.sqrMagnitude < .16f && Mathf.Abs(controls.SpeedAxis) < .4f)))
+                SavePlacement();
             if (playback.Active && controls.Pause)
             {
                 if (hud.EditingOptions) hud.Back();

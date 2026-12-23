@@ -17,7 +17,7 @@ namespace WashingVR.UI
     // rectangles drive the labels, drawn faces and pointer hit tests.
     public sealed partial class OrbitHud
     {
-        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Height, Playing, Paused, Results, Details, Library, Loading, Folders }
+        enum Page { Lobby, Settings, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Height, Playing, Paused, Results, Details, Library, Loading, Folders }
         readonly List<Text> lines = new List<Text>();
         readonly List<(int x, int y, int width, int height, bool primary, bool sleeve, Action select)> buttons =
             new List<(int, int, int, int, bool, bool, Action)>();
@@ -99,6 +99,20 @@ namespace WashingVR.UI
                     break;
                 case Page.Lobby:
                     SongSelect();
+                    break;
+                case Page.Settings:
+                    Label("Settings", 0, 336, 64, Pearl);
+                    Button("Controls", -156, 166, 284, Controls);
+                    Button("Display", 156, 166, 284, OpenDisplay);
+                    Button("Height", -156, 32, 284, OpenHeight);
+                    Button("Tutorial", 156, 32, 284, Tutorial);
+#if WASHING_QUEST
+                    Button("Practice", -156, -102, 284, OpenPractice);
+                    Button("Library", 156, -102, 284, () => Show(Page.Library));
+#else
+                    Button("Practice", 0, -102, 284, OpenPractice);
+#endif
+                    Button("Back", 0, -305, 252, Back, true);
                     break;
 #if WASHING_QUEST
                 case Page.Library:
@@ -187,6 +201,7 @@ namespace WashingVR.UI
 
         public void Back() => Show(EditingOptions ? optionsFrom :
             page == Page.Capture || page == Page.Reset || page == Page.Approach ? Page.Controls :
+            page == Page.Controls || page == Page.Tutorial || page == Page.Library ? Page.Settings :
             page == Page.Details ? Page.Results : page == Page.Notes ? Page.Tutorial : Page.Lobby);
 
         void TutorialPage()

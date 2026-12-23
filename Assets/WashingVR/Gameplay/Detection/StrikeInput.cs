@@ -82,14 +82,14 @@ namespace WashingVR.Gameplay
             if (!Tracing(hand))
             {
                 if (ModeFor(hand) != TapMode.Trigger)
-                    crossing[hand].Sample(x, y, z, time, radius, sensitivity, out _, Session.InCountIn(seconds));
+                    crossing[hand].Sample(x, y, z, time, radius, sensitivity, out _, Session.InCountIn(seconds), finger);
                 return;
             }
             positions[hand] = new Vector2(x / radius, y / radius);
             contacts[hand] = Session.ScreenZone(positions[hand], seconds);
             held[hand] = pressed;
             if (ModeFor(hand) == TapMode.Trigger && !pressed) return;
-            crossing[hand].ResumeContact(x, y, ModeFor(hand) == TapMode.Trigger ? 0 : z, time, radius, sensitivity);
+            crossing[hand].ResumeContact(x, y, ModeFor(hand) == TapMode.Trigger ? 0 : z, time, radius, sensitivity, finger);
         }
 
         public void LostTracking(int hand)
@@ -135,7 +135,7 @@ namespace WashingVR.Gameplay
                 return;
             }
             int zone = crossing[hand].Sample(x, y, z, eventTime, radius, sensitivity, out double crossed,
-                Session.InCountIn(songSeconds));
+                Session.InCountIn(songSeconds), fingertips[hand]);
             if (!Down(hand)) contacts[hand] = -1;
             else if (Contact(hand, x, y, radius, songSeconds)) return;
             if (zone < 0) return;
@@ -210,7 +210,8 @@ namespace WashingVR.Gameplay
             }
             pending.RemoveRange(0, consumed);
             for (int hand = 0; hand < positions.Length; ++hand)
-                Session.Follow(hand, positions[hand], Down(hand), calibrated);
+                Session.Follow(hand, positions[hand], Down(hand), calibrated,
+                    hand < 2 && fingertips[hand] ? crossing[hand].ContactZone : -1);
             Session.Advance(calibrated - .08);
         }
     }

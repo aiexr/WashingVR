@@ -177,7 +177,7 @@ namespace WashingVR.Core
 
         // Brief gaps tolerate tracking jitter. Missing the path or releasing
         // early costs the note, even if the head was hit perfectly.
-        public void Follow(int hand, Vector2 position, bool down, double seconds)
+        public void Follow(int hand, Vector2 position, bool down, double seconds, int glassLane = -1)
         {
             var trace = traces[hand];
             int i = trace.Index;
@@ -191,7 +191,7 @@ namespace WashingVR.Core
             if (now - trace.LastContact > 80000)
                 Miss(i, t);
             else if (down && (Vector2.DistanceSquared(position, note.Point(t)) <= .22f * .22f ||
-                (note.Kind == NoteKind.Hold && CabinetSize.ButtonZone(position) == note.Zone)))
+                (note.Kind == NoteKind.Hold && (glassLane == note.Zone || CabinetSize.ButtonZone(position) == note.Zone))))
             {
                 trace.LastContact = now;
                 if (now < end) return;

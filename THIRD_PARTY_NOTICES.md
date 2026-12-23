@@ -16,7 +16,7 @@ The original font files are bundled under the SIL Open Font License 1.1. Their f
 
 ## Native Quest player
 
-The OpenXR session, rendering helpers, font atlas builder and packaging adapt the MIT-licensed VRTaiko and USC VR ports. See the [OpenTaiko notice](Quest/licenses/OpenTaiko.txt), [USC notice](Quest/licenses/USC.txt) and [component inventory](Quest/licenses/Components.txt). The APK includes these notices, the .NET and Android Mono notices, the Khronos loader and dependency licenses, NDK notices, font licenses and SimaiSharp and WashingVR licenses in `assets/licenses/`.
+The OpenXR session, rendering helpers, font atlas builder and packaging adapt the MIT-licensed VRTaiko and USC VR ports. The optional Quest hand model adapts USC VR’s glove geometry. See the [OpenTaiko notice](Quest/licenses/OpenTaiko.txt), [USC notice](Quest/licenses/USC.txt) and [component inventory](Quest/licenses/Components.txt). The APK includes these notices, the .NET and Android Mono notices, the Khronos loader and dependency licenses, NDK notices, font licenses and SimaiSharp and WashingVR licenses in `assets/licenses/`.
 
 ## Unity desktop and legacy Android project
 

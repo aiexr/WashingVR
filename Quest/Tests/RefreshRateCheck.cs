@@ -10,8 +10,11 @@ public sealed partial class PulseDirector
         Platform.Rates = [120,72,80,89.99f,60,80];
         var game = new PulseDirector();
         game.WaitForLibrary();
-        game.Click(248,-295);
-        game.Click(137,357);
+        game.Click(0,-428);
+        game.Click(156,166);
+        Require(game.booth.State.handModel==0,"Existing cursor view should be the default");
+        game.Click(149,-340);
+        Require(game.booth.State.handModel==1,"Enable hand models");
         Require(game.hud.EditingDisplay && Platform.Requested == -1,"Auto must leave the default rate alone");
         game.Click(158,-230);
         Require(Platform.Requested == 89.99f && game.settings.display.refreshHz == 90,"Use the enumerated refresh rate");
@@ -33,6 +36,7 @@ public sealed partial class PulseDirector
         game = new PulseDirector();
         game.WaitForLibrary();
         Require(Platform.Requested == 89.99f,"Missing refresh rate on restart");
+        Require(game.booth.State.handModel==1,"Missing hand preference on restart");
         game.Draw(new FrameInput { right=new HandState { flags=18 } },true);
         game.Draw(new FrameInput { menu=1 },true);
         game.Click(124,-318);
@@ -50,7 +54,9 @@ public sealed partial class PulseDirector
         Platform.Rates = [];
         game.Draw(default,true);
         Require(game.hud.Hit(0,-230)<0,"Unavailable extension left a rate button");
-        game.Click(0,-314);
+        game.Click(149,-279);
+        Require(game.booth.State.handModel==0 && game.hud.Paused,"Disable hands without resuming");
+        game.Click(0,-400);
         Require(game.hud.Paused && !game.hud.EditingDisplay,"Return to pause");
         game.Close();
         Console.WriteLine("Quest refresh rate passed. Auto, saved rate, rejection, pause, focus loss and fallback.");

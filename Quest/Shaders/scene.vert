@@ -24,7 +24,7 @@ void main() {
     localNormal = normal;
     uv = surface;
     if (pass == 1) p *= scale;
-    if (pass != 0) p += board;
+    if (pass == 1 || pass == 2) p += board;
     localEye = eye - p;
     // Cabinet coordinates use positive depth. OpenXR looks down negative Z.
     p.z = -p.z;

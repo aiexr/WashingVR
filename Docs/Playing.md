@@ -24,6 +24,8 @@ Open WashingVR from **Unknown Sources** in the headset's app library. The instal
 
 Enable hand tracking on Quest and put down the controllers. Once the fingertip cursors appear, tap the menu with either index finger. Pull back a few centimeters before tapping again. Drag along the practice timeline to seek. To play a slider, touch its head, wait for the ring to empty and trace the arrows.
 
+Tap anywhere along the glass lane leading to a white dot, or hit its bezel button. The middle stays clear for touch notes and slides. **Settings → Display → Hand model** adds translucent gloves. With controllers, the gloves follow the grips and the index fingers curl with the triggers. Turn it off for cursors alone.
+
 Each tracked controller takes priority on its side. Your selected trigger mode applies only to controllers. Controller hits give a short pulse, with a stronger pulse for breaks. Holds and slides give separate pulses on contact and completion. Bare hands get visual feedback only. Hand tracking and controller vibration still need headset testing.
 
 ## Windows PC VR
@@ -32,13 +34,13 @@ Start with the [desktop setup](../README.md#desktop-and-pc-vr). Open **File → 
 
 ## Song select
 
-Choose **Height** here or in **Pause**. Tap **Raise** or **Lower** to move the cabinet by 2 cm. The number shows how far the cabinet sits above or below its default position. Changes save immediately. **Default** resets the height without changing your reach. **Done** returns to the previous menu.
+Choose **Settings → Height** or **Pause → Height**. Tap **Raise** or **Lower** to move the cabinet by 2 cm. The number shows how far the cabinet sits above or below its default position. Changes save immediately. **Default** resets the height without changing your reach. **Done** returns to the previous menu.
 
 Use a controller trigger or mouse click to choose a record or press a button. On a keyboard, **Tab** changes focus, **Enter** selects, and **Esc** goes back. **F1** opens the tutorial and **F2** opens Controls. Select an action and press its new key or controller button. Choosing a button that's already in use swaps the two actions. Changes persist per device. The physical trigger still selects menu buttons.
 
-Open **Controls → Note speed** to preview and set the global speed. **Faster** shortens the approach by 0.05 seconds and **Slower** adds 0.05 seconds. The range is 0.45–2.40 seconds. **Default** restores 1.25 seconds. In song select, the right stick also adjusts approach time. Push up for faster notes or down for slower ones. Playback speed and scoring windows stay the same.
+Open **Settings → Controls → Note speed** to preview and set the global speed. **Faster** shortens the approach by 0.05 seconds and **Slower** adds 0.05 seconds. The range is 0.45–2.40 seconds. **Default** restores 1.25 seconds. In song select, the right stick also adjusts approach time. Push up for faster notes or down for slower ones. Playback speed and scoring windows stay the same.
 
-Open [Display](display.png) from **Controls** or **Pause** to place score and combo independently at the center or top, or turn either off. Charts that use the center for touches or sliders move visible counters to the top. Turn off **Judgments** to hide timing text. These settings leave scoring and results unchanged.
+Open [Display](display.png) from **Settings** or **Pause** to place score and combo independently at the center or top, or turn either off. Charts that use the center for touches or sliders move visible counters to the top. Turn off **Judgments** to hide timing text. These settings leave scoring and results unchanged.
 
 On Quest, [Refresh rate](quest-refresh.png) lists the options your headset reports. Choose **Auto** for the headset default or tap a rate to save it across songs and restarts. **Active** shows the current display rate in Hz. The headset can lower it during play, and the game may render fewer frames per second.
 
@@ -74,7 +76,7 @@ Saving resumes playback. Press **Menu** or **Esc** again to resume without savin
 
 ## Practice
 
-Select **Practice** in song select. Squeeze a trigger or hold the mouse button and drag along the timeline. It runs from the beginning of the song to the last note head. Each change previews up to three seconds of audio. Press **Listen** to hear it again.
+Select a song and open **Settings → Practice**. Squeeze a trigger or hold the mouse button and drag along the timeline. It runs from the beginning of the song to the last note head. Each change previews up to three seconds of audio. Press **Listen** to hear it again.
 
 - **Left / Right** move the start point by a second. **Up / Down** change speed by five percentage points. The on-screen buttons do the same.
 - **Start** plays from there to the end. Speed ranges from 50% to 150% and changes the pitch. Holds and slides that began before your start point are skipped.
@@ -99,11 +101,11 @@ Songs/
         track.mp3
 ```
 
-WashingVR scans at launch. If the game is open, choose **Library → Rescan**. Open [All songs](folders.png) to filter by folder. The count includes songs in subfolders. Tap the heart to add or remove the whole song from **Favorites**. Favorites are saved on the device. Moving or renaming a song folder can break the link to its favorite.
+WashingVR scans at launch. If the game is open, choose **Settings → Library → Rescan**. Open [All songs](folders.png) to filter by folder. The count includes songs in subfolders. Tap the heart to add or remove the whole song from **Favorites**. Favorites are saved on the device. Moving or renaming a song folder can break the link to its favorite.
 
 Each AstroDX level folder gets [one record](quest-song-select.png). Tap a difficulty under the title or click the left stick for the previous chart and the right stick for the next. Hold the right stick sideways to change songs. WashingVR remembers the last difficulty you chose for each song until you quit. Japanese titles use Noto Sans JP.
 
-**osu!** — Copy `.osz` sets into `Converts`, then choose **Library → Convert OSZ**. The game checks the maps, stores supported charts and their audio under `Converted`, and refreshes song select. Difficulties that use the same track share one audio file. Repeating the conversion skips identical archives. You can keep the originals in `Converts` or move them elsewhere.
+**osu!** — Copy `.osz` sets into `Converts`, then choose **Settings → Library → Convert OSZ**. The game checks the maps, stores supported charts and their audio under `Converted`, and refreshes song select. Difficulties that use the same track share one audio file. Repeating the conversion skips identical archives. You can keep the originals in `Converts` or move them elsewhere.
 
 The library skips missing tracks and unsupported charts. Audio loads when you choose Play or Practice. Use mono or stereo audio at 8–48 kHz, up to 64 MiB and ten minutes. For an unopened `.adx` or `.zip` pack, extract it into `Songs` or use the desktop importer below.
 

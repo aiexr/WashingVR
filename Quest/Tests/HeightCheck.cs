@@ -10,12 +10,23 @@ public sealed partial class PulseDirector
     {
         var game = new PulseDirector();
         game.WaitForLibrary();
-        game.Click(0,-410);
+        System.Threading.Thread.Sleep(20);
+        game.Draw(new FrameInput { left=new HandState { flags=16,stick=new Vector2(.8f,0) } },true);
+        game.Draw(default,true);
+        var saved = new PlaySettings();
+        PlayerPrefs.Open(root);
+        saved.Load();
+        Require(saved.reach>.59f && saved.reach==game.settings.reach,"Placement must save before closing or playing");
+        Require(game.hud.Hit(-248,-295)<0 && game.hud.Hit(248,-295)<0,"Hidden lobby actions are still clickable");
+        game.Click(0,-428);
+        game.CaptureMenu("settings");
+        game.Click(-156,32);
         game.CaptureMenu("height");
         game.Click(0,172);
         Require(Math.Abs(game.booth.State.board.y - (PlaySettings.DefaultHeight + .02f)) < .0001f,
             "Raise did not move the cabinet");
         game.Click(134,-302);
+        game.Click(0,-305);
         Require(game.hud.Browsing,"Height did not return to song select");
         game.Close();
 

@@ -1,8 +1,8 @@
 WashingVR for Quest
 
 The OpenXR session, controller setup, renderer, font atlas builder and packaging
-adapt VRTaiko and the USC VR port of unnamed-sdvx-clone. WashingVR uses its
-own game, geometry, shaders, input rules and audio mixer. MIT notices appear
+adapt VRTaiko and the USC VR port of unnamed-sdvx-clone. The optional hand
+model adapts USC VR's Quest/src/Gloves.cpp. MIT notices appear
 in OpenTaiko.txt, USC.txt and WashingVR.txt.
 https://github.com/0auBSQ/OpenTaiko
 https://github.com/Drewol/unnamed-sdvx-clone

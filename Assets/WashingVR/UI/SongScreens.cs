@@ -55,17 +55,8 @@ namespace WashingVR.UI
             Label(Name(Track, 16), 0, TitleY(choices, info), Track.Local ? 48 : 70, Pearl);
             infoLine = line;
             Label(info, 0, choices ? -106 : -168, choices ? 30 : 36, error == null ? Aqua : Coral, 640);
-            Button("Play", 0, -295, 218, Play, true, 106);
-#if WASHING_QUEST
-            Button("Practice", -226, -410, 216, OpenPractice);
-            Button("Height", 0, -410, 202, OpenHeight);
-            Button("Library", 226, -410, 216, () => Show(Page.Library));
-#else
-            Button("Practice", -132, -420, 244, OpenPractice);
-            Button("Height", 132, -420, 244, OpenHeight);
-#endif
-            Button("Tutorial", -248, -295, 222, Tutorial);
-            Button("Controls", 248, -295, 222, Controls);
+            Button("Play", 0, -300, 354, Play, true, 108);
+            Button("Settings", 0, -428, 240, () => Show(Page.Settings), height: 78);
             RecordButtons();
             firstSleeve = buttons.Count;
             for (int i = -1; i <= 1; i++)

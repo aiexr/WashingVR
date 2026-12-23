@@ -30,7 +30,8 @@ public sealed partial class OrbitHud
             SetLibrary(result.Tracks);
             int count = 0;
             foreach (var track in result.Tracks) if (track.Local) ++count;
-            status = $"{count} local charts   /   {result.Skipped} skipped";
+            status = result.Unreadable > 0 ? $"{count} local charts   /   {result.Unreadable} unreadable" :
+                result.Sources == 0 ? "No chart files found" : $"{count} local charts   /   {result.Skipped} skipped";
             if (convert)
                 conversion = result.Added+result.Existing+result.Failed == 0 ? "No OSZ files found" :
                     $"{result.Added} added   {result.Existing} existing sets   {result.Failed} skipped";

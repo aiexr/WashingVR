@@ -78,6 +78,9 @@ void Renderer::init(XrInstance instance, XrSystemId system, AAssetManager* asset
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,3);
     for (auto& mesh:meshes)
     {
         glGenVertexArrays(1,&mesh.vao);
@@ -110,7 +113,7 @@ void Renderer::upload(int slot,const Vertex* vertices,int length,const int* indi
         glyphsChanged=false;
     }
     auto& mesh=meshes[slot];
-    auto usage=slot==2 ? GL_STREAM_DRAW : GL_STATIC_DRAW;
+    auto usage=slot>=2 ? GL_STREAM_DRAW : GL_STATIC_DRAW;
     glBindVertexArray(mesh.vao);
     glBindBuffer(GL_ARRAY_BUFFER,mesh.vertices);
     glBufferData(GL_ARRAY_BUFFER,length*sizeof(Vertex),vertices,usage);
@@ -149,9 +152,16 @@ void Renderer::createEyes(XrInstance instance, XrSystemId system, XrSession sess
     }
 }
 
-void Renderer::render(const SceneState& scene,const XrPosef& origin,const XrView* views,
+void Renderer::render(const SceneState& scene,const XrPosef& origin,const XrView* views,const GlovePose* hands,
                       XrCompositionLayerProjectionView* layers)
 {
+    gloves.clear();
+    if (scene.handModel)
+    {
+        for (int h=0;h<2;++h) gloves.append(hands[h],h);
+        if (!gloves.indices.empty())
+            upload(3,gloves.vertices.data(),gloves.vertices.size(),gloves.indices.data(),gloves.indices.size());
+    }
     glUseProgram(program);
     auto uniform=[&](const char* name){return glGetUniformLocation(program,name);};
     glUniform3f(uniform("board"),scene.board.x,scene.board.y,scene.board.z);
@@ -205,6 +215,20 @@ void Renderer::render(const SceneState& scene,const XrPosef& origin,const XrView
             glUniform1i(uniform("pass"),slot);
             glBindVertexArray(meshes[slot].vao);
             glDrawElements(GL_TRIANGLES,meshes[slot].count,GL_UNSIGNED_INT,nullptr);
+        }
+        if (!gloves.indices.empty())
+        {
+            // Resolve the nearest glove surface before blending so overlapping
+            // finger joints stay translucent and the playfield remains readable.
+            glUniform1i(uniform("pass"),3);
+            glBindVertexArray(meshes[3].vao);
+            glColorMask(false,false,false,false);
+            glDepthMask(GL_TRUE);
+            glDrawElements(GL_TRIANGLES,meshes[3].count,GL_UNSIGNED_INT,nullptr);
+            glColorMask(true,true,true,true);
+            glDepthMask(GL_FALSE);
+            glDepthFunc(GL_EQUAL);
+            glDrawElements(GL_TRIANGLES,meshes[3].count,GL_UNSIGNED_INT,nullptr);
         }
         GLenum depth=GL_DEPTH_ATTACHMENT;
         glInvalidateFramebuffer(GL_FRAMEBUFFER,1,&depth);

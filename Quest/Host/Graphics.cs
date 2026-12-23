@@ -67,6 +67,7 @@ namespace WashingVR.Quest
         public Vector3 board;
         public float scale, moving, phase, travel;
         public fixed float press[8];
+        public int handModel;
     }
 
     sealed class Text
@@ -95,10 +96,15 @@ namespace WashingVR.Quest
                 if (c != ' ')
                 {
                     int n = vertices.Count;
+                    // Keep filtered samples off adjacent atlas cells, especially
+                    // the empty right half of each overlapping number quad.
+                    bool digit = c >= '0' && c <= '9' && !small;
+                    int x0 = digit ? 4 : 1, x1 = digit ? 56 : 95;
+                    int y0 = digit ? 12 : 1, y1 = digit ? 78 : 95;
                     void Corner(int x,int y) => vertices.Add(new Vertex(
-                        new Vector3(left+x*96*scale,top-y*96*scale,-.006f),color,default,
-                        new Vector2((glyph%16+x)/16f, (glyph/16+y)/20f)));
-                    Corner(0,0); Corner(0,1); Corner(1,0); Corner(1,1);
+                        new Vector3(left+x*scale,top-y*scale,-.006f),color,default,
+                        new Vector2((glyph%16+x/96f)/16f, (glyph/16+y/96f)/20f)));
+                    Corner(x0,y0); Corner(x0,y1); Corner(x1,y0); Corner(x1,y1);
                     indices.Add(n); indices.Add(n+1); indices.Add(n+2);
                     indices.Add(n+2); indices.Add(n+1); indices.Add(n+3);
                 }

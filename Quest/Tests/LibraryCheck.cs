@@ -73,7 +73,8 @@ public sealed partial class PulseDirector
         File.WriteAllText(Path.Join(library.Converts,"broken.osz"),"invalid");
         var sourceBytes = File.ReadAllBytes(archive);
         library.Scan(false,default);
-        Require(library.Tracks.Length==5 && library.Skipped==2 && !Directory.Exists(library.Converted),"Discovery");
+        Require(library.Tracks.Length==5 && library.Sources==2 && library.Skipped==2 &&
+            library.Unreadable==0 && !Directory.Exists(library.Converted),"Discovery");
         var track = (LibraryTrack)library.Tracks[3];
         Require(track.Title==title && track.Description.Contains("3+") && track.Load(default).Notes[0].Seconds==.25,
             "Lost title, level or offset");
@@ -81,7 +82,8 @@ public sealed partial class PulseDirector
 
         var game = new PulseDirector();
         game.WaitForLibrary();
-        game.Click(226,-410);
+        game.Click(0,-428);
+        game.Click(156,-102);
         Require(game.hud.LibraryOpen,"Library button");
         game.Click(0,-143);
         game.WaitForLibrary();
@@ -96,6 +98,7 @@ public sealed partial class PulseDirector
         game.Click(0,67);
         game.WaitForLibrary();
         game.Click(0,-363);
+        game.Click(0,-305);
         for (int n=0;n<3;n++) game.Click(501,145);
         Require(game.hud.Track.Collection=="AstroDX/テスト","Copied wrapper folder is visible");
         game.Click(245,408);
@@ -116,12 +119,15 @@ public sealed partial class PulseDirector
         game.Click(197,307);
         game.CaptureMenu("favorites");
         Require(game.hud.Track.ChartKey=="3" && game.hud.Hit(501,145)<0,"Favorite groups difficulties");
-        game.Click(226,-410);
+        game.Click(0,-428);
+        game.Click(156,-102);
         game.Click(0,67);
         game.WaitForLibrary();
         game.Click(0,-363);
+        game.Click(0,-305);
         Require(game.hud.Track.ChartKey=="3" && game.hud.Hit(501,145)<0,"Lost filter or difficulty on rescan");
-        game.Click(-226,-410);
+        game.Click(0,-428);
+        game.Click(-156,-102);
         game.WaitForLibrary();
         Require(game.hud.ChoosingPractice && Platform.Playing,"Practice preview");
         game.CaptureMenu("jp-practice");

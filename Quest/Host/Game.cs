@@ -91,7 +91,12 @@ public sealed partial class PulseDirector
         // Never replace the selection during practice, a run or its scorecard.
         if (scan?.IsCompleted == true && (hud.Browsing || hud.LibraryOpen || hud.ChoosingFolder))
         {
-            if (scan.IsFaulted) Console.Error.WriteLine(scan.Exception.GetBaseException().GetType().Name);
+#if ANDROID
+            string message = scan.IsCompletedSuccessfully
+                ? $"Library: {scan.Result.Sources} sources, {scan.Result.Tracks.Length} charts including built-ins, {scan.Result.Skipped} skipped, {scan.Result.Unreadable} inaccessible"
+                : $"Library scan failed: {scan.Exception?.GetBaseException().GetType().Name}";
+            Android.Util.Log.Info("WashingVR",message);
+#endif
             hud.Refresh(scan.IsCompletedSuccessfully ? scan.Result : null,converting);
             scan = null;
         }
@@ -141,6 +146,7 @@ public sealed partial class PulseDirector
             previewPending = false;
         }
         LateUpdate();
+        booth.State.handModel = focused && settings.display.handModel ? 1 : 0;
         return booth.State;
     }
 

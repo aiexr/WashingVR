@@ -51,6 +51,7 @@ static_assert(sizeof(FrameInput)==52);
 
 struct Controls
 {
+    GlovePose poses[2];
     XrActionSet set{};
     XrAction posture[2]{}, trigger[2]{}, grip[2]{}, primary[2]{}, secondary[2]{},
              x[2]{}, y[2]{}, stickClick[2]{}, haptic[2]{}, menu{};
@@ -155,6 +156,12 @@ struct Controls
         for (int h=0; h<2; ++h)
         {
             auto& hand=input.hands[h];
+            auto& pose=poses[h];
+            auto gamePoint=[&](XrVector3f position) {
+                auto result=rotate(inv,relative(position,origin.position));
+                result.z *= -1;
+                return result;
+            };
             XrSpaceLocation location{XR_TYPE_SPACE_LOCATION};
             XR(xrLocateSpace(hands[h],local,time,&location));
             XrVector3f p{};
@@ -162,11 +169,31 @@ struct Controls
             {
                 p=location.pose.position;
                 auto down=[&](float value,int mask) { return value >= (held[h]&mask ? .35f : .65f); };
-                held[h]=(down(analog(trigger[h]),1)?1:0) | (down(analog(grip[h]),2)?2:0)
+                const float pull=analog(trigger[h]);
+                held[h]=(down(pull,1)?1:0) | (down(analog(grip[h]),2)?2:0)
                        | (button(primary[h])?4:0) | (button(secondary[h])?8:0) | (button(stickClick[h])?64:0);
                 hand.flags=16|held[h];
                 hand.x=analog(x[h]);
                 hand.y=analog(y[h]);
+                // The grip pose supplies no finger joints. Mirror a closed grip
+                // around the handle, curling the index with the analog trigger.
+                if (location.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)
+                {
+                    auto at=[&](float x,float y,float z) {
+                        Point d=rotate(rotation(location.pose.orientation),{h ? x : -x,y,z});
+                        return gamePoint({p.x+d.x,p.y+d.y,p.z+d.z});
+                    };
+                    pose.wrist=at(.017f,-.036f,.067f);
+                    pose.fingers[0]={at(.006f,-.012f,.040f),at(-.022f,.012f,.026f),
+                                     at(-.024f,.033f,.007f),at(-.010f,.038f,-.012f)};
+                    for (int f=1;f<=4;++f)
+                    {
+                        float y=.019f-.019f*(f-1), z=-.024f-.32f*y;
+                        float bend=f==1 ? pull : 1.f;
+                        pose.fingers[f]={at(.035f,y,z+.022f),at(.019f,y,z-.009f),
+                                         at(-.005f,y,z-.031f+.024f*bend),at(-.022f,y,z-.042f+.054f*bend)};
+                    }
+                }
             }
             else if (tracker[h])
             {
@@ -179,10 +206,18 @@ struct Controls
                     !(tip.locationFlags & XR_SPACE_LOCATION_POSITION_TRACKED_BIT)) continue;
                 p=tip.pose.position;
                 hand.flags=32;
+                auto joint=[&](int i) -> std::optional<Point> {
+                    if (!(joints[i].locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)) return {};
+                    return gamePoint(joints[i].pose.position);
+                };
+                pose.wrist=joint(XR_HAND_JOINT_WRIST_EXT);
+                constexpr int tips[]={XR_HAND_JOINT_THUMB_TIP_EXT,XR_HAND_JOINT_INDEX_TIP_EXT,
+                    XR_HAND_JOINT_MIDDLE_TIP_EXT,XR_HAND_JOINT_RING_TIP_EXT,XR_HAND_JOINT_LITTLE_TIP_EXT};
+                for (int f=0;f<5;++f)
+                    for (int j=0;j<4;++j) pose.fingers[f][j]=joint(tips[f]-3+j);
             }
             else continue;
-            hand.position=rotate(inv,relative(p,origin.position));
-            hand.position.z *= -1;
+            hand.position=gamePoint(p);
         }
         return input;
     }
@@ -244,6 +279,7 @@ public:
     // 0 idle, 1 visible, 2 focused. Every visible frame is paired with finish().
     int begin(FrameInput& input)
     {
+        controls.poses[0]=controls.poses[1]={};
         events();
         if (exit) return -1;
         if (!running)
@@ -294,7 +330,7 @@ public:
         auto header=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&layer);
         if (scene)
         {
-            renderer->render(*scene,origin,views,eyes);
+            renderer->render(*scene,origin,views,controls.poses,eyes);
             layer.space = local;
             layer.viewCount = 2;
             layer.views = eyes;

@@ -36,12 +36,12 @@ sealed class SongLibrary(string root)
     public readonly string Songs = Path.Combine(root,"Songs");
     public readonly string Converts = Path.Combine(root,"Converts");
     public readonly string Converted = Path.Combine(root,"Converted");
-    public int Skipped, Added, Existing, Failed;
+    public int Skipped, Added, Existing, Failed, Sources, Unreadable;
     public SongEntry[] Tracks;
     static readonly UTF8Encoding Utf8 = new(false,true);
     static readonly EnumerationOptions Options = new()
     {
-        RecurseSubdirectories = true, MaxRecursionDepth = 16,
+        IgnoreInaccessible = false,
         AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden
     };
 
@@ -125,7 +125,7 @@ sealed class SongLibrary(string root)
 
     public SongLibrary Scan(bool convert, CancellationToken stop)
     {
-        Added = Skipped = Existing = Failed = 0;
+        Added = Skipped = Existing = Failed = Sources = Unreadable = 0;
         Directory.CreateDirectory(Songs);
         Directory.CreateDirectory(Converts);
         if (convert)
@@ -143,7 +143,9 @@ sealed class SongLibrary(string root)
         foreach (string path in Files(Songs,"maidata.txt").Concat(Files(Converted,".osu")))
         {
             stop.ThrowIfCancellationRequested();
+            ++Sources;
             try { AddLevel(tracks,path,stop); }
+            catch (UnauthorizedAccessException) { ++Unreadable; }
             catch (Exception e) when (BadFile(e)) { ++Skipped; }
         }
         Tracks = SongEntry.Discover(Path.Combine(root,"Import"))
@@ -152,13 +154,28 @@ sealed class SongLibrary(string root)
         return this;
     }
 
-    static IEnumerable<string> Files(string directory,string suffix)
+    IEnumerable<string> Files(string directory,string suffix,int depth = 0)
     {
-        if (!Directory.Exists(directory) || File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))
-            yield break;
-        foreach (string path in Directory.EnumerateFiles(directory,"*",Options))
-            if (suffix.StartsWith('.') ? path.EndsWith(suffix,StringComparison.OrdinalIgnoreCase)
-                : Path.GetFileName(path).Equals(suffix,StringComparison.OrdinalIgnoreCase))
-                yield return path;
+        // USB-created directories can be visible to adb but unreadable by the
+        // app. Report them and continue scanning accessible siblings.
+        FileSystemInfo[] entries;
+        try
+        {
+            var folder = new DirectoryInfo(directory);
+            if (!folder.Exists || folder.Attributes.HasFlag(FileAttributes.ReparsePoint)) yield break;
+            entries = folder.GetFileSystemInfos("*",Options);
+        }
+        catch (UnauthorizedAccessException) { ++Unreadable; yield break; }
+        foreach (var entry in entries)
+        {
+            if (entry is DirectoryInfo)
+            {
+                if (depth < 16)
+                    foreach (string file in Files(entry.FullName,suffix,depth+1)) yield return file;
+            }
+            else if (suffix.StartsWith('.') ? entry.Name.EndsWith(suffix,StringComparison.OrdinalIgnoreCase)
+                : entry.Name.Equals(suffix,StringComparison.OrdinalIgnoreCase))
+                yield return entry.FullName;
+        }
     }
 }

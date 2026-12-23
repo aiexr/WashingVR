@@ -11,6 +11,7 @@ namespace WashingVR.Core
         public ReadoutPosition combo = ReadoutPosition.Center;
         public bool judgments = true;
 #if WASHING_QUEST
+        public bool handModel;
         public int refreshHz; // Zero leaves refresh rate selection to OpenXR.
 #endif
 

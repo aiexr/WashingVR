@@ -253,6 +253,40 @@ namespace WashingVR.Tests
         }
 
         [Test]
+        public void BareFingerHitsAndHoldsInsideEveryGlassLane()
+        {
+            const float radius = CabinetSize.DotRadius;
+            for (int lane = 0; lane < 8; ++lane)
+            {
+                float angle = CabinetSize.LaneDegrees(lane) * (float)Math.PI / 180;
+                float x = .12f * (float)Math.Sin(angle), y = .12f * (float)Math.Cos(angle);
+                var game = new TapSession(new[] { new TapNote(lane, 1, NoteKind.Hold, .2) }, .045, .11);
+                input.Reset(game, TapMode.Trigger);
+                input.SetFingertip(0, true);
+                for (int i = -1; i <= 22; ++i)
+                {
+                    double t = 1 + i * .01;
+                    input.Motion(0, x, y, i < 0 ? -.04f : -.006f, 10 + t, t, radius, 1);
+                    input.Advance(t);
+                }
+                Assert.AreEqual(1, game.PerfectCount);
+                Assert.AreEqual(0, input.ButtonsDown);
+            }
+        }
+
+        [Test]
+        public void BareFingerContactInCenterDoesNotStrikeALane()
+        {
+            var game = new TapSession(new[] { new TapNote(0, 1) }, .045, .11);
+            input.Reset(game);
+            input.SetFingertip(0, true);
+            input.Motion(0, .01f, .03f, -.05f, 10.98, .98, CabinetSize.DotRadius, 1);
+            input.Motion(0, .01f, .03f, 0, 11, 1, CabinetSize.DotRadius, 1);
+            input.Advance(1.04);
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(0));
+        }
+
+        [Test]
         public void ReacquiredFingerMustWithdrawBeforeAnotherHit()
         {
             var game = new TapSession(new[] { new TapNote(0, 1) }, .045, .11);

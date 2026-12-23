@@ -26,8 +26,10 @@ namespace WashingVR.Gameplay
         double previousInterval, braking;
 
         public int Sample(float x, float y, float z, double time, float radius, float sensitivity,
-            out double when, bool inCountIn = false)
+            out double when, bool inCountIn = false, bool finger = false)
         {
+            // OpenXR gives the center of the fingertip. Let the pad touch the glass first.
+            if (finger) z += .010f;
             when = time;
             // Compare the endpoints directly: dz can round to z when lastZ is just below zero.
             bool crossed = lastZ < 0 && z >= 0;
@@ -47,7 +49,7 @@ namespace WashingVR.Gameplay
                 velocity.Begin(new Vector3(lastX, lastY, lastZ), previousTime);
                 approaching = true;
             }
-            bool withdrawn = z < -.028f / sensitivity;
+            bool withdrawn = z < (finger ? -.017f : -.028f) / sensitivity;
             bool onScreen = z >= -.012f && z <= .075f;
             if (withdrawn && dz <= 0) approaching = false;
             if (approaching && (!touching || onScreen))
@@ -59,7 +61,7 @@ namespace WashingVR.Gameplay
             if (touching)
             {
                 if (onScreen)
-                    return Slide(x, y, radius, sensitivity);
+                    return Slide(x, y, radius, sensitivity, finger);
                 touching = approaching = false;
                 contact = 0;
             }
@@ -97,7 +99,7 @@ namespace WashingVR.Gameplay
             x -= dx * back;
             y -= dy * back;
             when = time - dt * back;
-            int zone = ZoneAt(x, y, radius, sensitivity);
+            int zone = ZoneAt(x, y, radius, sensitivity, finger);
             touching = onScreen && (zone >= 0 || Math.Sqrt(x * x + y * y) <= radius * (1 + .24f * sensitivity));
             if (touching) contact = zone + 1;
             else approaching = false;
@@ -105,12 +107,13 @@ namespace WashingVR.Gameplay
         }
 
         // Restore a held trace without sweeping through the pause menu.
-        public void ResumeContact(float x, float y, float z, double time, float radius, float sensitivity)
+        public void ResumeContact(float x, float y, float z, double time, float radius, float sensitivity, bool finger = false)
         {
             this = default;
+            if (finger) z += .010f;
             if (z < -.012f || z > .075f) return;
             touching = true;
-            contact = ZoneAt(x, y, radius, sensitivity) + 1;
+            contact = ZoneAt(x, y, radius, sensitivity, finger) + 1;
             previousTime = time;
             lastX = x;
             lastY = y;
@@ -141,9 +144,9 @@ namespace WashingVR.Gameplay
             contact = 0;
         }
 
-        int Slide(float x, float y, float radius, float sensitivity)
+        int Slide(float x, float y, float radius, float sensitivity, bool finger = false)
         {
-            int zone = ZoneAt(x, y, radius, sensitivity);
+            int zone = ZoneAt(x, y, radius, sensitivity, finger);
             if (zone == ContactZone) return -1;
             if (zone < 0)
             {
@@ -160,13 +163,19 @@ namespace WashingVR.Gameplay
             return zone;
         }
 
-        internal static int ZoneAt(float x, float y, float radius, float sensitivity)
+        internal static int ZoneAt(float x, float y, float radius, float sensitivity, bool finger = false)
         {
             double distance = Math.Sqrt(x * x + y * y);
             const float buttonEdge = (CabinetSize.ButtonRadius - CabinetSize.ButtonHeight / 2) / CabinetSize.DotRadius;
             if (distance >= radius * buttonEdge)
                 return CabinetSize.ButtonZone(new Vector2(x, y) / radius);
-            if (Math.Abs(distance - radius) > radius * .24f * sensitivity) return -1;
+            // Bare hands can strike the whole wedge behind a dot. Reserve the
+            // center for touch notes and traces that cross between opposite lanes.
+            if (finger && distance <= radius * (CabinetSize.GlassRadius / CabinetSize.DotRadius))
+            {
+                if (distance < radius * .32f) return -1;
+            }
+            else if (Math.Abs(distance - radius) > radius * .24f * sensitivity) return -1;
             int sector = (int)Math.Floor(Math.Atan2(x, y) * (180 / Math.PI) / SectorDegrees);
             return (sector + 8) % 8;
         }

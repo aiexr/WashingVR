@@ -68,8 +68,17 @@ namespace WashingVR.UI
             });
 #if WASHING_QUEST
             if (rates) RefreshButtons();
-#endif
+            int handsY = rates ? -340 : -279;
+            Label("Hand model", -127, handsY, 40, Pearl);
+            Button(displayOptions.handModel ? "On" : "Off", 149, handsY, 206, () =>
+            {
+                displayOptions.handModel = !displayOptions.handModel;
+                SaveDisplay();
+            });
+            Button("Done", 0, rates ? -448 : -400, 234, Back);
+#else
             Button("Done", 0, rates ? -370 : -314, 234, Back);
+#endif
         }
 
         void Positions(int y, ReadoutPosition current, Action<ReadoutPosition> assign)

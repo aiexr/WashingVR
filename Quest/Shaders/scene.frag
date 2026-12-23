@@ -18,7 +18,12 @@ out vec4 result;
 
 void main() {
     vec4 color = ink;
-    if (pass != 2)
+    if (pass == 3) {
+        vec3 n = normalize(localNormal);
+        float light = dot(n, vec3(-.30,.90,-.31));
+        float rim = 1.0 - max(0.0,dot(n,normalize(localEye)));
+        color.rgb = ink.rgb * (.66 + .32 * smoothstep(-.2,.28,light)) + .10 * rim * rim;
+    } else if (pass != 2)
         color.rgb = shadeBooth(localPos,normalize(localNormal),normalize(localEye),ink.rgb,uv);
     else if (uv.x >= 0.0)
         color.a *= texture(glyphs, uv).r;
