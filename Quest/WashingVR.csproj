@@ -5,7 +5,7 @@
     <OutputType>Exe</OutputType>
     <ApplicationId>dev.washingvr.rhythm</ApplicationId>
     <ApplicationTitle>WashingVR</ApplicationTitle>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationVersion>2</ApplicationVersion>
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
@@ -21,6 +21,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DefineConstants>$(DefineConstants);WASHING_QUEST</DefineConstants>
     <DefaultItemExcludes>$(DefaultItemExcludes);build/**;Tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- Keep the build machine's absolute PDB path out of the packaged assembly. -->
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
   <Import Project="Shared.projitems" />
   <ItemGroup>
