@@ -20,6 +20,7 @@ WashingVR turns a washing machine into a rhythm game for Meta Quest. Play with c
 ## Features
 
 - Adjustable note speed, globally or per song
+- Selectable refresh rates up to 120 Hz on supported Quest headsets
 - Practice mode with a custom start time and 50–150% playback speed
 - Song previews, favorites and difficulty selection
 - Remappable controls and three controller hit modes
