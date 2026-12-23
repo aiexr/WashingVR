@@ -461,6 +461,11 @@ extern "C" void quest_upload(vr::App* app,int slot,const vr::Vertex* vertices,in
     app->renderer->upload(slot,vertices,length,indices,count);
 }
 
+extern "C" void quest_cover(vr::App* app,int slot,const unsigned char* pixels)
+{
+    app->renderer->cover(slot,pixels);
+}
+
 extern "C" void quest_glyph(vr::App* app,int slot,const unsigned char* pixels)
 {
     app->renderer->glyph(slot,pixels);

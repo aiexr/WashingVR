@@ -424,6 +424,30 @@ namespace WashingVR.Tests
         }
 
         [Test]
+        public void DecoratedTouchesRetainPositionAndDurationAlongsideExHeads()
+        {
+            var chart = SimaiChart.Parse("(120){4}1x/Cf,B3f,Chf[4:1],4bx,5hx[4:2],6x-2[4:1],E");
+            Assert.AreEqual(7, chart.Length);
+            Assert.AreEqual(NoteKind.Touch, chart[1].Kind);
+            Assert.AreEqual(24, chart[1].Zone);
+            Assert.AreEqual(18, chart[2].Zone);
+            Assert.AreEqual(NoteKind.TouchHold, chart[3].Kind);
+            Assert.AreEqual(.5, chart[3].Duration);
+            Assert.AreEqual(NoteKind.Break, chart[4].Kind);
+            Assert.AreEqual(NoteKind.Hold, chart[5].Kind);
+            Assert.AreEqual(NoteKind.Slide, chart[6].Kind);
+            foreach (int i in new[] { 0, 4, 5, 6 }) Assert.IsTrue(chart[i].Retime(0, .75f).Ex);
+            var game = new TapSession(chart, .045, .11);
+            game.Hit(0, .09);
+            Assert.AreEqual(1, game.Row(NoteKind.Tap).Critical);
+            Assert.AreEqual(1, game.Late);
+            game.Hit(4, 2, 0);
+            game.Advance(4);
+            Assert.AreEqual(1, game.Row(NoteKind.Hold).Miss);
+            Assert.AreEqual(1, game.Row(NoteKind.Break).Miss);
+        }
+
+        [Test]
         public void ArrowSpeedUsesLengthAndTime()
         {
             var slow = SimaiChart.Parse("(120){4}1-5[4:2],E")[0];

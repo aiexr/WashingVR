@@ -147,14 +147,14 @@ namespace WashingVR.UI
                 case Page.Notes:
                     Label("Notes", 0, 411, 64, Pearl);
                     Label("Tap / Hold", 0, 304, 44, Vermilion);
-                    Label("Tap the dot or button. Hold until the ring empties.", 0, 246, 32, Pearl);
+                    Label("Tap a ring. Hold a long ring until its tail arrives.", 0, 246, 32, Pearl);
                     Label("Touch / Slide", 0, 147, 44, NoteBlue);
-                    Label("Touch as the ring closes. For slides, tap the head,", 0, 89, 32, Pearl);
-                    Label("wait one beat and follow the arrows.", 0, 45, 32, Pearl);
+                    Label("Touch when the triangles meet. For slides,", 0, 89, 32, Pearl);
+                    Label("tap the star, wait a beat, then trace the arrows.", 0, 45, 32, Pearl);
                     Label("Pair", 0, -47, 44, Gold);
                     Label("Hit both yellow notes together.", 0, -102, 32, Pearl);
                     Label("Break", 0, -194, 44, BreakOrange);
-                    Label("An orange diamond is worth five taps.", 0, -249, 32, Pearl);
+                    Label("An orange ring is worth five taps.", 0, -249, 32, Pearl);
                     Button("Back", 0, -370, 220, Tutorial);
                     break;
                 case Page.Shortcuts:

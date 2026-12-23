@@ -14,8 +14,9 @@ namespace WashingVR.ChartImport
         // Validate the supported syntax before conversion so modifiers and
         // unsupported paths cannot silently become plain taps.
         const string Length = @"\[[1-9][0-9]{0,2}:[1-9][0-9]{0,2}\]";
-        const string Element = @"(?:[1-8](?:b|[-<>^v][1-8]" + Length + @")?|(?:[1-8]|[ABDE][1-8]|C)h" +
-            Length + @"|[ABDE][1-8]|C)";
+        // Fireworks are cosmetic. Keep the touch and its duration without adding effects.
+        const string Element = @"(?:[1-8](?:b?x?|hx?" + Length + @"|x?[-<>^v][1-8]" + Length +
+            @")|(?:[ABDE][1-8]|C)(?:f?|hf?" + Length + @"))";
         static readonly Regex Cell = new Regex(
             @"\A(?:\(([0-9]{1,3}(?:\.[0-9]{1,5})?)\))?(?:\{([0-9]{1,3})\})?(?:" +
             Element + @"(?:/" + Element + @")?|[1-8]{2})?\z", RegexOptions.CultureInvariant);
@@ -62,6 +63,7 @@ namespace WashingVR.ChartImport
 
         static TapNote ConvertNote(Note note, int zone, double time)
         {
+            bool ex = (note.styles & NoteStyles.Ex) != 0;
             if (note.slidePaths.Count > 0)
             {
                 var path = note.slidePaths[0];
@@ -76,12 +78,12 @@ namespace WashingVR.ChartImport
                     _ => throw new FormatException("Unsupported slide shape.")
                 };
                 if (shape == SlideShape.Line && target == zone) throw new FormatException("Empty slide.");
-                return new TapNote(zone, time, NoteKind.Slide, path.duration, target, path.delay, shape);
+                return new TapNote(zone, time, NoteKind.Slide, path.duration, target, path.delay, shape, ex: ex);
             }
             if (note.length.HasValue)
-                return new TapNote(zone, time, zone < 8 ? NoteKind.Hold : NoteKind.TouchHold, note.length.Value);
+                return new TapNote(zone, time, zone < 8 ? NoteKind.Hold : NoteKind.TouchHold, note.length.Value, ex: ex);
             if (zone >= 8) return new TapNote(zone, time, NoteKind.Touch);
-            return new TapNote(zone, time, note.type == NoteType.Break ? NoteKind.Break : NoteKind.Tap);
+            return new TapNote(zone, time, note.type == NoteType.Break ? NoteKind.Break : NoteKind.Tap, ex: ex);
         }
     }
 }

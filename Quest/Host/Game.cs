@@ -97,6 +97,7 @@ public sealed partial class PulseDirector
                 : $"Library scan failed: {scan.Exception?.GetBaseException().GetType().Name}";
             Android.Util.Log.Info("WashingVR",message);
 #endif
+            view.Covers.Clear();
             hud.Refresh(scan.IsCompletedSuccessfully ? scan.Result : null,converting);
             scan = null;
         }
@@ -145,6 +146,7 @@ public sealed partial class PulseDirector
             if (previewing) { song.Stop(); previewing = false; }
             previewPending = false;
         }
+        if (!playback.Active) view.Covers.BeginFrame();
         LateUpdate();
         booth.State.handModel = focused && settings.display.handModel ? 1 : 0;
         return booth.State;

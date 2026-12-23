@@ -176,10 +176,14 @@ namespace WashingVR.Rendering
         {
             if (vertices.Count > 53000) return;
             Vector3 center = Radial(ZoneCrossing.CenterDegrees(zone)) * (r * TapNote.ApproachRadius(progress));
-            r *= Entry(progress);
+            Ring(center, r * Entry(progress), NoteColor(NoteKind.Tap, paired));
+        }
+
+        void Ring(Vector3 center, float r, Color32 color)
+        {
             // Leave the center clear so the white target stays visible at impact.
             Arc(center, r * .113f, r * .056f, 0, 360, 36, Ink);
-            Arc(center, r * .105f, r * .040f, 0, 360, 36, NoteColor(NoteKind.Tap, paired));
+            Arc(center, r * .105f, r * .040f, 0, 360, 36, color);
             Arc(center, r * .105f, r * .009f, 0, 360, 36, Pearl);
         }
 

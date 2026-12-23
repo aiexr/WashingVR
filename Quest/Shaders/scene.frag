@@ -2,6 +2,7 @@
 precision highp float;
 uniform highp int pass;
 uniform sampler2D glyphs;
+uniform highp sampler2DArray covers;
 uniform float _Chase, _Motion, _Travel;
 in vec4 ink;
 in vec3 localPos, localEye, localNormal;
@@ -25,6 +26,9 @@ void main() {
         color.rgb = ink.rgb * (.66 + .32 * smoothstep(-.2,.28,light)) + .10 * rim * rim;
     } else if (pass != 2)
         color.rgb = shadeBooth(localPos,normalize(localNormal),normalize(localEye),ink.rgb,uv);
+    else if (localNormal.z > 0.5)
+        // Android getPixels returns ARGB integers, stored as BGRA on ARM64.
+        color = texture(covers, vec3(uv, localNormal.z - 1.0)).bgra;
     else if (uv.x >= 0.0)
         color.a *= texture(glyphs, uv).r;
     result = vec4(pow(clamp(color.rgb,0.0,1.0), vec3(2.2)), color.a);

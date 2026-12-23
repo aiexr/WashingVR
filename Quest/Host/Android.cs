@@ -4,6 +4,7 @@ using Android.Content.PM;
 using Android.OS;
 using Android.Runtime;
 using Android.Views;
+using Graphics = Android.Graphics;
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -128,6 +129,41 @@ static unsafe partial class Platform
         fixed (Vertex* v = data)
         fixed (int* i = indices) quest_upload(app,slot,v,data.Length,i,indices.Length);
     }
+    public static int[] DecodeCover(string path)
+    {
+        const int size = CoverCache.Size;
+        using var options = new Graphics.BitmapFactory.Options { InJustDecodeBounds = true };
+        using var bounds = Graphics.BitmapFactory.DecodeFile(path,options);
+        int w = options.OutWidth, h = options.OutHeight;
+        if (w <= 0 || h <= 0 || w > 8192 || h > 8192 || (long)w*h > 32000000) return null;
+        options.InJustDecodeBounds = false;
+        int sample = 1;
+        while (Math.Max(w,h) / sample > size*2) sample *= 2;
+        options.InSampleSize = sample;
+        using var image = Graphics.BitmapFactory.DecodeFile(path,options);
+        if (image == null) return null;
+        int side = Math.Min(image.Width,image.Height);
+        int x = (image.Width-side)/2, y = (image.Height-side)/2;
+        using var src = new Graphics.Rect(x,y,x+side,y+side);
+        using var dst = new Graphics.Rect(0,0,size,size);
+        using var thumb = Graphics.Bitmap.CreateBitmap(size,size,Graphics.Bitmap.Config.Argb8888);
+        using var canvas = new Graphics.Canvas(thumb);
+        using var paint = new Graphics.Paint(Graphics.PaintFlags.FilterBitmap);
+        canvas.DrawBitmap(image,src,dst,paint);
+        int[] pixels = new int[size*size];
+        thumb.GetPixels(pixels,0,size,0,0,size,size);
+        return pixels;
+    }
+
+    [DllImport(Library)] static extern void quest_cover(nint app,int slot,int* pixels);
+    static bool loggedCover;
+    public static void Cover(int slot,int[] pixels)
+    {
+        fixed (int* data = pixels) quest_cover(app,slot,data);
+        if (!loggedCover) Android.Util.Log.Info("WashingVR","Uploaded first song cover");
+        loggedCover = true;
+    }
+
     [DllImport(Library)] static extern void quest_glyph(nint app,int slot,byte* pixels);
     public static void Glyph(int slot,byte[] pixels)
     {

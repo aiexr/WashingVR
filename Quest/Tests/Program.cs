@@ -78,6 +78,7 @@ try
     PulseDirector.CheckRefreshRate(root.FullName);
     PulseDirector.CheckLibrary(root.FullName);
     WashingVR.Rendering.OrbitView.CheckImpactColors();
+    WashingVR.Rendering.OrbitView.CheckNotes();
     Console.WriteLine("Quest host passed. Three charts, 40 perfect hits, both rings, haptics, save reload and focus loss.");
 }
 finally { root.Delete(true); }
@@ -101,6 +102,18 @@ namespace WashingVR.Quest
             return !RejectRate && (rate == 0 || Rates.Contains(rate));
         }
         public static byte[] Asset(string name) => File.ReadAllBytes("Quest/build/assets/"+name);
+        public static int CoverDecodes, CoverUploads, CoverCorners;
+        public static int[] DecodeCover(string path)
+        {
+            System.Threading.Interlocked.Increment(ref CoverDecodes);
+            if (File.ReadAllText(path) != "valid") throw new InvalidDataException();
+            return new int[CoverCache.Size*CoverCache.Size];
+        }
+        public static void Cover(int slot,int[] pixels)
+        {
+            if ((uint)slot >= CoverCache.Capacity) throw new Exception("Invalid jacket slot");
+            ++CoverUploads;
+        }
         public static int GlyphCount;
         static readonly Dictionary<int,byte[]> glyphs = new();
         public static void Glyph(int slot, byte[] pixels)
@@ -131,6 +144,17 @@ namespace WashingVR.Quest
         static readonly string output = Environment.GetEnvironmentVariable("WASHING_MESH_DIR");
         public static void Upload(int slot,Span<Vertex> data,Span<int> indices)
         {
+            if (slot == 2)
+            {
+                CoverCorners = 0;
+                foreach (var v in data)
+                {
+                    if (v.normal.z <= 0) continue;
+                    if (v.uv.x != CoverCorners%4/2 || v.uv.y != CoverCorners%2)
+                        throw new Exception("Flipped cover");
+                    ++CoverCorners;
+                }
+            }
             if (indices.IsEmpty || indices.Length%3!=0) throw new Exception("Invalid triangles");
             foreach (var index in indices)
                 if ((uint)index>=data.Length) throw new Exception("Index outside vertex data");

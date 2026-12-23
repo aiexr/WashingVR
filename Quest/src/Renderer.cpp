@@ -81,6 +81,17 @@ void Renderer::init(XrInstance instance, XrSystemId system, AAssetManager* asset
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,3);
+    glGenTextures(1,&covers);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D_ARRAY,covers);
+    glTexStorage3D(GL_TEXTURE_2D_ARRAY,4,GL_RGBA8,256,256,8);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program,"covers"),1);
+    glActiveTexture(GL_TEXTURE0);
     for (auto& mesh:meshes)
     {
         glGenVertexArrays(1,&mesh.vao);
@@ -95,6 +106,15 @@ void Renderer::init(XrInstance instance, XrSystemId system, AAssetManager* asset
         glVertexAttribPointer(2,3,GL_FLOAT,false,sizeof(Vertex),(void*)16);
         glVertexAttribPointer(3,2,GL_FLOAT,false,sizeof(Vertex),(void*)28);
     }
+}
+
+void Renderer::cover(int slot,const unsigned char* pixels)
+{
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D_ARRAY,covers);
+    glTexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,slot,256,256,1,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    glActiveTexture(GL_TEXTURE0);
 }
 
 void Renderer::glyph(int slot,const unsigned char* pixels)
@@ -180,6 +200,8 @@ void Renderer::render(const SceneState& scene,const XrPosef& origin,const XrView
         XR(xrWaitSwapchainImage(eye.chain,&wait));
         // Rebind our draw state after the runtime acquires each eye image.
         glUseProgram(program);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D_ARRAY,covers);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D,texture);
         glDisable(GL_BLEND);

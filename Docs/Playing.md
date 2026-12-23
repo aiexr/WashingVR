@@ -22,7 +22,7 @@ Open WashingVR from **Unknown Sources** in the headset's app library. The instal
 
 ### Hand tracking (experimental)
 
-Enable hand tracking on Quest and put down the controllers. Once the fingertip cursors appear, tap the menu with either index finger. Pull back a few centimeters before tapping again. Drag along the practice timeline to seek. To play a slider, touch its head, wait for the ring to empty and trace the arrows.
+Enable hand tracking on Quest and put down the controllers. Once the fingertip cursors appear, tap the menu with either index finger. Pull back a few centimeters before tapping again. Drag along the practice timeline to seek. To play a slider, tap the star, wait one beat and trace the arrows.
 
 Tap anywhere along the glass lane leading to a white dot, or hit its bezel button. The middle stays clear for touch notes and slides. **Settings → Display → Hand model** adds translucent gloves. With controllers, the gloves follow the grips and the index fingers curl with the triggers. Turn it off for cursors alone.
 
@@ -48,14 +48,14 @@ On Quest, [Refresh rate](quest-refresh.png) lists the options your headset repor
 
 Each white dot lines up with a bezel button. Tap either when the note reaches the dot. If you start a slider on a button, move to the dot during the waiting beat. The cabinet has fixed dimensions based on estimated arcade spacing. The dots sit 23.5 cm from the center and the buttons sit 30.5 cm from it.
 
-**Pulse** and **Redline** use the eight ring lanes. **Drift** adds touches, holds, sliders and breaks.
+**Pulse** and **Redline** use the eight ring lanes. **Drift** adds touches, holds, sliders and breaks. Try the first touch at 4.8 seconds and the center touch hold at 9.6 seconds.
 
 | Color | How to play |
 | --- | --- |
-| Red | Tap when the circle reaches its dot. For a hold, keep contact with the two-bar symbol until the ring empties. |
-| Blue | Touch as the ring closes. For a slider, tap the head, wait one beat and follow the arrows. |
+| Red | Tap when the circle reaches its dot. For a [hold](holds.gif), keep pressing the dot or button until the tail arrives. |
+| Blue | Touch where the four triangles close. If a timer appears, stay there until it empties. For a slide, tap the star, wait one beat and follow it along the arrows. |
 | Yellow | Start both notes together, even if they’re different types. |
-| Orange | Tap when the diamond reaches its dot. A break is worth five regular notes and counts once toward combo. A paired break has a yellow ring and an orange diamond. |
+| Orange | Tap the orange ring for a break. It’s worth five regular notes and counts once toward combo. A yellow rim marks a paired break. |
 
 On desktop use the mouse for gestures and the number keys for a second dot. Two simultaneous traces require two tracked hands or controllers.
 
@@ -90,7 +90,7 @@ Select a song and open **Settings → Practice**. Squeeze a trigger or hold the 
 
 Launch WashingVR once to create the folders under `Android/data/dev.washingvr.rhythm/files/` in shared storage.
 
-**AstroDX** — Copy the whole AstroDX folder, its `levels` folder or individual levels into `Songs`. Keep each UTF-8 `maidata.txt` beside its `track.mp3`, `track.ogg` or `track.wav`. You can leave categories and artwork in place. A [collection](https://wiki.astrodx.com/en/playlist) alone contains no music.
+**AstroDX** — Copy the whole AstroDX folder, its `levels` folder or individual levels into `Songs`. Keep each UTF-8 `maidata.txt` beside its `track.mp3`, `track.ogg` or `track.wav`. Keep the optional `bg.png` in the same folder for cover art in song select and results. A [collection](https://wiki.astrodx.com/en/playlist) alone contains no music.
 
 ```text
 Songs/
@@ -99,6 +99,7 @@ Songs/
       洗濯機のリズム/
         maidata.txt
         track.mp3
+        bg.png
 ```
 
 WashingVR scans at launch. If the game is open, choose **Settings → Library → Rescan**. Open [All songs](folders.png) to filter by folder. The count includes songs in subfolders. Tap the heart to add or remove the whole song from **Favorites**. Favorites are saved on the device. Moving or renaming a song folder can break the link to its favorite.
@@ -107,7 +108,7 @@ Each AstroDX level folder gets [one record](quest-song-select.png). Tap a diffic
 
 **osu!** — Copy `.osz` sets into `Converts`, then choose **Settings → Library → Convert OSZ**. The game checks the maps, stores supported charts and their audio under `Converted`, and refreshes song select. Difficulties that use the same track share one audio file. Repeating the conversion skips identical archives. You can keep the originals in `Converts` or move them elsewhere.
 
-The library skips missing tracks and unsupported charts. Audio loads when you choose Play or Practice. Use mono or stereo audio at 8–48 kHz, up to 64 MiB and ten minutes. For an unopened `.adx` or `.zip` pack, extract it into `Songs` or use the desktop importer below.
+The library skips missing tracks and unsupported charts. On supported charts, EX heads earn Critical anywhere in the hit window. You still have to finish the hold or slide. Firework markers keep their touch notes without the visual effect. Audio loads when you choose Play or Practice. Use mono or stereo audio at 8–48 kHz, up to 64 MiB and ten minutes. For an unopened `.adx` or `.zip` pack, extract it into `Songs` or use the desktop importer below.
 
 ### Desktop importer
 

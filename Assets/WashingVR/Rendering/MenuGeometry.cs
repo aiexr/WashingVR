@@ -64,7 +64,7 @@ namespace WashingVR.Rendering
         }
 
         // Each track gets a vinyl sleeve made from the same arcs as the board.
-        public void Sleeve(float scale, float x, float y, float size, int index, int bpm, bool focus, float emphasis, float turn = 0)
+        public void Sleeve(float scale, float x, float y, float size, int index, int bpm, string folder, bool focus, float emphasis, float turn = 0)
         {
             var center = new Vector3(x * scale, y * scale, 0);
             float r = size * scale / 2;
@@ -78,28 +78,44 @@ namespace WashingVR.Rendering
             Square(r + scale * (focus ? 12 : 5) * Mathf.Min(1, size / 216),
                 focus ? (Color)Aqua : Color.Lerp(Ink, Pearl, emphasis));
             Square(r, Ink);
-            Square(r * .96f, tint);
-            // Two offset diagonals printed across the jacket, under the vinyl.
-            for (int side = -1; side <= 1; side += 2)
+#if WASHING_QUEST
+            int layer = Covers.Lookup(folder);
+            if (layer >= 0)
             {
-                Vector3 Corner(float u, float v) => center + new Vector3(u, v, 0) * (side * r);
-                Quad(Corner(-.96f, .26f), Corner(-.96f, .65f),
-                    Corner(-.26f, .96f), Corner(-.65f, .96f), Pearl);
+                coverQuads.Add((vertices.Count,layer));
+                Square(r * .96f, Pearl);
             }
-            Arc(center, r * .84f, r * .84f, 0, 360, 64, Ink);
-            for (int i = 0; i < 4; i++)
-                Arc(center, r * (.78f - i * .09f), r * .012f, 0, 360, 64, Rail);
-            for (int i = 0; i < 2; i++)
-                Arc(center, r * .81f, r * .40f, 26 + 180 * i, 39, 12, new Color32(255, 248, 237, 38));
-            int steps = bpm == 0 ? 8 : bpm / 10;
-            for (int i = 0; i < steps; i++)
-                Arc(center, r * .73f, r * (i % 3 == 0 ? .20f : .08f), turn + i * 360f / steps, 5, 2, tint);
-            Arc(center, r * .40f, r * .40f, 0, 360, 48, tint);
-            Arc(center, r * .31f, r * .025f, 0, 360, 36, Ink);
-            Arc(center, r * .10f, r * .10f, 0, 360, 24, Pearl);
-            Arc(center, r * .06f, r * .06f, 0, 360, 20, Ink);
+            else
+#endif
+            {
+                DrawRecord();
+            }
             if (emphasis < 1 && !focus) Square(r, new Color32(16, 20, 22, (byte)(66 * (1 - emphasis))));
             if (size < 150) Square(r + 5 * scale, Fade(Charcoal, 1 - size / 150));
+
+            void DrawRecord()
+            {
+                Square(r * .96f, tint);
+                // Two offset diagonals printed across the jacket, under the vinyl.
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 Corner(float u, float v) => center + new Vector3(u, v, 0) * (side * r);
+                    Quad(Corner(-.96f, .26f), Corner(-.96f, .65f),
+                        Corner(-.26f, .96f), Corner(-.65f, .96f), Pearl);
+                }
+                Arc(center, r * .84f, r * .84f, 0, 360, 64, Ink);
+                for (int i = 0; i < 4; i++)
+                    Arc(center, r * (.78f - i * .09f), r * .012f, 0, 360, 64, Rail);
+                for (int i = 0; i < 2; i++)
+                    Arc(center, r * .81f, r * .40f, 26 + 180 * i, 39, 12, new Color32(255, 248, 237, 38));
+                int steps = bpm == 0 ? 8 : bpm / 10;
+                for (int i = 0; i < steps; i++)
+                    Arc(center, r * .73f, r * (i % 3 == 0 ? .20f : .08f), turn + i * 360f / steps, 5, 2, tint);
+                Arc(center, r * .40f, r * .40f, 0, 360, 48, tint);
+                Arc(center, r * .31f, r * .025f, 0, 360, 36, Ink);
+                Arc(center, r * .10f, r * .10f, 0, 360, 24, Pearl);
+                Arc(center, r * .06f, r * .06f, 0, 360, 20, Ink);
+            }
         }
 
         public void Timeline(float scale, int halfWidth, int y, float fraction)

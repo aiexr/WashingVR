@@ -6,6 +6,7 @@ using UnityEngine;
 #endif
 using static WashingVR.Rendering.CabinetPalette;
 using WashingVR.Core;
+using WashingVR.Gameplay;
 using Point2 = System.Numerics.Vector2;
 
 namespace WashingVR.Rendering
@@ -33,117 +34,129 @@ namespace WashingVR.Rendering
             Quad(a + side, a + side * -1, b + side, b + side * -1, color);
         }
 
-        void Track(TapNote note, float r, float width, Color32 tint)
+        // Keep the head at the button while the tail catches up at the lane's travel speed.
+        void Hold(int zone, Vector3 head, Vector3 tail, float r, Color32 color)
         {
-            var point = Position(note.TrackVertex(0), r);
-            Arc(point, width, width, 0, 360, 24, tint);
-            Vector3 side = default;
-            for (int i = 1; i <= note.TrackSegments; ++i)
+            float angle = ZoneCrossing.CenterDegrees(zone);
+            void Outline(float radius, float width, Color32 tint)
             {
-                var next = Position(note.TrackVertex(i), r);
-                var edge = new Point2(point.y - next.y, next.x - point.x);
-                if (edge.LengthSquared() == 0) continue;
-                var normal = Point2.Normalize(edge);
-                if (i == 1) side = Position(normal, width);
-                var join = Position(normal, width);
-                var outgoing = join;
-                if (i < note.TrackSegments)
-                {
-                    var after = Position(note.TrackVertex(i + 1), r);
-                    var turn = new Point2(next.y - after.y, after.x - next.x);
-                    if (turn.LengthSquared() > 0)
-                    {
-                        turn = Point2.Normalize(turn);
-                        float dot = Point2.Dot(normal, turn);
-                        // Share a miter across adjacent strips. Cap hairpins
-                        // where the intersection would extend past the board.
-                        if (dot > -.5f) outgoing = join = Position(normal + turn, width / (1 + dot));
-                        else
-                        {
-                            Arc(next, width, width, 0, 360, 24, tint);
-                            outgoing = Position(turn, width);
-                        }
-                    }
-                }
-                Quad(point + side, point + side * -1, next + join, next + join * -1, tint);
-                point = next;
-                side = outgoing;
+                Arc(head, radius, width, angle - 90, 180, 18, tint);
+                Arc(tail, radius, width, angle + 90, 180, 18, tint);
+                var side = Radial(angle + 90) * (radius - width / 2);
+                Stroke(head + side, tail + side, width / 2, tint);
+                Stroke(head - side, tail - side, width / 2, tint);
             }
-            Arc(point, width, width, 0, 360, 24, tint);
+            Outline(r * .113f, r * .056f, Ink);
+            Outline(r * .105f, r * .040f, color);
+            Outline(r * .105f, r * .009f, Pearl);
         }
 
-        void Slider(TapNote note, float r, double elapsed, bool paired, float entry)
+        void Touch(Vector3 center, float r, float approach, Color32 color, bool hold, float progress)
         {
-            float widthScale = r * entry;
-            Track(note, r, .108f * widthScale, Ink);
-            Track(note, r, .098f * widthScale, NoteColor(note.Kind, paired));
-            Track(note, r, .074f * widthScale, paired ? Tint(0x75530a) : Tint(0x124782));
-            // Arrows preview the path's actual speed during the waiting beat.
-            const float spacing = .26f;
+            // Each hollow panel travels toward the same contact point on the glass.
+            float gap = (.012f + .103f * (1 - approach)) * r;
+            for (int i = 0; i < 4; ++i)
+            {
+                var axis = Radial(90 * i);
+                var side = Radial(90 * i + 90);
+                var origin = center + axis * (gap + .056f * r);
+                void Triangle(float size, Color32 tint)
+                {
+                    var tip = origin - axis * size;
+                    var back = origin + axis * (.55f * size);
+                    var edge = side * (.96f * size);
+                    Quad(tip, tip, back - edge, back + edge, tint);
+                }
+                Triangle(.067f * r, Ink);
+                Triangle(.059f * r, Pearl);
+                Triangle(.050f * r, color);
+                Triangle(.023f * r, Ink);
+            }
+            Arc(center, .013f * r, .013f * r, 0, 360, 12, color);
+            if (!hold) return;
+            float radius = gap + .112f * r;
+            Arc(center, radius, .026f * r, 0, 360, 48, Ink);
+            Arc(center, radius - .004f * r, .018f * r, 0, 360 * (1 - progress), 48, color);
+        }
+
+        void SlideHead(Vector3 center, float r, Color32 color, float angle)
+        {
+            // A hollow silhouette leaves the lane target visible through the head.
+            var a = Radial(angle);
+            for (int i = 1; i <= 10; ++i)
+            {
+                var b = Radial(angle + 36 * i) * (i % 2 == 0 ? 1 : .64f);
+                void Band(float inner, float outer, Color32 tint) =>
+                    Quad(center + a * (inner * r), center + a * (outer * r),
+                         center + b * (inner * r), center + b * (outer * r), tint);
+                Band(.061f, .155f, Ink);
+                Band(.075f, .142f, color);
+                Band(.127f, .142f, Pearl);
+                a = b;
+            }
+        }
+
+        public void SlideArrows(TapNote note, float r, double elapsed, bool paired)
+        {
+            // Reveal only after contact. Use the same path clock as the moving head.
+            float reveal = (float)Math.Clamp(elapsed / Math.Min(.12, note.Delay), 0, 1);
+            if (reveal <= 0) return;
+            elapsed -= note.Delay;
+            const float spacing = .147f;
             float length = note.Length;
-            if (entry < .5f) return;
             double span = Math.Clamp(elapsed / note.Duration, 0, 1) * note.Spans;
             int pass = Math.Min((int)span, note.Spans - 1);
             bool reverse = (pass & 1) != 0;
             // Clear arrows behind the hand, then repopulate on each reversal.
             double covered = (span - pass) * length;
-            for (float d = note.ArrowOffset(elapsed, spacing); d < length - .06f; d += spacing)
+            Color32 color = Fade(NoteColor(note.Kind, paired), .86f * reveal);
+            for (float d = note.ArrowOffset(elapsed, spacing); d < length && vertices.Count < 48000; d += spacing)
             {
-                if (d <= covered + .1f) continue;
+                if (d <= covered + .155f) continue;
                 var tip = Position(note.TrackPoint(d / length, reverse), r);
-                var tail = Position(note.TrackPoint((d - .048f) / length, reverse), r);
-                var side = new Vector3(tip.y - tail.y, tail.x - tip.x, 0);
-                float width = .013f * widthScale;
-                Arc(tip, width, width, 0, 360, 10, Pearl);
-                for (int direction = -1; direction <= 1; direction += 2)
-                {
-                    var end = tail + side * direction;
-                    Stroke(tip, end, width, Pearl);
-                    Arc(end, width, width, 0, 360, 10, Pearl);
-                }
+                var tail = Position(note.TrackPoint((d - .038f) / length, reverse), r);
+                var side = new Vector3(tip.y - tail.y, tail.x - tip.x, 0) * 1.22f;
+                var step = (tip - tail) * .78f;
+                Quad(tail - side - step, tail - side, tip - step, tip, color);
+                Quad(tip - step, tip, tail + side - step, tail + side, color);
             }
         }
 
-        public void Special(TapNote note, float r, float approach, bool started, double elapsed, bool paired = false)
+        public void Special(TapNote note, float r, float approach, bool started, double elapsed, bool paired,
+            float approachSeconds)
         {
             // Bound geometry from dense imported charts on the 16-bit mesh.
             if (vertices.Count > 53000) return;
-            bool slide = note.Kind == NoteKind.Slide;
-            bool hold = note.Kind == NoteKind.Hold || note.Kind == NoteKind.TouchHold;
-            Color32 color = NoteColor(note.Kind, paired);
-            float t = started ? (float)Math.Clamp((elapsed - note.Delay) / note.Duration, 0, 1) : 0;
             float entry = started ? 1 : Entry(approach);
             if (entry <= 0) return;
-            if (slide) Slider(note, r, elapsed - note.Delay, paired, entry);
-            var point = Position(started ? note.Point(t) : note.ApproachPoint(approach), r);
-            r *= entry;
-            Arc(point, r * .123f, r * .123f, 0, 360, 36, Ink);
-            Arc(point, r * .112f, r * .112f, 0, 360, 36, color);
-            Arc(point, r * .121f, r * .012f, 0, 360, 36, Pearl);
-            Arc(point, r * .082f, r * .082f, 0, 360, 32, Ink);
-            if (hold)
+            Color32 color = NoteColor(note.Kind, paired);
+            var point = Position(started ? note.Point(0) : note.ApproachPoint(approach), r);
+            float size = r * entry;
+            switch (note.Kind)
             {
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    float x = .027f * r * side;
-                    Stroke(point + new Vector3(x, -.05f * r, 0), point + new Vector3(x, .05f * r, 0), .012f * r, Pearl);
-                }
+                case NoteKind.Hold:
+                    float tail = (float)Math.Clamp(1 + (elapsed - note.Duration) / approachSeconds, 0, 1);
+                    Hold(note.Zone, point, Position(note.ApproachPoint(tail), r), size, color);
+                    break;
+                case NoteKind.Touch:
+                case NoteKind.TouchHold:
+                    bool hold = note.Kind == NoteKind.TouchHold;
+                    float progress = started && hold ? (float)Math.Clamp(elapsed / note.Duration, 0, 1) : 0;
+                    Touch(point, size, started ? 1 : approach, color, hold, progress);
+                    break;
+                case NoteKind.Slide:
+                    float t = started ? (float)Math.Clamp((elapsed - note.Delay) / note.Duration, 0, 1) : 0;
+                    float wait = started ? (float)Math.Clamp(elapsed / note.Delay, 0, 1) : 0;
+                    if (started && wait < 1)
+                        Arc(point, size * .17f, size * .014f, 0, 360 * (1 - wait), 40, color);
+                    if (started) point = Position(note.Point(t), r);
+                    SlideHead(point, size, color, 72 * (approach + wait + t * note.Spans));
+                    break;
+                case NoteKind.Break:
+                    Ring(point, size, BreakOrange);
+                    if (paired) Arc(point, size * .125f, size * .015f, 0, 360, 36, Gold);
+                    break;
             }
-            else if (note.Kind == NoteKind.Break)
-                Arc(point, r * .058f, r * .058f, 0, 360, 4, BreakOrange);
-            else Arc(point, r * .042f, r * .042f, 0, 360, 20, color);
-            float outer = started ? .16f : .14f + .18f * (1 - approach);
-            float fraction = started && slide && elapsed < note.Delay ? (float)(1 - elapsed / note.Delay) :
-                started && hold ? 1 - t : 1;
-            if (note.Screen && !started)
-            {
-                // The four gaps close on the beat, even for a stationary center touch.
-                float gap = (1 - approach) * 58;
-                for (int i = 0; i < 4; ++i)
-                    Arc(point, outer * r, .021f * r, 90 * i + gap / 2, 90 - gap, 12, color);
-            }
-            else if (started)
-                Arc(point, outer * r, .016f * r, 0, 360 * fraction, 48, color);
         }
     }
 }

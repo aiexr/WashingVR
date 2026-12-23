@@ -93,7 +93,7 @@ namespace WashingVR.UI
             float offset = carousel.Offset(Time.unscaledTime);
             if (songs.Length == 1)
             {
-                view.Sleeve(scale, 0, 145, 316, songs[0].Cover, Track.Bpm, focus == firstSleeve, 1);
+                view.Sleeve(scale, 0, 145, 316, songs[0].Cover, Track.Bpm, Track.Folder, focus == firstSleeve, 1);
                 return;
             }
             int left = (int)Math.Floor(-offset) - 1;
@@ -104,7 +104,7 @@ namespace WashingVR.UI
                 if (pose.size <= 0) continue;
                 int index = carousel.Index(side);
                 bool focused = Math.Abs(side) <= 1 && focus == firstSleeve + side + 1;
-                view.Sleeve(scale, pose.x, pose.y, pose.size, songs[index].Cover, songs[index].Track.Bpm,
+                view.Sleeve(scale, pose.x, pose.y, pose.size, songs[index].Cover, songs[index].Track.Bpm, songs[index].Track.Folder,
                     focused, pose.emphasis, slot * 48);
             }
             // Keep captions with the nearest record until it moves out of focus.
@@ -175,7 +175,7 @@ namespace WashingVR.UI
         {
             view.Band(scale, 405, 642, 90, Pearl);
             view.Band(scale, 67, 958, 340, Ink);
-            view.Sleeve(scale, -327, 105, 210, songs[carousel.Selected].Cover, Track.Bpm, false, 1);
+            view.Sleeve(scale, -327, 105, 210, songs[carousel.Selected].Cover, Track.Bpm, Track.Folder, false, 1);
             view.Medal(scale, 90, results.Score / 1000000f * Reveal(.52f));
             view.Band(scale, -171, 820, 106, Pearl);
         }

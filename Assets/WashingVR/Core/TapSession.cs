@@ -143,7 +143,9 @@ namespace WashingVR.Core
         void Award(int best, long now, int controller)
         {
             long nearest = Math.Abs(now - Micros(notes[best].Seconds));
-            if (nearest <= perfect)
+            // EX forgives timing within the hit window, never a missing head or dropped trace.
+            long graded = notes[best].Ex ? 0 : nearest;
+            if (graded <= perfect)
             {
                 results[best] = Judgment.Perfect;
                 ++PerfectCount;
@@ -155,7 +157,7 @@ namespace WashingVR.Core
             }
             LastJudgment = results[best];
             earned += Weight(notes[best].Kind) * (LastJudgment == Judgment.Perfect ? 1000000L : 600000L);
-            Row(notes[best].Kind).Record(nearest, perfect, good);
+            Row(notes[best].Kind).Record(graded, perfect, good);
             if (nearest > perfect / 2)
             {
                 if (now < Micros(notes[best].Seconds)) Fast++;

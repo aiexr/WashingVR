@@ -46,6 +46,8 @@ public sealed partial class PulseDirector
         var library = new SongLibrary(root);
         Require(Directory.Exists(library.Songs) && Directory.Exists(library.Converts),"Missing inboxes");
         var level = Directory.CreateDirectory(Path.Join(library.Songs,"AstroDX","levels","テスト",title)).FullName;
+        string cover = Path.Join(level,"BG.PNG");
+        File.WriteAllText(cover,"broken");
         string chart = Path.Join(level,"maidata.txt");
         string text = $"&title={title}\n&first=0.25\n&lv_1=3+\n&inote_1=(120){{4}}1,2,3,E\n" +
             "&inote_2=\n&lv_3=7\n&inote_3=(120){4}1b,2,3,E\n&inote_4=(120)1?,E";
@@ -104,12 +106,17 @@ public sealed partial class PulseDirector
         game.Click(245,408);
         game.CaptureMenu("japanese");
         Require(game.hud.Track.Title==title && Platform.GlyphCount>=title.Distinct().Count(),"Missing Japanese glyphs");
+        for (int i=0; i<15; ++i) { Thread.Sleep(4); game.Draw(default,true); }
+        Require(Platform.CoverDecodes>0 && Platform.CoverUploads==0 && Platform.CoverCorners==0,"Invalid cover fallback");
+        int attempts = Platform.CoverDecodes;
+        File.WriteAllText(cover,"valid");
         game.Click(135,-177);
         Require(game.hud.Track.ChartKey=="3","Difficulty tab");
         game.Draw(new FrameInput {left=new HandState {flags=16|64}},true);
         Require(game.hud.Track.ChartKey=="1","Left stick click");
         game.Draw(new FrameInput {right=new HandState {flags=16|64}},true);
         Require(game.hud.Track.ChartKey=="3","Right stick click");
+        Require(Platform.CoverDecodes==attempts,"Retried bad art on difficulty change");
         game.Draw(default,true);
         game.Click(0,408);
         game.CaptureMenu("folders");
@@ -126,6 +133,8 @@ public sealed partial class PulseDirector
         game.Click(0,-363);
         game.Click(0,-305);
         Require(game.hud.Track.ChartKey=="3" && game.hud.Hit(501,145)<0,"Lost filter or difficulty on rescan");
+        for (int i=0; i<100 && Platform.CoverCorners==0; ++i) { Thread.Sleep(4); game.Draw(default,true); }
+        Require(Platform.CoverUploads==1 && Platform.CoverCorners==4,"Missing replacement jacket after rescan");
         game.Click(0,-428);
         game.Click(-156,-102);
         game.WaitForLibrary();
@@ -140,6 +149,7 @@ public sealed partial class PulseDirector
         Platform.Seconds=21;
         game.Draw(default,true);
         game.CaptureMenu("jp-results");
+        Require(Platform.CoverCorners==4 && Platform.CoverUploads==1,"Results lost the song jacket");
         Require(!game.playback.Active,"Results");
         game.Close();
         PlayerPrefs.Open(root);

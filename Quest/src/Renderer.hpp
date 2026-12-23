@@ -38,6 +38,7 @@ public:
     void render(const SceneState& scene, const XrPosef& origin, const XrView* views, const GlovePose* hands,
                 XrCompositionLayerProjectionView* layers);
     void upload(int slot, const Vertex* vertices, int length, const int* indices, int count);
+    void cover(int slot, const unsigned char* pixels);
     void glyph(int slot, const unsigned char* pixels);
     ~Renderer();
 
@@ -54,6 +55,6 @@ private:
     Gloves gloves;
     EGLSurface surface = EGL_NO_SURFACE;
     bool glyphsChanged{};
-    GLuint program{}, fbo{}, texture{};
+    GLuint program{}, fbo{}, texture{}, covers{};
 };
 }

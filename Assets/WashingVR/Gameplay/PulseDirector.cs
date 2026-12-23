@@ -407,6 +407,13 @@ namespace WashingVR.Gameplay
         {
             var chart = playback.Notes;
             var session = playback.Input.Session;
+            double clock = playback.Calibrated(now);
+            // Draw active routes underneath every incoming head, including overlapping pairs.
+            for (int i = playback.FirstPending; i < chart.Length && chart[i].Seconds <= now + runApproach; ++i)
+            {
+                if (chart[i].Kind == NoteKind.Slide && session.Started(i) && session.GetJudgment(i) == Judgment.Pending)
+                    view.SlideArrows(chart[i], CabinetSize.DotRadius, clock - session.StartTime(i), session.IsPaired(i));
+            }
             for (int i = playback.FirstPending; i < chart.Length; ++i)
             {
                 double remaining = chart[i].Seconds - now;
@@ -420,7 +427,7 @@ namespace WashingVR.Gameplay
                 {
                     // Slides are relative to contact. Holds finish at the chart's end time.
                     double start = note.Kind == NoteKind.Slide ? session.StartTime(i) : note.Seconds;
-                    view.Special(note, CabinetSize.DotRadius, progress, session.Started(i), playback.Calibrated(now) - start, paired);
+                    view.Special(note, CabinetSize.DotRadius, progress, session.Started(i), clock - start, paired, runApproach);
                 }
             }
         }

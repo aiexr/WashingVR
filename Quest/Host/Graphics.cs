@@ -191,12 +191,24 @@ namespace WashingVR.Rendering
 
     public sealed partial class OrbitView
     {
+        internal readonly CoverCache Covers = new();
+        readonly List<(int first,int layer)> coverQuads = new(4);
         readonly List<Vertex> stream = new(16384);
         public void Submit(OrbitHud hud)
         {
             stream.Clear();
             for (int i=0; i<vertices.Count; ++i)
                 stream.Add(new Vertex(vertices[i],colors[i],default,new Vector2(-1,0)));
+            // HUD vertices have no lighting normal. Positive Z selects a jacket layer.
+            foreach (var (first,layer) in coverQuads)
+                for (int n=0; n<4; ++n)
+                {
+                    var corner = stream[first+n];
+                    corner.normal.z = layer + 1;
+                    corner.uv = new Vector2(n/2,n%2);
+                    stream[first+n] = corner;
+                }
+            coverQuads.Clear();
             hud.DrawLabels(stream,indices);
             Platform.Upload(2,CollectionsMarshal.AsSpan(stream),CollectionsMarshal.AsSpan(indices));
         }

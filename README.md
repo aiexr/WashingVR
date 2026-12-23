@@ -70,9 +70,11 @@ Choose a song, then open **Settings → [Practice](Docs/practice.png)**. Drag th
 | Trigger | Line up the cursor and squeeze the trigger. You can keep your hands close to you. |
 | Trigger + hit | Touch the dot or its button with the trigger squeezed on that hand. |
 
-Red notes are taps or holds. Blue notes are touches or sliders. Start yellow notes together. An orange diamond marks a break worth five taps.
+Tap red rings as they reach the dots. For a [long ring](Docs/holds.gif), keep pressing until its tail reaches the dot. Orange rings are breaks worth five taps. Hit yellow pairs together.
 
-For a slider, hit the head and wait one beat. Follow the moving circle with the same hand. The arrows show how fast it will travel. Keep the trigger down in either trigger mode.
+Touch the glass where the blue triangles meet. If a timer surrounds them, stay there until it empties.
+
+For a slide, tap the star and wait one beat. Follow it along the arrows with the same hand. Keep the trigger down in either trigger mode.
 
 ![Two sliders with different travel times](Docs/sliders.gif)
 
@@ -80,7 +82,7 @@ For a slider, hit the head and wait one beat. Follow the moving circle with the 
 
 On **Quest**, launch the game once, then open `Android/data/dev.washingvr.rhythm/files/` on the headset.
 
-- **AstroDX** — Copy your AstroDX folder or just `levels` into `Songs`. Restart WashingVR or choose **Settings → Library → Rescan**.
+- **AstroDX** — Copy your AstroDX folder or just `levels` into `Songs`. Keep `bg.png` beside `maidata.txt` for cover art. Restart WashingVR or choose **Settings → Library → Rescan**.
 - **osu!** — Copy `.osz` sets into `Converts` and choose **Settings → Library → Convert OSZ**. Your originals stay in place.
 
 The [desktop importer](Docs/Playing.md#import-songs) accepts AstroDX folders, `.adx` and `.zip` packs, plus osu!standard and osu!mania maps in `.osu` and `.osz` files. On Windows, install .NET SDK 10 and FFmpeg, then drop a folder or file onto [Import-Songs.cmd](Tools/Import-Songs.cmd). Restart the game to see the new records. Conversion is experimental and supports a subset of chart patterns.

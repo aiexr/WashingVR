@@ -13,6 +13,7 @@ namespace WashingVR.Core
         public readonly int Zone, EndZone;
         public readonly double Seconds, Duration, Delay;
         public readonly NoteKind Kind;
+        public readonly bool Ex;
         public readonly SlideShape Shape;
         readonly SlideRoute? route;
         public bool Screen => Kind == NoteKind.Touch || Kind == NoteKind.TouchHold ||
@@ -22,11 +23,12 @@ namespace WashingVR.Core
         public double End => Seconds + Delay + Duration;
 
         public TapNote(int zone, double seconds, NoteKind kind = NoteKind.Tap, double duration = 0,
-            int endZone = 0, double delay = 0, SlideShape shape = SlideShape.Line, SlideRoute? route = null)
+            int endZone = 0, double delay = 0, SlideShape shape = SlideShape.Line, SlideRoute? route = null, bool ex = false)
         {
             Zone = zone;
             Seconds = seconds;
             Kind = kind;
+            Ex = ex;
             Duration = duration;
             EndZone = endZone;
             Delay = delay;
@@ -48,7 +50,7 @@ namespace WashingVR.Core
         // Practice runs keep the original geometry, including repeat spans.
         public TapNote Retime(double start, float speed) =>
             new TapNote(Zone, Math.Max(0, Seconds - start) / speed, Kind, Duration / speed,
-                EndZone, Delay / speed, Shape, route);
+                EndZone, Delay / speed, Shape, route, Ex);
 
         static Vector2 Polar(double zone, float radius)
         {

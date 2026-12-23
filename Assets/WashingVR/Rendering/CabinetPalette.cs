@@ -33,7 +33,7 @@ namespace WashingVR.Rendering
         {
             if (paired) return Gold;
             if (kind == NoteKind.Break) return BreakOrange;
-            return kind == NoteKind.Slide || kind == NoteKind.Touch ? NoteBlue : Vermilion;
+            return kind == NoteKind.Slide || kind == NoteKind.Touch || kind == NoteKind.TouchHold ? NoteBlue : Vermilion;
         }
     }
 }
