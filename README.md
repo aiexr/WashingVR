@@ -92,3 +92,7 @@ The [desktop importer](Docs/Playing.md#import-songs) accepts AstroDX folders, `.
 Windows PC VR is experimental. [Roadmap](ROADMAP.md)
 
 [Build and play](Docs/Playing.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Asset credits](ASSET_PROVENANCE.md) · [Third-party licenses](THIRD_PARTY_NOTICES.md)
+
+## LLM disclosure
+
+6.3 Astra was used to generate code for WashingVR.
