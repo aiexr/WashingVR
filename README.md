@@ -38,7 +38,7 @@ After the first launch, open `Android/data/dev.washingvr.rhythm/files/` on your 
 
 Open the project in [Unity 6000.3.31f1](https://unity.com/releases/editor/whats-new/6000.3.31f1), load [Pulse.unity](Assets/WashingVR/Gameplay/Pulse.unity) and press **Play**. Use **Space** to start and **1–8** to hit notes. [Windows PC VR](Docs/Playing.md#windows-pc-vr) is experimental.
 
-[Player guide](Docs/Playing.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Credits](ASSET_PROVENANCE.md) · [Third-party licenses](THIRD_PARTY_NOTICES.md)
+[Player guide](Docs/Playing.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Credits](ASSET_PROVENANCE.md) · [Third-party licenses](THIRD_PARTY_NOTICES.md)
 
 ## LLM disclosure
 
