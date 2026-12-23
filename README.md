@@ -34,6 +34,8 @@ Open [All songs](Docs/folders.png) to browse by folder or jump to **Favorites**.
 
 Choose a [difficulty below the title](Docs/quest-song-select.png). On Quest, move the right stick sideways to browse songs and click the left or right stick to switch difficulties. On a keyboard, use `[` and `]` to switch difficulties.
 
+Choose **Height** in song select or while paused to raise or lower the cabinet in 2 cm steps. The game saves the new height automatically.
+
 ## Note speed and practice
 
 Set the global note speed in [Controls → Note speed](Docs/note-speed.png). Notes take 1.25 seconds to reach the dots by default. A shorter time makes them move faster without changing the music.
@@ -42,7 +44,7 @@ During a song, press **Menu** on the left controller or **Esc** to [pause](Docs/
 
 Open [Display](Docs/display.png) from Controls or the pause menu to move or hide the score and combo, or turn off judgments. On Quest, choose a [refresh rate](Docs/quest-refresh.png) or leave it on **Auto** to use the headset default.
 
-Choose [Practice](Docs/practice.png) under **Play**. Drag the timeline with a trigger or mouse to hear the song at that point. Set the speed from 50% to 150% and press **Start**. Pitch changes with speed. **Retry** repeats your settings. Practice scores stay out of your personal bests.
+Choose [Practice](Docs/practice.png) in song select. Drag the timeline with a trigger or mouse to hear the song at that point. Set the speed from 50% to 150% and press **Start**. Pitch changes with speed. **Retry** repeats your settings. Practice scores stay out of your personal bests.
 
 ## Playing in VR
 

@@ -11,14 +11,16 @@ namespace WashingVR.Storage
     [Serializable]
     public sealed class PlaySettings
     {
+        public const float MinHeight = -.55f, MaxHeight = .2f, DefaultHeight = -.032f;
+
 #if !WASHING_QUEST
         [Range(.32f, .8f)]
 #endif
         public float reach = .59f;
 #if !WASHING_QUEST
-        [Range(-.55f, .2f)]
+        [Range(MinHeight, MaxHeight)]
 #endif
-        public float height = -.032f;
+        public float height = DefaultHeight;
 #if !WASHING_QUEST
         [Range(-.3f, .3f)]
 #endif
@@ -56,6 +58,7 @@ namespace WashingVR.Storage
             if (PlayerPrefs.HasKey(Preferences))
                 JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Preferences), this);
 #endif
+            height = Mathf.Clamp(height, MinHeight, MaxHeight);
             approachSeconds = Mathf.Clamp(approachSeconds, .45f, 2.4f);
             goodMs = Mathf.Max(goodMs, perfectMs + 1);
         }

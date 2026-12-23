@@ -81,7 +81,7 @@ public sealed partial class PulseDirector
 
         var game = new PulseDirector();
         game.WaitForLibrary();
-        game.Click(132,-410);
+        game.Click(226,-410);
         Require(game.hud.LibraryOpen,"Library button");
         game.Click(0,-143);
         game.WaitForLibrary();
@@ -116,12 +116,12 @@ public sealed partial class PulseDirector
         game.Click(197,307);
         game.CaptureMenu("favorites");
         Require(game.hud.Track.ChartKey=="3" && game.hud.Hit(501,145)<0,"Favorite groups difficulties");
-        game.Click(132,-410);
+        game.Click(226,-410);
         game.Click(0,67);
         game.WaitForLibrary();
         game.Click(0,-363);
         Require(game.hud.Track.ChartKey=="3" && game.hud.Hit(501,145)<0,"Lost filter or difficulty on rescan");
-        game.Click(-132,-410);
+        game.Click(-226,-410);
         game.WaitForLibrary();
         Require(game.hud.ChoosingPractice && Platform.Playing,"Practice preview");
         game.CaptureMenu("jp-practice");

@@ -74,6 +74,7 @@ try
     game.Draw(default,false);
     if (Platform.Playing) throw new Exception("Focus loss did not pause");
     game.Close();
+    PulseDirector.CheckHeight(root.FullName);
     PulseDirector.CheckRefreshRate(root.FullName);
     PulseDirector.CheckLibrary(root.FullName);
     WashingVR.Rendering.OrbitView.CheckImpactColors();

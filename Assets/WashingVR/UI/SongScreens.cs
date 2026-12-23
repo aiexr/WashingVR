@@ -57,10 +57,12 @@ namespace WashingVR.UI
             Label(info, 0, choices ? -106 : -168, choices ? 30 : 36, error == null ? Aqua : Coral, 640);
             Button("Play", 0, -295, 218, Play, true, 106);
 #if WASHING_QUEST
-            Button("Practice", -132, -410, 244, OpenPractice);
-            Button("Library", 132, -410, 244, () => Show(Page.Library));
+            Button("Practice", -226, -410, 216, OpenPractice);
+            Button("Height", 0, -410, 202, OpenHeight);
+            Button("Library", 226, -410, 216, () => Show(Page.Library));
 #else
-            Button("Practice", 0, -420, 255, OpenPractice);
+            Button("Practice", -132, -420, 244, OpenPractice);
+            Button("Height", 132, -420, 244, OpenHeight);
 #endif
             Button("Tutorial", -248, -295, 222, Tutorial);
             Button("Controls", 248, -295, 222, Controls);

@@ -32,6 +32,8 @@ Start with the [desktop setup](../README.md#desktop-and-pc-vr). Open **File → 
 
 ## Song select
 
+Choose **Height** here or in **Pause**. Tap **Raise** or **Lower** to move the cabinet by 2 cm. The number shows how far the cabinet sits above or below its default position. Changes save immediately. **Default** resets the height without changing your reach. **Done** returns to the previous menu.
+
 Use a controller trigger or mouse click to choose a record or press a button. On a keyboard, **Tab** changes focus, **Enter** selects, and **Esc** goes back. **F1** opens the tutorial and **F2** opens Controls. Select an action and press its new key or controller button. Choosing a button that's already in use swaps the two actions. Changes persist per device. The physical trigger still selects menu buttons.
 
 Open **Controls → Note speed** to preview and set the global speed. **Faster** shortens the approach by 0.05 seconds and **Slower** adds 0.05 seconds. The range is 0.45–2.40 seconds. **Default** restores 1.25 seconds. In song select, the right stick also adjusts approach time. Push up for faster notes or down for slower ones. Playback speed and scoring windows stay the same.
@@ -72,7 +74,7 @@ Saving resumes playback. Press **Menu** or **Esc** again to resume without savin
 
 ## Practice
 
-Select **Practice** under **Play**. Squeeze a trigger or hold the mouse button and drag along the timeline. It runs from the beginning of the song to the last note head. Each change previews up to three seconds of audio. Press **Listen** to hear it again.
+Select **Practice** in song select. Squeeze a trigger or hold the mouse button and drag along the timeline. It runs from the beginning of the song to the last note head. Each change previews up to three seconds of audio. Press **Listen** to hear it again.
 
 - **Left / Right** move the start point by a second. **Up / Down** change speed by five percentage points. The on-screen buttons do the same.
 - **Start** plays from there to the end. Speed ranges from 50% to 150% and changes the pitch. Holds and slides that began before your start point are skipped.

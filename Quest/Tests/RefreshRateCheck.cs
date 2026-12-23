@@ -35,7 +35,7 @@ public sealed partial class PulseDirector
         Require(Platform.Requested == 89.99f,"Missing refresh rate on restart");
         game.Draw(new FrameInput { right=new HandState { flags=18 } },true);
         game.Draw(new FrameInput { menu=1 },true);
-        game.Click(0,-318);
+        game.Click(124,-318);
         Require(game.hud.EditingDisplay && game.hud.Paused,"Display from pause");
         game.Click(316,-230);
         Require(game.settings.display.refreshHz == 120 && !Platform.Playing,"Refresh change resumed play");

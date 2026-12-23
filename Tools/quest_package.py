@@ -21,6 +21,10 @@ def verify(apk, root):
     names = set(apk.namelist())
     if not RUNTIME <= names or any(name.endswith(('libunity.so', 'libil2cpp.so')) for name in names):
         raise ValueError('Expected a standalone ARM64 .NET and OpenXR build.')
+    # The untrimmed Mono host uses dynamic JNI registration. Without this table
+    # Android fails at MainActivity.onCreate before the game can log anything.
+    if b'n_onCreate:(Landroid/os/Bundle;)V:GetOnCreate_' not in apk.read('classes.dex'):
+        raise ValueError('Missing Android activity startup registration.')
     for name in ASSETS:
         source = root / 'Quest/build/assets' / name
         if not source.is_file() or source.stat().st_size == 0 or apk.read('assets/' + name) != source.read_bytes():

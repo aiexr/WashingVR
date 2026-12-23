@@ -11,7 +11,7 @@ namespace WashingVR.UI
 {
     public sealed partial class OrbitHud
     {
-        public bool Paused => page == Page.Paused || (EditingDisplay && displayFrom == Page.Paused);
+        public bool Paused => page == Page.Paused || (EditingOptions && optionsFrom == Page.Paused);
         public event Action Resume, LeaveSong;
         public enum SpeedChoice { Song, Global, UseDefault }
         public event Action<SpeedChoice, float> SaveSpeed;
@@ -65,9 +65,11 @@ namespace WashingVR.UI
             {
                 Button("Retry", -254, -191, 200, Play);
                 Button("Songs", 254, -191, 200, LeaveSong);
-                Button("Display", songOverride ? 160 : 0, -318, 232, OpenDisplay);
+                int side = songOverride ? 266 : 124;
+                Button("Height", -side, -318, 210, OpenHeight);
+                Button("Display", side, -318, 210, OpenDisplay);
                 if (songOverride)
-                    Button("Use default", -116, -318, 286, () => SaveSpeed?.Invoke(SpeedChoice.UseDefault, approach));
+                    Button("Use default", 0, -318, 286, () => SaveSpeed?.Invoke(SpeedChoice.UseDefault, approach));
             }
         }
 
@@ -84,7 +86,7 @@ namespace WashingVR.UI
 
         public void PauseAxis(float x)
         {
-            if (EditingDisplay) return;
+            if (EditingOptions) return;
             if (Math.Abs(x) < .3f) stickDirection = 0;
             if (Math.Abs(x) < .6f) return;
             int direction = Math.Sign(x);

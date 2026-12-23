@@ -157,6 +157,12 @@ namespace WashingVR.Gameplay
             centered = true;
 #endif
             hud.DisplayChanged += settings.Save;
+            hud.HeightChanged += meters =>
+            {
+                settings.height = meters;
+                Place();
+                settings.Save();
+            };
             LoadTrack(hud.Track);
             hud.SetApproach(settings.approachSeconds);
             hud.ApproachChanged += seconds =>
@@ -208,6 +214,7 @@ namespace WashingVR.Gameplay
 
         void Place()
         {
+            hud.SetHeight(settings.height);
 #if !WASHING_QUEST
             var board = view.Root;
             board.localRotation = facing;
@@ -223,7 +230,7 @@ namespace WashingVR.Gameplay
             float speed = controls.SpeedAxis;
             if (placement.sqrMagnitude < .16f && Mathf.Abs(speed) < .4f) return;
             float dt = Time.unscaledDeltaTime;
-            settings.height = Mathf.Clamp(settings.height + placement.y * dt * .25f, -.55f, .2f);
+            settings.height = Mathf.Clamp(settings.height + placement.y * dt * .25f, PlaySettings.MinHeight, PlaySettings.MaxHeight);
             settings.reach = Mathf.Clamp(settings.reach + placement.x * dt * .18f, .32f, .8f);
             settings.approachSeconds = Mathf.Clamp(settings.approachSeconds - speed * dt, .45f, 2.4f);
             hud.SetApproach(settings.approachSeconds);
@@ -592,7 +599,7 @@ namespace WashingVR.Gameplay
             UpdateHands();
             if (playback.Active && controls.Pause)
             {
-                if (hud.EditingDisplay) hud.Back();
+                if (hud.EditingOptions) hud.Back();
                 else if (hud.Paused) PrepareResume();
                 else Pause();
             }

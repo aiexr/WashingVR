@@ -55,7 +55,8 @@ class ReleaseTests(unittest.TestCase):
         (self.assets / 'Player-Windows-Mono-1.pdf').write_text('Windows-Mono')
         with ZipFile(self.builds / 'WashingVR.apk', 'w') as apk:
             for name in quest_package.RUNTIME:
-                apk.writestr(name, 'fixture')
+                apk.writestr(name, 'n_onCreate:(Landroid/os/Bundle;)V:GetOnCreate_Landroid_os_Bundle_Handler'
+                             if name == 'classes.dex' else 'fixture')
             for name in quest_package.ASSETS:
                 source = self.root / 'Quest/build/assets' / name
                 source.parent.mkdir(parents=True, exist_ok=True)
@@ -65,6 +66,14 @@ class ReleaseTests(unittest.TestCase):
             lib.mkdir(parents=True)
             for name in ('libwashing.so', 'libopenxr_loader.so'):
                 (lib / name).write_text('fixture')
+
+    def test_missing_activity_registration_blocks_upload(self):
+        with ZipFile(self.builds / 'WashingVR.apk', 'w') as apk:
+            for name in quest_package.RUNTIME:
+                apk.writestr(name, 'fixture')
+        with self.assertRaisesRegex(ValueError, 'activity startup registration'):
+            itch.run(SimpleNamespace(platform='quest', upload=True))
+        self.butler.assert_not_called()
 
     def test_stale_native_notice_blocks_upload(self):
         (self.root / 'Quest/build/assets/licenses/Components.txt').write_text('changed')

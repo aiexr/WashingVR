@@ -17,7 +17,7 @@ namespace WashingVR.UI
     // rectangles drive the labels, drawn faces and pointer hit tests.
     public sealed partial class OrbitHud
     {
-        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Playing, Paused, Results, Details, Library, Loading, Folders }
+        enum Page { Lobby, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Height, Playing, Paused, Results, Details, Library, Loading, Folders }
         readonly List<Text> lines = new List<Text>();
         readonly List<(int x, int y, int width, int height, bool primary, bool sleeve, Action select)> buttons =
             new List<(int, int, int, int, bool, bool, Action)>();
@@ -112,6 +112,9 @@ namespace WashingVR.UI
                 case Page.Display:
                     DisplayPage();
                     break;
+                case Page.Height:
+                    HeightPage();
+                    break;
                 case Page.Paused:
                     PausePage();
                     break;
@@ -182,7 +185,7 @@ namespace WashingVR.UI
             Show(Page.Controls);
         }
 
-        public void Back() => Show(EditingDisplay ? displayFrom :
+        public void Back() => Show(EditingOptions ? optionsFrom :
             page == Page.Capture || page == Page.Reset || page == Page.Approach ? Page.Controls :
             page == Page.Details ? Page.Results : page == Page.Notes ? Page.Tutorial : Page.Lobby);
 
