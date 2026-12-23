@@ -8,20 +8,23 @@ WashingVR turns a washing machine into a rhythm game for Meta Quest. Play with c
 
 ## Install on Quest
 
-1. [Download the source](https://github.com/aiexr/WashingVR/archive/refs/heads/main.zip) and [build the APK on macOS](Docs/Playing.md#meta-quest). There’s no public APK yet.
+1. Check [GitHub Releases](https://github.com/aiexr/WashingVR/releases) for `WashingVR.apk`. If no APK is available, [download the source](https://github.com/aiexr/WashingVR/archive/refs/heads/main.zip) and [build it on macOS](Docs/Playing.md#meta-quest).
 2. Enable [Developer Mode](https://developers.meta.com/vr/documentation/android-apps/enable-developer-mode/), connect your Quest over USB and allow USB debugging.
-3. Run `python3 Tools/install_quest.py` from the project folder.
+3. Install [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) and run `adb install -r WashingVR.apk` from the folder containing the APK.
 4. Open **Library → Unknown Sources → WashingVR**.
 
 ### Update on Quest
 
-**Keep WashingVR installed** to preserve your songs, scores and settings. Build the new APK with the same signing key and run the installer again.
+**Keep WashingVR installed.** Download the latest `WashingVR.apk` from [Releases](https://github.com/aiexr/WashingVR/releases), connect your Quest and run `adb install -r WashingVR.apk` again. This keeps your songs, scores and settings. If the signatures don't match, use a build signed with the original key.
 
-## Play a song
+## Features
 
-Choose *Pulse*, *Drift* or *Redline* and press **Play**. Tap a white dot or its matching button when the ring reaches it. For slides, tap the star, wait one beat and follow the arrows.
-
-Press **Menu** on the left controller to pause and adjust note speed. To slow down the song or start partway through, choose **Settings → Practice**.
+- Adjustable note speed, globally or per song
+- Practice mode with a custom start time and 50–150% playback speed
+- Song previews, favorites and difficulty selection
+- Remappable controls and three controller hit modes
+- Adjustable cabinet height and customizable score and combo displays
+- Timing breakdown by note type, with early and late hit counts
 
 ## Add songs
 
