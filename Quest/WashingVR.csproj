@@ -5,7 +5,7 @@
     <OutputType>Exe</OutputType>
     <ApplicationId>dev.washingvr.rhythm</ApplicationId>
     <ApplicationTitle>WashingVR</ApplicationTitle>
-    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationVersion>3</ApplicationVersion>
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>

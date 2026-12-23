@@ -17,6 +17,22 @@ namespace WashingVR.Core
         // All eight caps face the center. Positions passed to the hit test are in dot radii.
         public static float LaneDegrees(int lane) => (lane + .5f) * 45;
 
+        // Coordinates are in dot radii. A and B line up with the dots,
+        // D and E straddle their seams. C covers the center of the glass.
+        public const float CenterEdge = .21f, InnerEdge = .50f, OuterEdge = .74f;
+        public static int TouchZone(Vector2 point)
+        {
+            float r = point.LengthSquared();
+            if (r > GlassRadius * GlassRadius / (DotRadius * DotRadius)) return -1;
+            if (r < CenterEdge * CenterEdge) return 24;
+            double sector = Math.Atan2(point.X, point.Y) * 4 / Math.PI;
+            int lane = ((int)Math.Floor(sector) + 8) % 8;
+            if (r < InnerEdge * InnerEdge) return 16 + lane;
+            int slice = ((int)Math.Floor(sector * 2 + .5) + 16) % 16;
+            bool outer = r >= OuterEdge * OuterEdge;
+            return (slice & 1) == 0 ? (outer ? 32 : 40) + slice / 2 : (outer ? 8 : 16) + lane;
+        }
+
         public static int ButtonZone(Vector2 point)
         {
             float distance = point.LengthSquared() * DotRadius * DotRadius;

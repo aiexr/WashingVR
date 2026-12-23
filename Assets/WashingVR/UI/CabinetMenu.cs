@@ -33,6 +33,8 @@ namespace WashingVR.UI
         string actionName;
 
         public event Action<float> ApproachChanged;
+        public event Action<int> TapDistanceChanged;
+        public int TapDistanceCm { get; set; }
         float approach = Storage.PlaySettings.DefaultApproach;
         public event Action Play, ChangeMode, ChangeLights;
         public event Action<ControlDevice> BindingsChanged;
@@ -41,7 +43,7 @@ namespace WashingVR.UI
         public bool InMenu => page != Page.Playing && page != Page.Lobby && page != Page.Results;
         public bool Capturing => page == Page.Capture;
         public ControlDevice Target => device;
-        string ModeName => mode == TapMode.Hit ? "Hit" : mode == TapMode.Trigger ? "Trigger" : "Trigger + hit";
+        string ModeName => mode == TapMode.Hit ? "Hit" : mode == TapMode.Trigger ? "Trigger" : "Trigger or tap";
 
         public void Settings(TapMode selected, bool moving)
         {
@@ -231,9 +233,9 @@ namespace WashingVR.UI
                 {
                     Label(Hands(ControlLayout.HandTap), 0, 32, 38, Aqua);
                     Label(mode == TapMode.Trigger ? "Aim from any distance and press" :
-                        "Hold while tapping the dot or button", 0, -32, 34, Pearl);
+                        "Press remotely or tap the dot or button", 0, -32, 34, Pearl);
                 }
-                Label(mode == TapMode.Hit ? "Trace the ring to slide" : "Keep holding to slide", 0, -105, 34, Pearl);
+                Label(mode == TapMode.Trigger ? "Keep holding to slide" : "Swipe across dots or buttons", 0, -105, 34, Pearl);
             }
             else
             {
@@ -304,6 +306,19 @@ namespace WashingVR.UI
             Button("Done", -244, -333, 172, Back);
             Button("Note speed", 0, -333, 278, () => Show(Page.Approach));
             Button("Reset", 244, -333, 172, () => Show(Page.Reset));
+            if (!xr) return;
+
+            void AdjustDistance(int step)
+            {
+                int previous = focus;
+                TapDistanceCm = Math.Clamp(TapDistanceCm + step, 0, Storage.PlaySettings.MaxTapDistanceCm);
+                TapDistanceChanged?.Invoke(TapDistanceCm);
+                Show(Page.Controls);
+                focus = previous;
+            }
+            Button("-", -216, -438, 90, () => AdjustDistance(-1), height: 78);
+            Label($"Tap distance   {TapDistanceCm} cm", 0, -438, 32, Pearl, 326);
+            Button("+", 216, -438, 90, () => AdjustDistance(1), height: 78);
         }
 
         // Keep preview notes in place while their travel time changes.

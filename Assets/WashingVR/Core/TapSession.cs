@@ -96,20 +96,20 @@ namespace WashingVR.Core
         public bool Started(int index) => starts[index] != long.MinValue;
         public double StartTime(int index) => Started(index) ? starts[index] / 1000000.0 : notes[index].Seconds;
 
-        public int ScreenZone(Vector2 position, double seconds)
+        // Resolve a physical sensor to a pending chart head. C1 and C2 share C.
+        public int ScreenNote(int sensor, double seconds)
         {
-            if (!HasScreenNotes) return -1;
-            int zone = -1;
-            float nearest = .16f * .16f;
-            for (int i = first; i < notes.Length && notes[i].Seconds <= seconds + .25; ++i)
+            if (!HasScreenNotes || sensor < 8) return -1;
+            long now = Micros(seconds);
+            for (int i = first; i < notes.Length; ++i)
             {
                 var note = notes[i];
-                if (!note.Screen || results[i] != Judgment.Pending || Started(i) ||
-                    Math.Abs(Micros(note.Seconds) - Micros(seconds)) > good) continue;
-                float d = Vector2.DistanceSquared(position, note.Point(0));
-                if (d < nearest) { zone = note.Zone; nearest = d; }
+                long delta = Micros(note.Seconds) - now;
+                if (delta > good) break;
+                if (note.Screen && delta >= -good && results[i] == Judgment.Pending && !Started(i) &&
+                    (note.Zone == sensor || (sensor == 24 && note.Zone / 8 == 3))) return note.Zone;
             }
-            return zone;
+            return -1;
         }
 
         // An input can claim only one note. Equal distances favor the older note.
@@ -276,6 +276,7 @@ namespace WashingVR.Core
             if (now - trace.LastContact > trace.Grace)
                 Miss(i, t);
             else if (down && (Vector2.DistanceSquared(position, note.Point(t)) <= .22f * .22f ||
+                (note.Screen && CabinetSize.TouchZone(position) == CabinetSize.TouchZone(note.Point(0))) ||
                 (note.Kind == NoteKind.Hold && (glassLane == note.Zone || CabinetSize.ButtonZone(position) == note.Zone))))
             {
                 trace.LastContact = now;

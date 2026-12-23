@@ -13,6 +13,7 @@ namespace WashingVR.Gameplay
         sealed class HandSurface
         {
             public readonly ZoneCrossing[] Joints = new ZoneCrossing[JointCount];
+            public readonly Contact[] Contacts = new Contact[JointCount];
             public readonly Vector2[] Points = new Vector2[JointCount];
             public ulong Occupied;
             public int Buttons;
@@ -26,6 +27,7 @@ namespace WashingVR.Gameplay
             {
                 if (!Active) return;
                 Array.Clear(Joints, 0, Joints.Length);
+                Array.Clear(Contacts, 0, Contacts.Length);
                 previous = -1;
                 Active = false;
                 Buttons = 0;
@@ -63,14 +65,15 @@ namespace WashingVR.Gameplay
             var surface = surfaces[hand];
             surface.Active = true;
             surface.Buttons = 0;
-            ulong occupied = 0;
+            ulong occupied = 0, crossedZones = surface.Occupied;
             bool tracing = Session.Tracing(hand);
             bool countIn = Session.InCountIn(seconds);
             for (int i = 0; i < JointCount; ++i)
             {
                 ref var sensor = ref surface.Joints[i];
                 var p = joints[i];
-                if (p.W <= 0) { sensor = default; continue; }
+                ref var contact = ref surface.Contacts[i];
+                if (p.W <= 0) { sensor = default; contact = default; continue; }
 
                 // Preserve the crossing time, then keep following XY for any
                 // amount of follow-through behind the virtual glass.
@@ -79,20 +82,16 @@ namespace WashingVR.Gameplay
                     out double crossed, countIn, true);
                 bool restoring = !sensor.Touching && tracing && z >= -.039f;
                 if (restoring) sensor.ResumeContact(p.X, p.Y, z, time, radius, sensitivity, true);
-                if (!sensor.Touching) continue;
+                if (!sensor.Touching) { contact = default; continue; }
 
                 var point = new Vector2(p.X, p.Y) / radius;
                 surface.Points[i] = point;
                 int button = CabinetSize.ButtonZone(point);
                 if (button >= 0) surface.Buttons |= 1 << button;
-                int touch = Session.ScreenZone(point, seconds);
-                int zone = touch >= 0 ? touch : strike;
-                if (!restoring && zone >= 0 && ((surface.Occupied | occupied) & (1UL << zone)) == 0)
-                {
+                if (restoring) contact.Seed(point, seconds);
+                else if (Sweep(ref contact, point, seconds, strike, seconds - (time - crossed), hand, ref crossedZones))
                     surface.LastStrike = i;
-                    Queue(zone, touch >= 0 ? seconds : seconds - (time - crossed), hand);
-                }
-                if (zone >= 0) occupied |= 1UL << zone;
+                if (contact.Zone >= 0) occupied |= 1UL << contact.Zone;
                 if (sensor.ContactZone >= 0) occupied |= 1UL << sensor.ContactZone;
             }
             surface.Occupied = occupied;

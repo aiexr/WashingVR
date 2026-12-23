@@ -11,12 +11,18 @@ namespace WashingVR.Gameplay
         // Twelve o'clock is the seam between dots 8 and 1.
         public const float SectorDegrees = 45;
         public const float FingerPad = .014f;
-        static float ContactDepth(float x, float y, float z, float radius, bool finger)
+        static float ContactDepth(float x, float y, float z, float radius, bool finger, bool sliding = false)
         {
             // OpenXR reports the center of the fingertip. Use the pad and the
             // actual raised face of each cap, keeping the glass at zero.
             if (finger) z += FingerPad;
-            if (CabinetSize.ButtonZone(new Vector2(x, y) / radius) >= 0)
+            // A swipe along raised caps crosses recessed gaps. Keep the
+            // stroke alive there without treating the gap itself as a press.
+            var point = new Vector2(x, y) / radius;
+            const float glass = CabinetSize.GlassRadius / CabinetSize.DotRadius;
+            const float rim = CabinetSize.RimRadius / CabinetSize.DotRadius;
+            float r2 = point.LengthSquared();
+            if ((sliding && r2 > glass * glass && r2 <= rim * rim) || CabinetSize.ButtonZone(point) >= 0)
                 z += CabinetSize.ButtonFace * CabinetSize.FrameScale;
             return z;
         }
@@ -43,7 +49,7 @@ namespace WashingVR.Gameplay
         public int Sample(float x, float y, float z, double time, float radius, float sensitivity,
             out double when, bool inCountIn = false, bool finger = false)
         {
-            z = ContactDepth(x, y, z, radius, finger);
+            z = ContactDepth(x, y, z, radius, finger, touching);
             when = time;
             // Compare the endpoints directly: dz can round to z when lastZ is just below zero.
             bool crossed = lastZ < 0 && z >= 0;
@@ -75,7 +81,7 @@ namespace WashingVR.Gameplay
             if (touching)
             {
                 if (onScreen)
-                    return Slide(x, y, radius, sensitivity, finger);
+                    return Slide(x, y, radius, sensitivity, dx, dy, finger);
                 touching = approaching = false;
                 contact = 0;
             }
@@ -114,7 +120,7 @@ namespace WashingVR.Gameplay
             y -= dy * back;
             when = time - dt * back;
             int zone = ZoneAt(x, y, radius, sensitivity, finger);
-            touching = onScreen && (zone >= 0 || Math.Sqrt(x * x + y * y) <= radius * (1 + .24f * sensitivity));
+            touching = onScreen && Math.Sqrt(x * x + y * y) <= radius * CabinetSize.RimRadius / CabinetSize.DotRadius;
             if (touching) contact = zone + 1;
             else approaching = false;
             return zone;
@@ -138,8 +144,11 @@ namespace WashingVR.Gameplay
         public int Project(float x, float y, float z, double time, float radius, float sensitivity)
         {
             velocity.Sample(new Vector3(x, y, z), time);
-            bool discontinuity = contact != 0 && (time < previousTime || time - previousTime > .08 ||
-                (x - lastX) * (x - lastX) + (y - lastY) * (y - lastY) > .35f * .35f);
+            float dx = x - lastX, dy = y - lastY;
+            bool discontinuity = touching && (time < previousTime || time - previousTime > .08 ||
+                dx * dx + dy * dy > .35f * .35f);
+            if (!touching) dx = dy = 0;
+            touching = true;
             previousTime = time;
             lastX = x;
             lastY = y;
@@ -149,22 +158,42 @@ namespace WashingVR.Gameplay
                 contact = ZoneAt(x, y, radius, sensitivity) + 1;
                 return -1;
             }
-            return Slide(x, y, radius, sensitivity);
+            return Slide(x, y, radius, sensitivity, dx, dy);
         }
 
         public void Release(float x, float y, float z, double time)
         {
             velocity.Sample(new Vector3(x, y, z), time);
+            touching = false;
             contact = 0;
         }
 
-        int Slide(float x, float y, float radius, float sensitivity, bool finger = false)
+        int Slide(float x, float y, float radius, float sensitivity, float dx, float dy, bool finger = false)
         {
             int zone = ZoneAt(x, y, radius, sensitivity, finger);
+            // Two samples can land in successive gaps with a whole cap
+            // between them. Test that chord against the actual cap faces.
+            if (zone < 0 && x * x + y * y > radius * radius)
+            {
+                int steps = (int)Math.Ceiling(Math.Sqrt(dx * dx + dy * dy) / .015);
+                for (int i = 1; i < steps; ++i)
+                {
+                    float t = (float)i / steps;
+                    int button = CabinetSize.ButtonZone(new Vector2(x - t * dx, y - t * dy) / radius);
+                    if (button >= 0 && button != ContactZone)
+                    {
+                        contact = button + 1;
+                        return button;
+                    }
+                }
+            }
             if (zone == ContactZone) return -1;
             if (zone < 0)
             {
-                contact = 0;
+                // Retain the lane while crossing a narrow bezel gap, so
+                // sliding back onto the same button cannot retrigger it.
+                if (x * x + y * y < radius * radius || x * x + y * y > radius * radius * 2.25f)
+                    contact = 0;
                 return -1;
             }
             // Keep a small dead band at seams to reject tracking jitter.
@@ -181,12 +210,11 @@ namespace WashingVR.Gameplay
         {
             double distance = Math.Sqrt(x * x + y * y);
             const float buttonEdge = (CabinetSize.ButtonRadius - CabinetSize.ButtonHeight / 2) / CabinetSize.DotRadius;
-            // Use the adjacent glass lane for a fingertip grazing the edge of
-            // a cap. The visual button press still uses the exact capsule.
-            if (finger && distance >= radius * .32f && distance <= radius * (CabinetSize.RimRadius + .012f) / CabinetSize.DotRadius)
-                return Sector(x, y);
+            // Both input sources use the physical caps. On the glass a
+            // finger can also reach its lane from inside the ring.
             if (distance >= radius * buttonEdge)
                 return CabinetSize.ButtonZone(new Vector2(x, y) / radius);
+            if (finger && distance >= radius * .32f) return Sector(x, y);
             if (Math.Abs(distance - radius) > radius * .24f * sensitivity) return -1;
             return Sector(x, y);
         }

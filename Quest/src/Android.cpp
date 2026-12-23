@@ -190,25 +190,9 @@ struct Controls
                 constexpr auto valid=XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
                 if (XR_SUCCEEDED(xrLocateSpace(pointers[h],local,time,&ray)) &&
                     (ray.locationFlags & valid)==valid) point(ray.pose);
-                // The grip pose supplies no finger joints. Mirror a closed grip
-                // around the handle, curling the index with the analog trigger.
+                // Only tracked hands supply glove joints. Strike with the controller tip.
                 if (location.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)
                 {
-                    auto at=[&](float x,float y,float z) {
-                        Point d=rotate(rotation(location.pose.orientation),{h ? x : -x,y,z});
-                        return gamePoint({p.x+d.x,p.y+d.y,p.z+d.z});
-                    };
-                    pose.wrist=at(.017f,-.036f,.067f);
-                    pose.fingers[0]={at(.006f,-.012f,.040f),at(-.022f,.012f,.026f),
-                                     at(-.024f,.033f,.007f),at(-.010f,.038f,-.012f)};
-                    for (int f=1;f<=4;++f)
-                    {
-                        float y=.019f-.019f*(f-1), z=-.024f-.32f*y;
-                        float bend=f==1 ? pull : 1.f;
-                        pose.fingers[f]={at(.035f,y,z+.022f),at(.019f,y,z-.009f),
-                                         at(-.005f,y,z-.031f+.024f*bend),at(-.022f,y,z-.042f+.054f*bend)};
-                    }
-                    // Keep the glove on the grip, but strike with the front of the controller.
                     Point tip=rotate(rotation(location.pose.orientation),{0.f,.018f,-.075f});
                     p={p.x+tip.x,p.y+tip.y,p.z+tip.z};
                 }

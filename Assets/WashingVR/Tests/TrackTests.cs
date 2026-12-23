@@ -503,7 +503,7 @@ namespace WashingVR.Tests
 
         [TestCase(TapMode.Trigger)]
         [TestCase(TapMode.Hit)]
-        [TestCase(TapMode.TriggerAndHit)]
+        [TestCase(TapMode.TriggerOrHit)]
         public void TouchHoldNeedsSustainedContact(TapMode mode)
         {
             var chart = SimaiChart.Parse("(120){8},,,,Ch[4:1],,B1,E");

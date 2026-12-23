@@ -20,6 +20,22 @@ public sealed partial class PulseDirector
         Require(game.hud.Hit(-248,-295)<0 && game.hud.Hit(248,-295)>=0,"Unrated library should show Practice without Level");
         game.Click(0,-428);
         game.CaptureMenu("settings");
+        game.Click(-156,166);
+        Require(game.hud.TapDistanceCm == 0,"Default tap distance");
+        game.Click(-216,-438);
+        for (int i=0;i<17;i++) game.Click(216,-438);
+        Require(game.hud.TapDistanceCm == PlaySettings.MaxTapDistanceCm,"Tap distance upper limit");
+        game.Click(-216,-438);
+        var originalMode = game.mode;
+        for (int i=0;i<3 && game.mode!=TapMode.TriggerOrHit;i++) game.Click(-150,252);
+        Require(game.mode == TapMode.TriggerOrHit, "Cannot select Trigger or tap");
+        game.CaptureMenu("controls");
+        for (int i=0;i<3 && game.mode!=originalMode;i++) game.Click(-150,252);
+        PlayerPrefs.Open(root);
+        saved.Load();
+        Require(saved.tapDistanceCm == 14,
+            "Controller tap distance was not applied and saved");
+        game.Click(-244,-333);
         game.Click(-156,32);
         game.CaptureMenu("height");
         game.Click(0,172);
@@ -35,7 +51,10 @@ public sealed partial class PulseDirector
         game.WaitForLibrary();
         Require(Math.Abs(game.booth.State.board.y - (PlaySettings.DefaultHeight + .02f)) < .0001f,
             "Cabinet height was lost on restart");
+        Require(game.hud.TapDistanceCm == 14,
+            "Controller tap distance was lost on restart");
         game.Draw(new FrameInput { right=new HandState { flags=18 } },true);
+        Require(Math.Abs(game.playback.Input.TapDistance - .14f) < .0001f, "Tap distance missing at song start");
         game.Draw(new FrameInput { menu=1 },true);
         game.Click(-124,-318);
         Require(game.hud.Paused && game.hud.EditingOptions,"Height from pause");

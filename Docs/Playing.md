@@ -23,9 +23,9 @@ Grip shortcuts only work in song select. Remap actions under **Settings → Cont
 
 ### Hand tracking (experimental)
 
-Enable hand tracking on Quest and put the controllers down. Tap the glass or bezel with your fingers, knuckles or palm. Lift between taps. You can switch fingers during a hold or slide.
+Enable hand tracking on Quest and put the controllers down. Tap the glass or bezel with your fingers, knuckles or palm. Swipe across touch zones or buttons to hit them in sequence. Lift to repeat a tap in place. You can switch fingers during a hold or slide.
 
-If one hand stops responding, check whether its controller is still tracked. Each controller takes priority on its side. Turn on [Hand model](quest-gloves.png) under **Settings → Display** to see where your hands meet the cabinet.
+If one hand stops responding, check whether its controller is still tracked. Each controller takes priority on its side. Turn on [Hand model](quest-gloves.png) under **Settings → Display** to see your tracked hands. Controllers keep their cursors.
 
 ### Cabinet and display
 
@@ -45,7 +45,9 @@ Try *Pulse* for the eight ring lanes or *Drift* for touches and slides.
 | Yellow pair | Start both notes together, even if they’re different types. |
 | Orange break | Hit it like a tap. It’s worth five taps but adds one to your combo. A yellow rim means it’s paired. |
 
-With controllers, choose **Hit** for physical contact, **Trigger** to press from a distance, or **Trigger + hit** to require both. In either trigger mode, keep the trigger down through a hold or slide.
+Under **Settings → Controls**, choose **Hit** to tap with a controller tip, **Trigger** to press from a distance, or **Trigger or tap** to use either. Keep contact or hold the trigger as you slide.
+
+**Tap distance** sets how far in front of the glass and buttons a controller tap registers, from 0 to 15 cm. At 0 cm the tip must reach the surface.
 
 On desktop, keys **1–8** run clockwise from the upper right. Use the mouse for touches and slides. Two simultaneous paths require two tracked hands or controllers.
 

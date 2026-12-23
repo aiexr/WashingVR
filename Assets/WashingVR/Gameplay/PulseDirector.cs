@@ -193,6 +193,12 @@ namespace WashingVR.Gameplay
                 settings.Save();
             };
             LoadTrack(songs[0]);
+            hud.TapDistanceCm = settings.tapDistanceCm;
+            hud.TapDistanceChanged += cm =>
+            {
+                settings.tapDistanceCm = cm;
+                settings.Save();
+            };
             hud.SetApproach(settings.approachSeconds);
             hud.ApproachChanged += seconds =>
             {
@@ -208,7 +214,7 @@ namespace WashingVR.Gameplay
             hud.ChangeMode += NextMode;
             hud.ChangeLights += ToggleLights;
             hud.BindingsChanged += device => controls.SaveBindings(device, hands);
-            mode = (TapMode)Mathf.Clamp(PlayerPrefs.GetInt(ModeKey, 0), 0, (int)TapMode.TriggerAndHit);
+            mode = (TapMode)Mathf.Clamp(PlayerPrefs.GetInt(ModeKey, 0), 0, (int)TapMode.TriggerOrHit);
             movingLights = PlayerPrefs.GetInt(LightsKey, 1) != 0;
             hud.Settings(mode, movingLights);
             Center();
@@ -308,6 +314,7 @@ namespace WashingVR.Gameplay
                 return;
             }
             runApproach = Mathf.Clamp(PlayerPrefs.GetFloat(speedKey, settings.approachSeconds), .45f, 2.4f);
+            playback.Input.TapDistance = settings.tapDistanceCm * .01f;
             playback.Begin(settings.perfectMs * .001, settings.goodMs * .001, settings.latencyMs * .001, mode,
                 hud.PracticeStart, hud.Speed);
             playback.Input.Session.Feedback += Feedback;
@@ -843,7 +850,7 @@ namespace WashingVR.Gameplay
             }
             booth.Buttons(playback.Playing ? playback.Input.ButtonsDown : 0);
             bool showChart = playback.Active && !hud.Paused;
-            view.Begin(CabinetSize.DotRadius, showChart, hud.ShowDots);
+            view.Begin(CabinetSize.DotRadius, showChart, hud.ShowDots, showChart ? playback.Input.GlassZones : 0);
             if (showChart) DrawNotes(now);
             else hud.DrawMenu(view, CabinetSize.DotRadius);
             for (int hand = 0; hand < 2; ++hand)
@@ -860,7 +867,13 @@ namespace WashingVR.Gameplay
                 }
 #endif
                 if (!hands[hand].Fingertip)
-                    view.Hand(hand, Pointer(hand), !showChart || mode == TapMode.Trigger);
+                {
+                    var tip = Pointer(hand);
+                    // Show the remote target before the trigger is pulled.
+                    bool remote = mode == TapMode.TriggerOrHit &&
+                        (hands[hand].TapHeld || tip.z < -playback.Input.TapDistance - .05f);
+                    view.Hand(hand, tip, !showChart || mode == TapMode.Trigger || remote);
+                }
                 else if (showChart && leadingPad[hand].z > -1)
                 {
 #if WASHING_QUEST

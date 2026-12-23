@@ -21,7 +21,7 @@ namespace WashingVR.Tests
 
         [TestCase(TapMode.Hit)]
         [TestCase(TapMode.Trigger)]
-        [TestCase(TapMode.TriggerAndHit)]
+        [TestCase(TapMode.TriggerOrHit)]
         public void BothRingsHitAllEightLanesWithoutDoubleCounting(TapMode mode)
         {
             for (int lane = 0; lane < 8; lane++)
@@ -51,6 +51,13 @@ namespace WashingVR.Tests
         }
 
         readonly Vector4[] pads = new Vector4[StrikeInput.JointCount];
+
+        [SetUp]
+        public void ClearPads()
+        {
+            Array.Clear(pads, 0, pads.Length);
+            input.TapDistance = 0;
+        }
 
         static Vector4 Pad(TapNote note, float depth, float progress = 0) =>
             new Vector4(note.Point(progress) * CabinetSize.DotRadius, depth, .014f);
@@ -205,7 +212,7 @@ namespace WashingVR.Tests
 
         [TestCase(TapMode.Hit, false)]
         [TestCase(TapMode.Trigger, false)]
-        [TestCase(TapMode.TriggerAndHit, false)]
+        [TestCase(TapMode.TriggerOrHit, false)]
         [TestCase(TapMode.Trigger, true)]
         public void ReestablishContactAfterPauseWithoutHittingAnotherHead(TapMode mode, bool finger)
         {
@@ -285,6 +292,180 @@ namespace WashingVR.Tests
             Assert.AreEqual(4, input.Velocity(0).Initial.Z, .001);
         }
 
+        [TestCase(TapMode.Hit)]
+        [TestCase(TapMode.Trigger)]
+        [TestCase(TapMode.TriggerOrHit)]
+        public void ContinuousSwipeHitsTwoTouchesBetweenSamples(TapMode mode)
+        {
+            // Pass through the center and B1 without sampling inside either circle.
+            var game = new TapSession(new[] { new TapNote(24, 1, NoteKind.Touch),
+                new TapNote(16, 1.02, NoteKind.Touch) }, .045, .11);
+            input.Reset(game, mode);
+            var ray = new TapNote(0, 1).Point(0) * CabinetSize.DotRadius;
+            void Sample(float distance, float depth, double t)
+            {
+                var p = ray * distance;
+                input.Motion(0, p.X, p.Y, depth, t, t, CabinetSize.DotRadius, 1);
+            }
+            Sample(-.23f, -.06f, .96);
+            input.Trigger(0, true, -.23f * ray.X, -.23f * ray.Y, -.06f, .98, .98, CabinetSize.DotRadius, 1);
+            Sample(-.23f, 0, .99);
+            Sample(.68f, 0, 1.03);
+            input.Advance(1.06);
+            Assert.AreEqual(2, game.PerfectCount);
+            Assert.AreEqual(2, game.Row(NoteKind.Touch).Critical);
+        }
+
+        [Test]
+        public void PalmCanSwipeThroughCenterAndBackWithoutLifting()
+        {
+            var game = new TapSession(new[] { new TapNote(24, 1, NoteKind.Touch),
+                new TapNote(24, 1.04, NoteKind.Touch), new TapNote(24, 1.1, NoteKind.Touch) }, .045, .11);
+            input.Reset(game);
+            pads[0] = pads[10] = new Vector4(-.055f, 0, -.06f, .014f);
+            Frame(.96);
+            pads[0].Z = pads[10].Z = 0;
+            Frame(.98);
+            pads[0].X = pads[10].X = .055f;
+            Frame(1.02);
+            pads[0].X = pads[10].X = -.055f;
+            Frame(1.06);
+            Frame(1.1);
+            Assert.AreEqual(2, game.PerfectCount);
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(2));
+        }
+
+        [Test]
+        public void SlidingFromInnerGlassToDotHitsWithinSameLane()
+        {
+            var tap = new TapNote(3, 1);
+            var game = new TapSession(new[] { tap, new TapNote(3, 1.06) }, .045, .11);
+            input.Reset(game);
+            pads[0] = new Vector4(tap.Point(0) * .12f, -.06f, .014f);
+            Frame(.78);
+            pads[0].Z = 0;
+            Frame(.8);
+            for (int i = 1; i <= 5; ++i)
+            {
+                pads[0] = new Vector4(tap.Point(0) * (.12f + i * .012f), 0, .014f);
+                Frame(.8 + .04 * i);
+            }
+            Frame(1.04);
+            Frame(1.08);
+            Assert.AreEqual(1, game.PerfectCount);
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(1));
+        }
+
+        [Test]
+        public void HeldPointerCanSlideToNewLaneAndAcrossTouch()
+        {
+            var first = new TapNote(0, 1);
+            var next = new TapNote(1, 1.05);
+            var game = new TapSession(new[] { first, next, new TapNote(24, 1.12, NoteKind.Touch) }, .045, .11);
+            input.Reset(game);
+            void Drag(Vector2 p, double t) => input.Pointer(p.X, p.Y, true, t);
+            Drag(first.Point(0), 1);
+            Drag(next.Point(0), 1.05);
+            Drag(next.Point(0) * .25f, 1.1);
+            Drag(next.Point(0) * -.25f, 1.14);
+            input.Advance(1.18);
+            Assert.AreEqual(3, game.PerfectCount);
+        }
+
+        [Test]
+        public void NoTouchAcrossReleaseTrackingGapOrStationaryContact()
+        {
+            var game = new TapSession(new[] { new TapNote(24, 1, NoteKind.Touch),
+                new TapNote(24, 1.2, NoteKind.Touch) }, .045, .11);
+            input.Reset(game);
+            input.Pointer(-.3f, 0, true, .9);
+            input.Pointer(.3f, 0, true, 1);
+            input.Pointer(.3f, 0, false, 1.01);
+            input.Pointer(-.3f, 0, true, 1.02);
+            input.Pointer(0, 0, true, 1.03);
+            for (int i = 1; i <= 25; ++i)
+            {
+                input.Pointer(0, 0, true, 1.03 + i * .01);
+                input.Advance(1.03 + i * .01);
+            }
+            Assert.AreEqual(1, game.PerfectCount);
+            Assert.AreEqual(Judgment.Pending, game.GetJudgment(1));
+        }
+
+        [Test]
+        public void EveryTouchTargetHasItsOwnGlassZone()
+        {
+            for (int zone = 8; zone < 48; ++zone)
+            {
+                var center = new TapNote(zone, 1, NoteKind.Touch).Point(0);
+                Assert.AreEqual(zone / 8 == 3 ? 24 : zone, CabinetSize.TouchZone(center));
+            }
+            Assert.AreEqual(-1, CabinetSize.TouchZone(new Vector2(0, CabinetSize.ButtonRadius / CabinetSize.DotRadius)));
+        }
+
+        [TestCase(TapMode.Hit, false, 1)]
+        [TestCase(TapMode.TriggerOrHit, false, -1)]
+        [TestCase(TapMode.Hit, true, -1)]
+        [TestCase(TapMode.Trigger, false, 1)]
+        public void SwipeOverRaisedButtonsThroughRecessedGaps(TapMode mode, bool finger, int direction)
+        {
+            var notes = new TapNote[9];
+            for (int i = 0; i < notes.Length; ++i)
+                notes[i] = new TapNote((8 + direction * i) % 8, 1 + i * .10);
+            var game = new TapSession(notes, .045, .11);
+            input.Reset(game, mode);
+            input.SetFingertip(0, finger);
+            const float radius = CabinetSize.DotRadius;
+            void FrameAt(float angle, float depth, double seconds)
+            {
+                double a = angle * Math.PI / 180;
+                float x = CabinetSize.ButtonRadius * (float)Math.Sin(a);
+                float y = CabinetSize.ButtonRadius * (float)Math.Cos(a);
+                if (mode == TapMode.Trigger)
+                    input.Trigger(0, true, x, y, -.4f, seconds, seconds, radius, 1);
+                input.Motion(0, x, y, depth, seconds, seconds, radius, 1);
+                input.Advance(seconds);
+            }
+            if (mode != TapMode.Trigger) FrameAt(22.5f, -.08f, .98);
+            FrameAt(22.5f, -.010f, 1);
+            for (int i = 1; i <= 80; ++i)
+            {
+                // Let the tip drift 7 mm off the cap as it passes the seam.
+                FrameAt(22.5f + direction * 4.5f * i, (finger ? -.014f : 0) - .017f, 1 + .01 * i);
+                if (i % 10 == 5) Assert.AreEqual(0, input.ButtonsDown);
+            }
+            input.Advance(1.84);
+            Assert.AreEqual(9, game.PerfectCount);
+        }
+
+        [Test]
+        public void FastSwipeCanCrossAButtonEntirelyBetweenSamples()
+        {
+            var game = new TapSession(new[] { new TapNote(0, 1), new TapNote(0, 1.04) }, .045, .11);
+            input.Reset(game);
+            float r = CabinetSize.ButtonRadius / CabinetSize.DotRadius;
+            input.Pointer(0, r, true, .98);
+            input.Pointer(.7071f * r, .7071f * r, true, 1.02);
+            input.Advance(1.05);
+            Assert.AreEqual(1, game.PerfectCount);
+            Assert.AreEqual(0, input.ButtonsDown);
+        }
+
+        [TestCase(false, 0f, 0)]
+        [TestCase(false, .05f, 1)]
+        [TestCase(true, .05f, 0)]
+        public void TapDistanceOnlyOffsetsControllers(bool finger, float distance, int expected)
+        {
+            var game = new TapSession(new[] { new TapNote(0, 1) }, .045, .11);
+            input.Reset(game, TapMode.TriggerOrHit);
+            input.TapDistance = distance;
+            input.SetFingertip(0, finger);
+            Move(22.5f, -.10f, .98);
+            Move(22.5f, -.049f, 1);
+            input.Advance(1.04);
+            Assert.AreEqual(expected, game.PerfectCount);
+        }
+
         [Test]
         public void SlideCanStartInsideTheRing()
         {
@@ -313,9 +494,9 @@ namespace WashingVR.Tests
         [TestCase(TapMode.Hit, true, false, 0)]
         [TestCase(TapMode.Trigger, false, true, 0)]
         [TestCase(TapMode.Trigger, true, false, 1)]
-        [TestCase(TapMode.TriggerAndHit, false, true, 0)]
-        [TestCase(TapMode.TriggerAndHit, true, false, 0)]
-        [TestCase(TapMode.TriggerAndHit, true, true, 1)]
+        [TestCase(TapMode.TriggerOrHit, false, true, 1)]
+        [TestCase(TapMode.TriggerOrHit, true, false, 1)]
+        [TestCase(TapMode.TriggerOrHit, true, true, 1)]
         public void ControlsAreIndependent(TapMode mode, bool click, bool hit, int expected)
         {
             var game = new TapSession(new[] { new TapNote(0, 1), new TapNote(0, 1.02) }, .045, .11);
@@ -330,8 +511,8 @@ namespace WashingVR.Tests
 
         [TestCase(TapMode.Hit, 1)]
         [TestCase(TapMode.Trigger, -1)]
-        [TestCase(TapMode.TriggerAndHit, 1)]
-        [TestCase(TapMode.TriggerAndHit, -1)]
+        [TestCase(TapMode.TriggerOrHit, 1)]
+        [TestCase(TapMode.TriggerOrHit, -1)]
         public void OneContinuousRotationIncludesTheSeam(TapMode mode, int direction)
         {
             var notes = new TapNote[9];
@@ -348,13 +529,12 @@ namespace WashingVR.Tests
         }
 
         [Test]
-        public void ClickAfterContactRequiresTheSameHandAndOnlyScoresOnce()
+        public void ClickDuringPhysicalContactOnlyScoresOnce()
         {
             var game = new TapSession(new[] { new TapNote(0, 1), new TapNote(0, 1.02) }, .045, .11);
-            input.Reset(game, TapMode.TriggerAndHit);
+            input.Reset(game, TapMode.TriggerOrHit);
             Move(22.5f, -.04f, .98);
             Move(22.5f, .01f, 1);
-            Click(true, 1, 1);
             Click(true, 1.01);
             Click(false, 1.02);
             Click(true, 1.03);
@@ -363,7 +543,7 @@ namespace WashingVR.Tests
         }
 
         [TestCase(TapMode.Trigger)]
-        [TestCase(TapMode.TriggerAndHit)]
+        [TestCase(TapMode.TriggerOrHit)]
         [TestCase(TapMode.Hit)]
         public void FingertipUsesContactAndKeepsControllerSetting(TapMode mode)
         {
@@ -486,6 +666,9 @@ namespace WashingVR.Tests
             };
             input.PreviewTap(0, 1);
             input.Pointer(0, 0, true, 1);
+            Assert.AreEqual(1UL << 24, input.GlassZones);
+            input.Pointer(0, 0, false, 1.01);
+            Assert.AreEqual(0UL, input.GlassZones);
             input.Advance(1.03);
             Assert.AreEqual(2, impacts);
             Assert.AreEqual(2, game.PerfectCount);
@@ -503,7 +686,7 @@ namespace WashingVR.Tests
 
         [TestCase(TapMode.Hit)]
         [TestCase(TapMode.Trigger)]
-        [TestCase(TapMode.TriggerAndHit)]
+        [TestCase(TapMode.TriggerOrHit)]
         public void NoRepeatedHitFromRestJitterOrTrackingLoss(TapMode mode)
         {
             var game = new TapSession(new[] { new TapNote(0, 1), new TapNote(0, 1.02), new TapNote(1, 1.03) }, .045, .11);

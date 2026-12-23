@@ -6,17 +6,20 @@ using WashingVR.Core;
 
 namespace WashingVR.Gameplay
 {
-    public enum TapMode { Hit, Trigger, TriggerAndHit }
+    public enum TapMode { Hit, Trigger, TriggerOrHit }
 
     public sealed partial class StrikeInput
     {
         public GestureVelocity Velocity(int hand) => surfaces[hand].Active
-            ? surfaces[hand].Velocity : crossing[hand].Velocity;
+            ? surfaces[hand].Velocity : ModeFor(hand) == TapMode.Trigger || held[hand]
+                ? projection[hand].Velocity : crossing[hand].Velocity;
         readonly Vector2[] positions = new Vector2[3];
-        readonly int[] contacts = { -1, -1, -1 };
+        readonly Contact[] contacts = new Contact[3];
         bool mouseDown, suppressPointer;
         readonly bool[] held = new bool[2];
-        readonly bool[] waitingForClick = new bool[2];
+        readonly ZoneCrossing[] projection = new ZoneCrossing[3];
+        public float TapDistance { get; set; }
+        float Depth(int hand, float z) => fingertips[hand] ? z : Math.Min(z + TapDistance, Math.Max(z, .15f));
         public TapMode Mode { get; private set; }
         readonly ZoneCrossing[] crossing = new ZoneCrossing[2];
         readonly List<(int zone, double time, int hand, int controller)> pending = new List<(int, double, int, int)>(16);
@@ -54,7 +57,8 @@ namespace WashingVR.Gameplay
         {
             LostTracking(0);
             LostTracking(1);
-            contacts[2] = -1;
+            contacts[2] = default;
+            projection[2] = default;
             mouseDown = suppressPointer = false;
         }
 
@@ -80,26 +84,28 @@ namespace WashingVR.Gameplay
         {
             if (Session == null) return;
             SetFingertip(hand, finger);
+            var mode = ModeFor(hand);
+            z = Depth(hand, z);
             if (!Tracing(hand))
             {
-                if (ModeFor(hand) != TapMode.Trigger)
+                if (mode != TapMode.Trigger)
                     crossing[hand].Sample(x, y, z, time, radius, sensitivity, out _, Session.InCountIn(seconds), finger);
                 return;
             }
-            positions[hand] = new Vector2(x / radius, y / radius);
-            contacts[hand] = Session.ScreenZone(positions[hand], seconds);
-            held[hand] = pressed;
-            if (ModeFor(hand) == TapMode.Trigger && !pressed) return;
-            crossing[hand].ResumeContact(x, y, ModeFor(hand) == TapMode.Trigger ? 0 : z, time, radius, sensitivity, finger);
+            if (mode != TapMode.Trigger)
+                crossing[hand].ResumeContact(x, y, z, time, radius, sensitivity, finger);
+            held[hand] = pressed && mode != TapMode.Hit;
+            if (held[hand]) projection[hand].ResumeContact(x, y, 0, time, radius, sensitivity);
+            if (Down(hand)) contacts[hand].Seed(positions[hand] = new Vector2(x, y) / radius, seconds);
         }
 
         public void LostTracking(int hand)
         {
             surfaces[hand].Clear();
             fingertips[hand] = false;
-            crossing[hand] = default;
-            contacts[hand] = -1;
-            held[hand] = waitingForClick[hand] = false;
+            crossing[hand] = projection[hand] = default;
+            contacts[hand] = default;
+            held[hand] = false;
         }
 
         public void Trigger(int hand, bool pressed, float x, float y, float z, double eventTime, double songSeconds,
@@ -107,56 +113,58 @@ namespace WashingVR.Gameplay
         {
             if (Paused || Session == null || ModeFor(hand) == TapMode.Hit || held[hand] == pressed) return;
             held[hand] = pressed;
-            if (!pressed) contacts[hand] = -1;
-            if (ModeFor(hand) == TapMode.Trigger)
+            if (!pressed)
             {
-                if (pressed)
-                {
-                    crossing[hand] = default;
-                    Motion(hand, x, y, z, eventTime, songSeconds, radius, sensitivity);
-                }
-                else crossing[hand].Release(x, y, z, eventTime);
+                projection[hand].Release(x, y, z, eventTime);
+                if (!crossing[hand].Touching) contacts[hand] = default;
+                return;
             }
-            else if (pressed && crossing[hand].Touching && !Contact(hand, x, y, radius, songSeconds) &&
-                waitingForClick[hand] && crossing[hand].ContactZone >= 0)
+            // Switching from contact to projection continues the same stroke.
+            if (crossing[hand].Touching)
+                projection[hand].ResumeContact(x, y, 0, eventTime, radius, sensitivity);
+            else
             {
-                waitingForClick[hand] = false;
-                Queue(crossing[hand].ContactZone, songSeconds, hand);
+                projection[hand] = default;
+                Project(hand, x, y, z, eventTime, songSeconds, radius, sensitivity);
             }
+        }
+
+        void Project(int hand, float x, float y, float z, double time, double seconds, float radius, float sensitivity)
+        {
+            int lane = projection[hand].Project(x, y, z, time, radius, sensitivity);
+            SampleContact(hand, new Vector2(x, y) / radius, seconds, lane, seconds);
         }
 
         public void Motion(int hand, float x, float y, float z, double eventTime, double songSeconds,
             float radius, float sensitivity)
         {
             if (Paused || Session == null) return;
-            if (ModeFor(hand) == TapMode.Trigger)
+            int lane = -1;
+            double crossed = eventTime;
+            if (ModeFor(hand) != TapMode.Trigger)
             {
-                if (!held[hand]) return;
-                int projected = crossing[hand].Project(x, y, z, eventTime, radius, sensitivity);
-                if (!Contact(hand, x, y, radius, songSeconds) && projected >= 0) Queue(projected, songSeconds, hand);
-                return;
+                // Reacquire a held finger after brief occlusion without creating a new strike.
+                if (fingertips[hand] && Session.Tracing(hand) && !crossing[hand].Touching &&
+                    z >= -.028f && z <= .18f)
+                {
+                    crossing[hand].ResumeContact(x, y, z, eventTime, radius, sensitivity, true);
+                    contacts[hand].Seed(positions[hand] = new Vector2(x, y) / radius, songSeconds);
+                    return;
+                }
+                lane = crossing[hand].Sample(x, y, Depth(hand, z), eventTime, radius, sensitivity,
+                    out crossed, Session.InCountIn(songSeconds), fingertips[hand]);
             }
-            // Reacquire a held finger after brief occlusion without creating a new strike.
-            if (fingertips[hand] && Session.Tracing(hand) && !crossing[hand].Touching &&
-                z >= -.028f && z <= .18f)
+            if (held[hand]) Project(hand, x, y, z, eventTime, songSeconds, radius, sensitivity);
+            else if (crossing[hand].Touching)
+                SampleContact(hand, new Vector2(x, y) / radius, songSeconds, lane, songSeconds - (eventTime - crossed));
+            else
             {
-                crossing[hand].ResumeContact(x, y, z, eventTime, radius, sensitivity, true);
-                positions[hand] = new Vector2(x / radius, y / radius);
-                contacts[hand] = Session.ScreenZone(positions[hand], songSeconds);
-                return;
+                contacts[hand] = default;
+                if (lane >= 0) Queue(lane, songSeconds - (eventTime - crossed), hand);
             }
-            int zone = crossing[hand].Sample(x, y, z, eventTime, radius, sensitivity, out double crossed,
-                Session.InCountIn(songSeconds), fingertips[hand]);
-            if (!Down(hand)) contacts[hand] = -1;
-            else if (Contact(hand, x, y, radius, songSeconds)) return;
-            if (zone < 0) return;
-            // Input System can deliver position and click in either order.
-            waitingForClick[hand] = ModeFor(hand) == TapMode.TriggerAndHit && !held[hand];
-            if (!waitingForClick[hand]) Queue(zone, songSeconds - (eventTime - crossed), hand);
         }
 
-        bool Down(int hand) => hand == 2 ? mouseDown && !suppressPointer : ModeFor(hand) == TapMode.Trigger ? held[hand] :
-            crossing[hand].Touching && (ModeFor(hand) == TapMode.Hit || held[hand]);
+        bool Down(int hand) => hand == 2 ? mouseDown && !suppressPointer : held[hand] || crossing[hand].Touching;
 
         public int ButtonsDown
         {
@@ -173,26 +181,26 @@ namespace WashingVR.Gameplay
             }
         }
 
-        bool Contact(int hand, float x, float y, float radius, double time)
-        {
-            positions[hand] = new Vector2(x / radius, y / radius);
-            int zone = Session!.ScreenZone(positions[hand], time);
-            if (zone >= 0 && contacts[hand] != zone) Queue(zone, time, hand);
-            contacts[hand] = zone;
-            return zone >= 0;
-        }
-
         public void Pointer(float x, float y, bool down, double time)
         {
             if (Paused || Session == null) return;
             if (!down) suppressPointer = false;
             if (suppressPointer) return;
-            bool pressed = down && !mouseDown;
+            bool resume = mouseDown && !contacts[2].Active;
             mouseDown = down;
-            if (!down) { contacts[2] = -1; return; }
-            if (Contact(2, x, y, 1, time) || !pressed) return;
-            int zone = ZoneCrossing.ZoneAt(x, y, 1, 1);
-            if (zone >= 0) Queue(zone, time, 2);
+            if (!down)
+            {
+                contacts[2] = default;
+                projection[2] = default;
+                return;
+            }
+            const float radius = CabinetSize.DotRadius;
+            if (resume)
+            {
+                projection[2].ResumeContact(x * radius, y * radius, 0, time, radius, 1);
+                contacts[2].Seed(positions[2] = new Vector2(x, y), time);
+            }
+            else Project(2, x * radius, y * radius, 0, time, time, radius, 1);
         }
 
         public void PreviewTap(int zone, double songSeconds) => Queue(zone, songSeconds, -1);

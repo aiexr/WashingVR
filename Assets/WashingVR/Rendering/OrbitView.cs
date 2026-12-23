@@ -108,7 +108,33 @@ namespace WashingVR.Rendering
             }
         }
 
-        public void Begin(float r, bool playing, bool showDots = true)
+        // Light only occupied glass sensors, underneath the targets and notes.
+        void LightZones(Vector3 glass, float r, ulong zones)
+        {
+            Color32 tint = Tint(0x2a4145);
+            float center = r * CabinetSize.CenterEdge;
+            float inner = r * CabinetSize.InnerEdge;
+            float outer = r * CabinetSize.OuterEdge;
+            if ((zones & (1UL << 24)) != 0) Arc(glass, center, center, 0, 360, 48, tint);
+            for (int lane = 0; lane < 8; lane++)
+            {
+                ulong bits = zones >> lane;
+                float a = lane * 45;
+                if ((bits & (1UL << 16)) != 0)
+                {
+                    Arc(glass, inner, inner - center, a, 45, 12, tint);
+                    Arc(glass, outer, outer - inner, a + 11.25f, 22.5f, 6, tint);
+                }
+                if ((bits & (1UL << 40)) != 0)
+                    Arc(glass, outer, outer - inner, a - 11.25f, 22.5f, 6, tint);
+                if ((bits & (1UL << 8)) != 0)
+                    Arc(glass, CabinetSize.GlassRadius, CabinetSize.GlassRadius - outer, a + 11.25f, 22.5f, 6, tint);
+                if ((bits & (1UL << 32)) != 0)
+                    Arc(glass, CabinetSize.GlassRadius, CabinetSize.GlassRadius - outer, a - 11.25f, 22.5f, 6, tint);
+            }
+        }
+
+        public void Begin(float r, bool playing, bool showDots = true, ulong zones = 0)
         {
             vertices.Clear();
             indices.Clear();
@@ -118,6 +144,7 @@ namespace WashingVR.Rendering
             const float edge = CabinetSize.GlassRadius;
             Vector3 glass = new Vector3(0, 0, r * .056f);
             Arc(glass, edge, edge, 0, 360, 96, Charcoal);
+            if (zones != 0) LightZones(glass, r, zones);
             Arc(glass, edge, r * .008f, 0, 360, 96, Rail);
             if (!showDots)
             {

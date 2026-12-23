@@ -34,6 +34,8 @@ namespace WashingVR.Storage
         [Range(.6f, 1.6f)]
 #endif
         public float sensitivity = 1;
+        public const int MaxTapDistanceCm = 15;
+        public int tapDistanceCm;
 #if !WASHING_QUEST
         [Range(10, 100)]
 #endif
@@ -59,6 +61,7 @@ namespace WashingVR.Storage
             if (PlayerPrefs.HasKey(Preferences))
                 JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Preferences), this);
 #endif
+            tapDistanceCm = Math.Clamp(tapDistanceCm, 0, MaxTapDistanceCm);
             height = Mathf.Clamp(height, MinHeight, MaxHeight);
             approachSeconds = Mathf.Clamp(approachSeconds, .45f, 2.4f);
             goodMs = Mathf.Max(goodMs, perfectMs + 1);

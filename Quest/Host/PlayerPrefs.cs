@@ -51,6 +51,7 @@ static class PlayerPrefs
         target.horizontal = saved.horizontal;
         target.approachSeconds = saved.approachSeconds;
         target.sensitivity = saved.sensitivity;
+        target.tapDistanceCm = saved.tapDistanceCm;
         target.perfectMs = saved.perfectMs;
         target.goodMs = saved.goodMs;
         target.latencyMs = saved.latencyMs;
