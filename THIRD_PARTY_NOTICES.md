@@ -1,14 +1,14 @@
 # Third-party notices
 
-The [MIT license](LICENSE) covers original WashingVR code and documentation. [Asset provenance](ASSET_PROVENANCE.md) describes the demo and artwork. External components retain their own terms.
+WashingVR’s original code and documentation use the [MIT license](LICENSE). See [asset credits](ASSET_PROVENANCE.md) for songs, graphics and gameplay footage.
 
 ## SimaiSharp
 
-Copyright (c) 2025 Reflektone Games. [MIT license](Assets/ThirdParty/SimaiSharp/LICENSE.md). The parser is vendored from [revision 5ef06f91ffdcc77d494baba46d2df4c8d67ca1d6](https://github.com/reflektone-games/SimaiSharp/tree/5ef06f91ffdcc77d494baba46d2df4c8d67ca1d6/SimaiSharp/src). The 30 retained C# files are unchanged. The unused file loader and encoding helpers (`SimaiFile.cs` and `Internal/Extensions.cs`) are omitted. The project supplies Unity metadata and an assembly definition. A [Resources copy](Assets/ThirdParty/SimaiSharp/Resources/Notices/SimaiSharp.txt) preserves the original notice.
+Copyright (c) 2025 Reflektone Games. [MIT license](Assets/ThirdParty/SimaiSharp/LICENSE.md). The parser is vendored from [revision 5ef06f91ffdcc77d494baba46d2df4c8d67ca1d6](https://github.com/reflektone-games/SimaiSharp/tree/5ef06f91ffdcc77d494baba46d2df4c8d67ca1d6/SimaiSharp/src). The 30 source files are unchanged. The import omits `SimaiFile.cs` and `Internal/Extensions.cs` and adds Unity metadata, an assembly definition and a [copy of the notice](Assets/ThirdParty/SimaiSharp/Resources/Notices/SimaiSharp.txt).
 
 ## Fonts
 
-The original font files are bundled under the SIL Open Font License 1.1. Their full notices are included in the player.
+All three fonts use the SIL Open Font License 1.1. The player includes their full notices.
 
 - [Lilita One](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/lilitaone), copyright 2011 Juan Montoreano. [License and reserved name](Licenses/LilitaOne-OFL.txt).
 - [Varela Round](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/varelaround), copyright 2023 The Varela Round Project Authors. [License and reserved names](Licenses/VarelaRound-OFL.txt).
@@ -16,11 +16,17 @@ The original font files are bundled under the SIL Open Font License 1.1. Their f
 
 ## Native Quest player
 
-The OpenXR session, rendering helpers, font atlas builder and packaging adapt the MIT-licensed VRTaiko and USC VR ports. The optional Quest hand model adapts USC VR’s glove geometry. See the [OpenTaiko notice](Quest/licenses/OpenTaiko.txt), [USC notice](Quest/licenses/USC.txt) and [component inventory](Quest/licenses/Components.txt). The APK includes these notices, the .NET and Android Mono notices, the Khronos loader and dependency licenses, NDK notices, font licenses and SimaiSharp and WashingVR licenses in `assets/licenses/`.
+The OpenXR host, renderer, font atlas builder and packaging adapt code from VRTaiko and the USC VR port. The optional glove model also comes from USC VR.
+
+- [OpenTaiko MIT notice](Quest/licenses/OpenTaiko.txt)
+- [USC MIT notice](Quest/licenses/USC.txt)
+- [Native components and sources](Quest/licenses/Components.txt)
+
+The APK stores these notices in `assets/licenses/` alongside the .NET, Android Mono, Khronos loader, dependency, NDK, font, SimaiSharp and WashingVR notices.
 
 ## Unity desktop and legacy Android project
 
-Install the editor separately under the [Unity Editor terms](https://unity.com/legal/editor-terms-of-service/software). The runtime and packages are not covered by WashingVR's MIT license. The [manifest](Packages/manifest.json) requests the following packages. The actual versions and license files must be checked after Unity resolves the dependency graph.
+The [Unity Editor terms](https://unity.com/legal/editor-terms-of-service/software) apply separately. These versions come from the [package manifest](Packages/manifest.json). Check the resolved versions and licenses before shipping.
 
 | Package | Requested version | Terms or notice source |
 | --- | --- | --- |
@@ -37,14 +43,14 @@ Install the editor separately under the [Unity Editor terms](https://unity.com/l
 
 The [package notices](Licenses/unity-packages.txt) include the six registry packages above, Mathematics 1.2.6 (including the MIT noise routines) and XR Legacy Input Helpers 2.1.11 (including Google arm models). These last two versions are declared dependencies and may be superseded during resolution. See the [Unity Companion License](Licenses/unity-companion-license.txt) and [Unity Package Distribution License](Licenses/unity-package-distribution-license.txt).
 
-The legacy Unity project also has Android support. The standalone APK uses the native build above. The OpenXR notice identifies the Oculus OpenXR Mobile SDK, copyright © Facebook Technologies, LLC and its affiliates, and the [Meta Platforms Technologies SDK License Agreement](https://developers.meta.com/vr/licenses/oculussdk/). Check applicable distribution and end-user requirements for the actual SDK in the APK before sharing it.
+The Unity Android target is separate from the standalone Quest build. The OpenXR notice identifies the Oculus OpenXR Mobile SDK, copyright © Facebook Technologies, LLC and its affiliates, and the [Meta Platforms Technologies SDK License Agreement](https://developers.meta.com/vr/licenses/oculussdk/). Check applicable distribution and end-user requirements for the actual SDK in the APK before sharing it.
 
 The following unmodified reports come from [Unity 6000.3.31f1, Third Party Notices](https://unity.com/releases/editor/whats-new/6000.3.31f1). They cover the player runtime for each backend.
 
 - [Android IL2CPP](Licenses/Player-Android-IL2CPP-6000.3.31f1.pdf)
 - [Windows Mono](Licenses/Player-Windows-Mono-6000.3.31f1.pdf)
 
-[PlayerNotices](Assets/WashingVR/Editor/PlayerNotices.cs) stages the matching report and a readable `WashingVR-Licenses.txt` in StreamingAssets. This includes both MIT notices, both font licenses, the Unity license texts and package notices above, a resolved package inventory and recognized top-level license files. Review nested notices, fonts, native libraries and platform additions separately. See the [release checklist](Docs/Release.md).
+[PlayerNotices](Assets/WashingVR/Editor/PlayerNotices.cs) stages the matching report and a readable `WashingVR-Licenses.txt` in StreamingAssets. This includes both MIT notices, all three font licenses, the Unity license texts and package notices above, a resolved package inventory and recognized top-level license files. Review nested notices, fonts, native libraries and platform additions separately. See the [release checklist](Docs/Release.md).
 
 ## Portable checks
 

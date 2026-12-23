@@ -1,28 +1,35 @@
-# Release checklist
+# Releasing WashingVR
 
-## Source
-
-- Start from a clean checkout. Review all commits, including author and committer addresses, old vendor files, tags and any attached releases, logs or artifacts before changing repository visibility. Keep personal contact details, keys, Unity activations, imported music and generated outputs out of public history.
-- Follow the [contribution and rights review](../CONTRIBUTING.md). Check project name conflicts in the intended markets. Confirm permissions for the [demo and art](../ASSET_PROVENANCE.md), and record the public contact for rights reports.
-- Run the [portable and Unity checks](Testing.md). Check the source archive in a fresh directory. Update the README with actual player captures and tested hardware only after verification.
+Build from a clean checkout of the commit you plan to tag. Run the [automated tests](Testing.md) and record the headset, runtime and results of [device testing](Testing.md#on-a-headset).
 
 ## Players
 
-1. For the desktop build, import with the pinned editor. Review `Packages/packages-lock.json` and commit the verified lock. Compare package sources and versions with the [notices](../THIRD_PARTY_NOTICES.md). Review nested licenses, both bundled fonts, Android dependencies and native plug-ins. Update notices and obtain any required terms before distribution. Keep Unity Editor, SDKs, signing material and test tools out of the build.
-2. Follow [Build and play](Playing.md) with **Development Build** and script debugging off. Use clean output directories. A Unity version or backend change requires the matching player report from Unity's release page.
-3. **Quest** — Set `QUEST_KEYSTORE` to an absolute path outside this checkout and `QUEST_KEY_ALIAS` to your release key alias. Run `./Quest/build-apk.sh` and enter the passwords at the signer prompts. Back up the key securely, keep the same signing identity for updates and increment `ApplicationVersion` in `Quest/WashingVR.csproj`. Use [apksigner](https://developer.android.com/tools/apksigner) with `verify --verbose --print-certs Builds/WashingVR.apk`. Check the certificate fingerprint against the intended publisher, review its public subject fields, and inspect the final manifest for `dev.washingvr.rhythm`, Quest support, permissions and debug flags. Check fresh install and update on the headset.
-4. **Windows** — Use the x64 Mono player. Decide whether to sign the distributed executable with Authenticode. If signed, timestamp it and run [SignTool](https://learn.microsoft.com/windows/win32/seccrypto/using-signtool-to-verify-a-file-signature) with `verify /pa /v Builds\Windows\WashingVR.exe` on Windows. If unsigned, disclose that on the download page. Test the extracted folder with an OpenXR headset on a clean PC.
-5. Check the native notices in the APK's `assets/licenses/` and the packaged `WashingVR-Licenses.txt` and Unity report in Windows' `WashingVR_Data/StreamingAssets/`. Inspect actual files for unintended content, symbols, paths, signing credentials and personal information. Test controller placement, lighting on/off and persistence, audio, scoring and retries on both targets. Record results and the hashes of the signed files.
+### Quest
 
-## itch.io
+1. In [WashingVR.csproj](../Quest/WashingVR.csproj), increase `ApplicationVersion` and set `ApplicationDisplayVersion` to the release version. Keep `dev.washingvr.rhythm` as the package ID.
+2. Follow the [macOS setup](Playing.md#meta-quest). Set `QUEST_KEYSTORE` to the absolute path of the release keystore outside the checkout and `QUEST_KEY_ALIAS` to the signing alias. Use the original key for updates. Keep a secure backup.
+3. With Android Build Tools on your path, build and inspect the APK. Enter passwords at the prompts.
 
-[Install Butler](https://itch.io/docs/butler/installing.html) and run `butler login`. From the project root, use the same checkout and package lock used for the build. Put Android SDK Build Tools on PATH for APK signature verification.
+   ```sh
+   ./Quest/build-apk.sh
+   apksigner verify --verbose --print-certs Builds/WashingVR.apk
+   shasum -a 256 Builds/WashingVR.apk
+   ```
 
-| File or folder | Preview | Channel on aiexr/washingvr |
-| --- | --- | --- |
-| `Builds/WashingVR.apk` | `python3 Tools/itch.py quest` | `android-quest` |
-| `Builds/Windows/` | `python3 Tools/itch.py windows` | `windows-pcvr` |
+4. Compare the signer fingerprint with the release key. Without signing variables, the script produces a local debug-signed APK. Keep that build out of Releases.
+5. Check the merged manifest for the package ID, version, permissions and optional hand tracking. The build runs [quest_package.py](../Tools/quest_package.py) to compare native libraries, songs, fonts and notices in the APK with the staged files.
+6. Test both a clean install on a fresh device and an update over the previous release. Check that songs, scores and settings survive the update.
 
-The preview checks the player layout, embedded notices and package inventory. The Windows upload includes the whole folder except Unity backup and Burst debug folders and PDB files. Review every change and the project's visibility. A push can immediately reach everyone with download access.
+### Windows PC VR
 
-Only for an approved release, append `--upload` to the preview command. Verify with `butler status aiexr/washingvr`, download the processed files from itch.io and repeat the checks against those downloads before advertising them.
+Build the [Windows x64 Mono player](Playing.md#windows-pc-vr) with **Development Build** and script debugging off. Review the resolved Unity packages and [notices](../THIRD_PARTY_NOTICES.md). Check `WashingVR_Data/StreamingAssets` for the runtime report and `WashingVR-Licenses.txt`.
+
+Zip the complete player folder without debug symbols or Unity backup folders. If signed, verify with `signtool verify /pa /v WashingVR.exe`. Otherwise mark the download unsigned. Test the extracted ZIP on a clean Windows PC with OpenXR.
+
+## GitHub Releases
+
+Create a draft for the tested commit. Attach `WashingVR.apk` and any tested Windows ZIP. List the checksums, tested hardware, known issues and [update instructions](../README.md#update-on-quest). Download each attachment and compare its hash with the tested build before publishing.
+
+## Before making the repository public
+
+Review branches, history, release files, CI logs and artifacts for secrets, personal data, private recordings and unlicensed files. Check the source ZIP and confirm the [asset credits](../ASSET_PROVENANCE.md), distribution rights, project name and [rights contact](../CONTRIBUTING.md#rights-concerns). Publishing a release and changing repository visibility are separate decisions.

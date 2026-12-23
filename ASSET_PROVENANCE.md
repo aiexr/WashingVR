@@ -1,19 +1,25 @@
-# Asset provenance
+# Asset credits
 
-| Asset | Origin and process | Scope |
-| --- | --- | --- |
-| PulseChart.txt | Original 40-tap exercise authored for WashingVR in `Tools/generate_pulse.py`. Eight measures and a four-beat count-in. | Bundled demo |
-| Pulse.wav | Original synthesis in the same script. Oscillators, seeded noise, envelopes and a programmed chord progression. No samples or recordings. Mono PCM, 48 kHz, 20 seconds. | Bundled demo |
-| Drift and Redline | Original 100 and 150 BPM exercises in `Tools/generate_songs.py`. Synthesized 48 kHz mono audio, 24 and 16 seconds respectively. | Bundled songs |
-| Orbit geometry and effects | Original C# mesh generation, material and stereo shader under `Rendering`. The board, notes and contact effects are generated at runtime. | Project source and scene |
-| Lobby and results | Original world-space layout and copy under `UI`. Uses [Lilita One, Varela Round and Noto Sans JP](THIRD_PARTY_NOTICES.md#fonts) under the SIL Open Font License. | Player UI |
-| Arcade booth | Original procedural cabinet, bubble character, laundromat, washer drums and lighting in `Rendering/ArcadeBooth.cs` and `Booth.shader`. No imported meshes, textures, logos or reference-project files. | Player environment |
-| [Quest gameplay](Docs/gameplay) | WashingVR hand-tracking footage captured on a Meta Quest. The silent MP4 clips and looping WebP previews show slides, holds and a 112 combo. No audio, song files, cover art or phone footage is included in these clips. | README |
-| [Quest song select](Docs/quest-song-select.png) and [folders](Docs/folders.png) | Software renders of the Quest vertex buffers and shaders with the local Japanese test charts in `Quest/Tests/LibraryCheck.cs`. | Documentation previews |
-| [Quest gloves](Docs/quest-gloves.png) | Software render using simulated joint positions and the glove mesh adapted from USC VR. See the [MIT notice](Quest/licenses/USC.txt). | Documentation preview |
-| [Quest refresh rate](Docs/quest-refresh.png) | Software render of the Quest menu using the simulated display modes in `Quest/Tests/RefreshRateCheck.cs`. | Documentation preview |
-| [Lobby](Docs/lobby.png), [song select](Docs/song-select.gif), [note speed](Docs/note-speed.png), [pause](Docs/pause.png), [display](Docs/display.png), [hits](Docs/hit-effects.gif), [practice](Docs/practice.png), [Pulse](Docs/pulse.png), [results](Docs/results.png), [details](Docs/details.png), [hold lengths](Docs/holds.gif), [slider speeds](Docs/sliders.gif) and [a reversing slider](Docs/angular-slider.gif) | Software renders of the original C# mesh and HUD output. Simulated menu navigation and taps, short and long holds, a slider speed comparison and a synthetic two-pass curve, 0.59 m reach, 0.235 m dot radius, 0.305 m button radius, height −0.032 m. Lobby view offset 0.16 m right. WebGL translation of the booth shader with the bundled fonts. Color and text rendering may differ in Unity. | Documentation previews, not headset captures |
+## Bundled songs
 
-The demo files are reproducible from the project-owned generator with Python 3 and its standard library. Run `python3 Tools/generate_pulse.py` and `python3 Tools/generate_songs.py` from the repository root to replace the included charts and audio. Preserve local edits separately. No external songs, chart packs, artwork or models are included.
+The project’s Python scripts generate both the charts and the audio. All three tracks use 48 kHz mono PCM without recorded samples.
 
-The [MIT license](LICENSE) covers the generator and rendering code. The repository does not grant separate music or chart rights for third-party material. Confirm the licensing scope for the generated demo and previews before redistribution.
+| Song | Tempo | Length | Source |
+| --- | ---: | ---: | --- |
+| Pulse | 120 BPM | 20 s | [generate_pulse.py](Tools/generate_pulse.py) |
+| Drift | 100 BPM | 24 s | [generate_songs.py](Tools/generate_songs.py) |
+| Redline | 150 BPM | 16 s | [generate_songs.py](Tools/generate_songs.py) |
+
+## Cabinet and interface
+
+[ArcadeBooth.cs](Assets/WashingVR/Rendering/ArcadeBooth.cs) builds the cabinet, mascot, washing machines and room. [Rendering](Assets/WashingVR/Rendering) draws notes and hit effects. The [interface](Assets/WashingVR/UI) uses [Lilita One, Varela Round and Noto Sans JP](THIRD_PARTY_NOTICES.md#fonts).
+
+The optional Quest gloves adapt [USC VR geometry](Quest/src/Gloves.cpp). See the [MIT notice](Quest/licenses/USC.txt) and [native component credits](THIRD_PARTY_NOTICES.md#native-quest-player).
+
+## Gameplay and screenshots
+
+The three [README clips](Docs/gameplay) come from actual Quest hand-tracking sessions. The MP4s and animated WebP previews contain gameplay only, with no audio or phone footage.
+
+The other images in [Docs](Docs) are software renders. The Quest menu previews use test charts, simulated hand positions and simulated refresh rates. The remaining images and animations use the game’s meshes, interface and a WebGL version of the booth shader.
+
+The [project license](LICENSE) doesn’t grant rights to third-party songs or charts. Check permissions before redistributing imported content or captures that include it.
