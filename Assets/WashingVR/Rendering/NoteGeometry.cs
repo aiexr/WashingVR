@@ -96,7 +96,7 @@ namespace WashingVR.Rendering
             }
         }
 
-        public void SlideArrows(TapNote note, float r, double elapsed, bool paired)
+        public void SlideArrows(TapNote note, float r, double elapsed, bool paired, float cleared = 0)
         {
             // Reveal only after contact. Use the same path clock as the moving head.
             float reveal = (float)Math.Clamp(elapsed / Math.Min(.12, note.Delay), 0, 1);
@@ -104,7 +104,7 @@ namespace WashingVR.Rendering
             elapsed -= note.Delay;
             const float spacing = .147f;
             float length = note.Length;
-            double span = Math.Clamp(elapsed / note.Duration, 0, 1) * note.Spans;
+            double span = cleared * note.Spans;
             int pass = Math.Min((int)span, note.Spans - 1);
             bool reverse = (pass & 1) != 0;
             // Clear arrows behind the hand, then repopulate on each reversal.

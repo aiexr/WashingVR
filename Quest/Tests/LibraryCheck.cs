@@ -105,6 +105,10 @@ public sealed partial class PulseDirector
         Require(game.hud.Track.Collection=="AstroDX/テスト","Copied wrapper folder is visible");
         game.Click(245,408);
         game.CaptureMenu("japanese");
+        game.excerptAt = 0;
+        game.Draw(default,true);
+        Require(SpinWait.SpinUntil(()=>Platform.Excerpt,1000),"Local preview did not start");
+        int samples = Platform.Samples;
         Require(game.hud.Track.Title==title && Platform.GlyphCount>=title.Distinct().Count(),"Missing Japanese glyphs");
         for (int i=0; i<15; ++i) { Thread.Sleep(4); game.Draw(default,true); }
         Require(Platform.CoverDecodes>0 && Platform.CoverUploads==0 && Platform.CoverCorners==0,"Invalid cover fallback");
@@ -119,6 +123,8 @@ public sealed partial class PulseDirector
         Require(Platform.CoverDecodes==attempts,"Retried bad art on difficulty change");
         game.Draw(default,true);
         game.Click(0,408);
+        Require(SpinWait.SpinUntil(()=>!Platform.Excerpt,1000),"Preview leaked into folders");
+        Require(Platform.Samples==samples,"Changing difficulty restarted the song");
         game.CaptureMenu("folders");
         game.Click(0,58);
         Require(game.hud.Track.Collection=="AstroDX/テスト" && game.hud.Hit(501,145)<0,"Filter by subfolder");
@@ -155,6 +161,8 @@ public sealed partial class PulseDirector
         PlayerPrefs.Open(root);
         game = new PulseDirector();
         game.WaitForLibrary();
+        Require(game.hud.Track.Title==title && game.hud.Track.ChartKey=="3" && game.hud.Hit(501,145)<0,
+            "Lost song, chart or favorites filter on relaunch");
         game.Click(0,408);
         game.Click(197,307);
         Require(game.hud.Track.Title==title && game.hud.Hit(501,145)<0,"Lost favorite on restart");

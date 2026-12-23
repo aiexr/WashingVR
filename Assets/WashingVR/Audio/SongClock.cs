@@ -30,11 +30,11 @@ namespace WashingVR.Audio
             return true;
         }
 
-        public bool Preview(double position, float speed)
+        public bool Preview(double position, float speed, bool browsing = false)
         {
             if (!Seek(position, speed)) return false;
             source.Play();
-            source.SetScheduledEndTime(AudioSettings.dspTime + 3.0);
+            source.SetScheduledEndTime(AudioSettings.dspTime + (browsing ? 12.0 : 3.0));
             return true;
         }
 

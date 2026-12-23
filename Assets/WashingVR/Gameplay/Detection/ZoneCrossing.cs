@@ -10,6 +10,21 @@ namespace WashingVR.Gameplay
     {
         // Twelve o'clock is the seam between dots 8 and 1.
         public const float SectorDegrees = 45;
+        const float FingerPad = .014f;
+        static float ContactDepth(float x, float y, float z, float radius, bool finger)
+        {
+            // OpenXR reports the center of the fingertip. Use the pad and the
+            // actual raised face of each cap, keeping the glass at zero.
+            if (finger) z += FingerPad;
+            if (CabinetSize.ButtonZone(new Vector2(x, y) / radius) >= 0)
+                z += CabinetSize.ButtonFace * CabinetSize.FrameScale;
+            return z;
+        }
+
+        // There is no physical stop behind the virtual surface. Follow through
+        // without losing contact, and let a small withdrawal rearm the next tap.
+        static bool OnScreen(float z, bool finger) =>
+            z >= (finger ? -.014f : -.012f) && z <= .20f;
         public static float CenterDegrees(int zone) => CabinetSize.LaneDegrees(zone);
 
         // Keep screen contact through the middle of the ring, where no zone is active.
@@ -28,8 +43,7 @@ namespace WashingVR.Gameplay
         public int Sample(float x, float y, float z, double time, float radius, float sensitivity,
             out double when, bool inCountIn = false, bool finger = false)
         {
-            // OpenXR gives the center of the fingertip. Let the pad touch the glass first.
-            if (finger) z += .010f;
+            z = ContactDepth(x, y, z, radius, finger);
             when = time;
             // Compare the endpoints directly: dz can round to z when lastZ is just below zero.
             bool crossed = lastZ < 0 && z >= 0;
@@ -49,8 +63,8 @@ namespace WashingVR.Gameplay
                 velocity.Begin(new Vector3(lastX, lastY, lastZ), previousTime);
                 approaching = true;
             }
-            bool withdrawn = z < (finger ? -.017f : -.028f) / sensitivity;
-            bool onScreen = z >= -.012f && z <= .075f;
+            bool withdrawn = z < (finger ? -.015f : -.028f) / sensitivity;
+            bool onScreen = OnScreen(z, finger);
             if (withdrawn && dz <= 0) approaching = false;
             if (approaching && (!touching || onScreen))
                 velocity.Sample(new Vector3(x, y, z), time);
@@ -110,8 +124,8 @@ namespace WashingVR.Gameplay
         public void ResumeContact(float x, float y, float z, double time, float radius, float sensitivity, bool finger = false)
         {
             this = default;
-            if (finger) z += .010f;
-            if (z < -.012f || z > .075f) return;
+            z = ContactDepth(x, y, z, radius, finger);
+            if (!OnScreen(z, finger)) return;
             touching = true;
             contact = ZoneAt(x, y, radius, sensitivity, finger) + 1;
             previousTime = time;
@@ -167,15 +181,18 @@ namespace WashingVR.Gameplay
         {
             double distance = Math.Sqrt(x * x + y * y);
             const float buttonEdge = (CabinetSize.ButtonRadius - CabinetSize.ButtonHeight / 2) / CabinetSize.DotRadius;
+            // Use the adjacent glass lane for a fingertip grazing the edge of
+            // a cap. The visual button press still uses the exact capsule.
+            if (finger && distance >= radius * .32f && distance <= radius * (CabinetSize.RimRadius + .012f) / CabinetSize.DotRadius)
+                return Sector(x, y);
             if (distance >= radius * buttonEdge)
                 return CabinetSize.ButtonZone(new Vector2(x, y) / radius);
-            // Bare hands can strike the whole wedge behind a dot. Reserve the
-            // center for touch notes and traces that cross between opposite lanes.
-            if (finger && distance <= radius * (CabinetSize.GlassRadius / CabinetSize.DotRadius))
-            {
-                if (distance < radius * .32f) return -1;
-            }
-            else if (Math.Abs(distance - radius) > radius * .24f * sensitivity) return -1;
+            if (Math.Abs(distance - radius) > radius * .24f * sensitivity) return -1;
+            return Sector(x, y);
+        }
+
+        static int Sector(float x, float y)
+        {
             int sector = (int)Math.Floor(Math.Atan2(x, y) * (180 / Math.PI) / SectorDegrees);
             return (sector + 8) % 8;
         }

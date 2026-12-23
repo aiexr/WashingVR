@@ -39,7 +39,7 @@ sealed class SongClock(LocalSong song) : IDisposable
         }
     }
     public double AtInput(double time) => Seconds - (Time.realtimeSinceStartupAsDouble - time);
-    public bool Preview(double start, float rate) => Play(start,rate,0,true);
+    public bool Preview(double start, float rate, bool browsing = false) => Play(start,rate,0,!browsing);
     public bool TryStart(double start,float rate) => Play(start,rate,-1,false);
 
     bool Play(double start,float rate,double offset,bool preview)

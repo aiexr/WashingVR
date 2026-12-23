@@ -26,7 +26,28 @@ namespace WashingVR.Gameplay
         readonly PlaySettings settings = new PlaySettings();
         readonly HandInput[] hands = { new HandInput(0), new HandInput(1) };
 #endif
-        readonly ZoneCrossing[] menuTouches = new ZoneCrossing[2];
+        // Menu taps target the raised label plane. A held finger selects only
+        // once, even if a new page opens under it or tracking briefly drops.
+        struct MenuTouch
+        {
+            public bool Touching;
+            bool armed;
+            double entered;
+            public bool Sample(float depth, double now)
+            {
+                if (depth < -.035f)
+                {
+                    Touching = false;
+                    armed = true;
+                }
+                if (!armed || depth < -.020f) return false;
+                if (!Touching) entered = now;
+                Touching = true;
+                return now - entered < .10;
+            }
+            public void Consume() => armed = false;
+        }
+        readonly MenuTouch[] menuTouches = new MenuTouch[2];
         readonly bool[] pressedGlass = new bool[2];
         PulsePlayback playback;
         PlayerControls controls;
@@ -163,7 +184,7 @@ namespace WashingVR.Gameplay
                 Place();
                 settings.Save();
             };
-            LoadTrack(hud.Track);
+            LoadTrack(songs[0]);
             hud.SetApproach(settings.approachSeconds);
             hud.ApproachChanged += seconds =>
             {
@@ -240,6 +261,7 @@ namespace WashingVR.Gameplay
 
         void OpenPractice()
         {
+            StopBrowseAudio();
 #if WASHING_QUEST
             if (StartLoading(true)) return;
 #endif
@@ -259,6 +281,8 @@ namespace WashingVR.Gameplay
 
         void Begin()
         {
+            StopBrowseAudio();
+            hud.SaveSelection(true);
 #if WASHING_QUEST
             if (StartLoading(false)) return;
 #endif
@@ -396,9 +420,7 @@ namespace WashingVR.Gameplay
                 else if (hand.Fingertip && (!playback.Active || hud.Paused))
                 {
                     var p = ToBoard(hand.Position);
-                    bool touching = menuTouches[i].Touching;
-                    menuTouches[i].Sample(p.x, p.y, p.z, time, CabinetSize.DotRadius, 1, out _, finger: true);
-                    pressedGlass[i] = !touching && menuTouches[i].Touching;
+                    pressedGlass[i] = menuTouches[i].Sample(p.z, time);
                 }
             }
         }
@@ -412,7 +434,7 @@ namespace WashingVR.Gameplay
             for (int i = playback.FirstPending; i < chart.Length && chart[i].Seconds <= now + runApproach; ++i)
             {
                 if (chart[i].Kind == NoteKind.Slide && session.Started(i) && session.GetJudgment(i) == Judgment.Pending)
-                    view.SlideArrows(chart[i], CabinetSize.DotRadius, clock - session.StartTime(i), session.IsPaired(i));
+                    view.SlideArrows(chart[i], CabinetSize.DotRadius, clock - session.StartTime(i), session.IsPaired(i), session.SlideProgress(i));
             }
             for (int i = playback.FirstPending; i < chart.Length; ++i)
             {
@@ -463,15 +485,59 @@ namespace WashingVR.Gameplay
             return false;
         }
 #endif
+        SongEntry browsing;
+        double excerptAt;
+        bool excerptPlaying;
+
+        void StopBrowseAudio()
+        {
+#if WASHING_QUEST
+            CancelFilePreview();
+#endif
+            if (excerptPlaying) song.Stop();
+            excerptPlaying = false;
+            browsing = null;
+        }
+
+        void BrowseAudio()
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (browsing?.SongId != hud.Track.SongId)
+            {
+                StopBrowseAudio();
+                browsing = hud.Track;
+                excerptAt = now + .28; // Let the carousel settle before opening a file.
+            }
+            if (now < excerptAt) return;
+#if WASHING_QUEST
+            if (browsing.Local)
+            {
+                if (StartFilePreview(browsing)) excerptAt = double.PositiveInfinity;
+                return;
+            }
+#endif
+            excerptAt = double.PositiveInfinity;
+            if (!LoadTrack(browsing)) return;
+            double start = System.Math.Min(30, song.Duration * .3);
+            excerptPlaying = song.Preview(start, 1, true);
+            if (excerptPlaying) excerptAt = now + System.Math.Min(12, song.Duration - start);
+        }
+
         // Limit restarts while dragging so each preview gets audible playback.
         // Always play the last requested position once the drag settles.
         void UpdatePreview()
         {
+            bool browse = hud.Browsing;
+#if WASHING_QUEST
+            browse &= wasFocused;
+#endif
+            if (!browse && browsing != null) StopBrowseAudio();
             if (!hud.ChoosingPractice)
             {
                 if (previewing && !playback.Active) song.Stop();
                 previewPending = previewing = false;
                 scrubber = -1;
+                if (browse) BrowseAudio();
                 return;
             }
             if (!previewPending || Time.realtimeSinceStartupAsDouble < nextPreview) return;
@@ -555,14 +621,18 @@ namespace WashingVR.Gameplay
                 if (hud.ChoosingPractice && pressed &&
                     hud.Seek(p.x * scale, p.y * scale, false))
                 {
+                    menuTouches[hand].Consume();
                     scrubber = hand;
                     return true;
                 }
-                int hit = hud.Hit(p.x * scale, p.y * scale);
+                int hit = hud.Hit(p.x * scale, p.y * scale, hands[hand].Fingertip ? 20 : 0);
                 if (hit < 0) continue;
                 hover = hit;
                 if (pressed)
                 {
+                    // Don't carry a simultaneous tap into the next menu.
+                    for (int i = 0; i < hands.Length; ++i)
+                        if (pressedGlass[i]) menuTouches[i].Consume();
                     hud.Select(hit);
                     hands[hand].Pulse(.18f, .014f);
                     return true;
@@ -628,14 +698,24 @@ namespace WashingVR.Gameplay
             }
             else if (playback.Active || !MenuInput())
             {
-                if (controls.Center) Center();
-                else if (controls.Start) Begin();
-                else if (!playback.Active) Adjust();
+                // Squeezing a grip while playing must never discard the run.
+#if !WASHING_QUEST
+                if (controls.KeyboardCenter) Center();
+                else if (controls.KeyboardStart) Begin();
+                else
+#endif
+                if (!playback.Active)
+                {
+                    if (controls.Center) Center();
+                    else if (hud.Browsing && controls.Start) Begin();
+                    else Adjust();
+                }
 
                 if (!playback.Active && controls.NextMode) NextMode();
                 if (controls.ToggleLights) ToggleLights();
             }
 
+            hud.SaveSelection(false);
             UpdatePreview();
 
             // Resolve input before building the mesh so flashes and HUD share this frame.
@@ -690,6 +770,8 @@ namespace WashingVR.Gameplay
         void OnApplicationPause(bool paused)
         {
             if (!paused || view == null) return;
+            StopBrowseAudio();
+            hud.SaveSelection(true);
             if (playback.Active)
             {
                 if (!hud.Paused) Pause();
@@ -701,7 +783,7 @@ namespace WashingVR.Gameplay
 
         void OnDisable()
         {
-            if (view != null) Center();
+            if (view != null) { StopBrowseAudio(); hud.SaveSelection(true); Center(); }
         }
 
         void OnDestroy()

@@ -193,6 +193,9 @@ struct Controls
                         pose.fingers[f]={at(.035f,y,z+.022f),at(.019f,y,z-.009f),
                                          at(-.005f,y,z-.031f+.024f*bend),at(-.022f,y,z-.042f+.054f*bend)};
                     }
+                    // Keep the glove on the grip, but strike with the front of the controller.
+                    Point tip=rotate(rotation(location.pose.orientation),{0.f,.018f,-.075f});
+                    p={p.x+tip.x,p.y+tip.y,p.z+tip.z};
                 }
             }
             else if (tracker[h])

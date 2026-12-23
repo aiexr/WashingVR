@@ -18,6 +18,7 @@ sealed class LibraryTrack(string title, string chart, string audio, int slot, st
     public override string DifficultyLabel => Slot == 0 ? difficulty :
         difficulty.Length > 0 ? "Lv. " + difficulty : "Chart " + Slot;
     public readonly string Chart = chart;
+    public string AudioPath => audio;
     public readonly int Slot = slot;
 
     public LocalSong Load(CancellationToken stop)

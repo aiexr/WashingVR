@@ -59,22 +59,6 @@ namespace WashingVR.Tests
         }
 
         [Test]
-        public void HidingEitherReadoutSurvivesChartsThatNeedTheCenter()
-        {
-            var display = new PlayDisplay();
-            foreach (ReadoutPosition score in Enum.GetValues(typeof(ReadoutPosition)))
-            foreach (ReadoutPosition combo in Enum.GetValues(typeof(ReadoutPosition)))
-            {
-                display.score = score;
-                display.combo = combo;
-                var clear = display.Layout(true);
-                Assert.AreEqual(score == ReadoutPosition.Off ? score : ReadoutPosition.Top, clear.score);
-                Assert.AreEqual(combo == ReadoutPosition.Off ? combo : ReadoutPosition.Top, clear.combo);
-                Assert.AreEqual((score, combo), display.Layout(false));
-            }
-        }
-
-        [Test]
         public void PauseKeepsPracticeTimingScoreAndQueuedHitsButIgnoresMenuInput()
         {
             var run = new PulsePlayback(new[] { new TapNote(0, 4), new TapNote(1, 5), new TapNote(2, 5) }, 8, false);
@@ -195,12 +179,61 @@ namespace WashingVR.Tests
                 if (result == Judgment.Miss) misses.Add(n.Point(t));
             };
             session.Hit(2, 1, 0);
-            if (follow) session.Follow(0, Vector2.Zero, false, 1.6);
+            if (follow)
+            {
+                session.Follow(0, note.Point(.16f), true, 1.55);
+                session.Follow(0, note.Point(1f / 3), true, 1.6);
+            }
+            float progress = session.SlideProgress(0);
+            Assert.AreEqual(follow, progress > 0);
             session.Advance(1.6);
             session.Advance(3);
             Assert.AreEqual(2, misses.Count);
-            Assert.AreEqual(note.Point(.25f), misses[0]);
+            Assert.AreEqual(note.Point(progress), misses[0]);
             Assert.AreEqual(other.Point(0), misses[1]);
+        }
+
+        [Test]
+        public void FastSwipeCanLeadTheStarAndResumeAfterALift()
+        {
+            var note = new TapNote(1, 1, NoteKind.Slide, .65, 5, .4);
+            var session = new TapSession(new[] { note }, .045, .11);
+            session.Hit(1, 1, 0);
+            session.Follow(0, note.Point(.25f), true, 1.10);
+            Assert.AreEqual(0, session.SlideProgress(0), "Too early in the wait");
+            for (int i = 0; i <= 12; ++i)
+                session.Follow(0, note.Point(i / 12f) + new Vector2(.04f, .05f), i != 6, 1.35 + .025 * i);
+            Assert.AreEqual(1, session.SlideProgress(0));
+            Assert.AreEqual(Judgment.Pending, session.GetJudgment(0));
+            session.Advance(2.05);
+            Assert.AreEqual(Judgment.Perfect, session.GetJudgment(0));
+        }
+
+        [Test]
+        public void SlideCanRecoverOneMissingRegionButStillNeedsTheEnd()
+        {
+            var note = new TapNote(1, 1, NoteKind.Slide, .6, 5, .4);
+            var session = new TapSession(new[] { note }, .045, .11);
+            session.Hit(1, 1, 0);
+            for (int i = 1; i <= 5; ++i)
+                session.Follow(0, note.Point(i / 6f), i != 3, 1.4 + i * .1);
+            Assert.AreEqual(5f / 6, session.SlideProgress(0));
+            session.Advance(2);
+            Assert.IsFalse(session.Complete);
+            session.Follow(0, note.Point(1), true, 2.08);
+            Assert.AreEqual(1, session.PerfectCount);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void EitherEndAloneCannotClearASlide(float t)
+        {
+            var note = new TapNote(1, 1, NoteKind.Slide, .65, 5, .4);
+            var session = new TapSession(new[] { note }, .045, .11);
+            session.Hit(1, 1, 0);
+            for (int i = 0; i <= 40; ++i)
+                session.Follow(0, note.Point(t), true, 1.4 + i * .025);
+            Assert.AreEqual(Judgment.Miss, session.GetJudgment(0));
         }
 
         [TestCase("Drift", 100)]

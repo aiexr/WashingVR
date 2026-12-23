@@ -131,7 +131,7 @@ namespace WashingVR.UI
                 detail.text = "";
                 return;
             }
-            var layout = displayOptions.Layout(session.UsesCenter);
+            var layout = displayOptions;
             string points = layout.score == Off ? "" : Number(score);
             string combo = layout.combo == Off ? "" : session.Combo + " combo";
             if (layout.score == Top)

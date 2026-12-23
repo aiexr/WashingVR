@@ -134,6 +134,15 @@ namespace WashingVR.Gameplay
                 if (!Contact(hand, x, y, radius, songSeconds) && projected >= 0) Queue(projected, songSeconds, hand);
                 return;
             }
+            // Reacquire a held finger after brief occlusion without creating a new strike.
+            if (fingertips[hand] && Session.Tracing(hand) && !crossing[hand].Touching &&
+                z >= -.028f && z <= .18f)
+            {
+                crossing[hand].ResumeContact(x, y, z, eventTime, radius, sensitivity, true);
+                positions[hand] = new Vector2(x / radius, y / radius);
+                contacts[hand] = Session.ScreenZone(positions[hand], songSeconds);
+                return;
+            }
             int zone = crossing[hand].Sample(x, y, z, eventTime, radius, sensitivity, out double crossed,
                 Session.InCountIn(songSeconds), fingertips[hand]);
             if (!Down(hand)) contacts[hand] = -1;
@@ -206,7 +215,7 @@ namespace WashingVR.Gameplay
             while (consumed < pending.Count && pending[consumed].time <= calibrated - .014)
             {
                 var hit = pending[consumed++];
-                Session.Hit(hit.zone, hit.time, hit.hand, hit.controller);
+                Session.Hit(hit.zone, hit.time, hit.hand, hit.controller, (uint)hit.hand < 2 && hit.controller < 0);
             }
             pending.RemoveRange(0, consumed);
             for (int hand = 0; hand < positions.Length; ++hand)

@@ -49,6 +49,42 @@ namespace WashingVR.Tests
             }
         }
 
+        [TestCase(true, Judgment.Perfect)]
+        [TestCase(false, Judgment.Miss)]
+        public void FingerHoldAllowsFollowThroughAndBriefOcclusion(bool returnHand, Judgment expected)
+        {
+            var game = new TapSession(new[] { new TapNote(0, 1, NoteKind.Hold, .5) }, .045, .11);
+            input.Reset(game, TapMode.Trigger);
+            for (int frame = -1; frame <= 26; ++frame)
+            {
+                double t = 1 + frame * .02;
+                if (frame >= 7 && (frame < 11 || !returnHand)) input.LostTracking(0);
+                else
+                {
+                    input.SetFingertip(0, true);
+                    input.Motion(0, .05f, .12f, frame < 0 ? -.05f : frame == 0 ? -.01f : .13f, 10 + t, t, .23f, 1);
+                }
+                input.Advance(t);
+            }
+            Assert.AreEqual(expected, game.GetJudgment(0));
+        }
+
+        [TestCase(true, -.024f)]
+        [TestCase(false, -.010f)]
+        public void BezelStrikeStopsAtTheRaisedFace(bool finger, float depth)
+        {
+            var note = new TapNote(0, 1);
+            var point = note.Point(0) * CabinetSize.ButtonRadius;
+            var game = new TapSession(new[] { note }, .045, .11);
+            input.Reset(game);
+            input.SetFingertip(0, finger);
+            input.Motion(0, point.X, point.Y, -.06f, 10.98, .98, CabinetSize.DotRadius, 1);
+            input.Motion(0, point.X, point.Y, depth, 11, 1, CabinetSize.DotRadius, 1);
+            input.Advance(1.03);
+            Assert.AreEqual(1, input.ButtonsDown);
+            Assert.AreEqual(1, game.PerfectCount);
+        }
+
         [Test]
         public void BezelHoldsAndGapsRespectTheButtonShape()
         {

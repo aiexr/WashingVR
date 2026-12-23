@@ -38,9 +38,9 @@ Choose **Settings → Height** or **Pause → Height**. Tap **Raise** or **Lower
 
 Use a controller trigger or mouse click to choose a record or press a button. On a keyboard, **Tab** changes focus, **Enter** selects, and **Esc** goes back. **F1** opens the tutorial and **F2** opens Controls. Select an action and press its new key or controller button. Choosing a button that's already in use swaps the two actions. Changes persist per device. The physical trigger still selects menu buttons.
 
-Open **Settings → Controls → Note speed** to preview and set the global speed. **Faster** shortens the approach by 0.05 seconds and **Slower** adds 0.05 seconds. The range is 0.45–2.40 seconds. **Default** restores 1.25 seconds. In song select, the right stick also adjusts approach time. Push up for faster notes or down for slower ones. Playback speed and scoring windows stay the same.
+Open **Settings → Controls → Note speed** to preview and set the global speed. **Faster** shortens the approach by 0.05 seconds and **Slower** adds 0.05 seconds. The range is 0.45–2.40 seconds. **Default** restores 0.75 seconds. Updating keeps your saved speed. In song select, the right stick also adjusts approach time. Push up for faster notes or down for slower ones. Playback speed and scoring windows stay the same.
 
-Open [Display](display.png) from **Settings** or **Pause** to place score and combo independently at the center or top, or turn either off. Charts that use the center for touches or sliders move visible counters to the top. Turn off **Judgments** to hide timing text. These settings leave scoring and results unchanged.
+Open [Display](display.png) from **Settings** or **Pause** to place score and combo independently at the center or top, or turn either off. Center stays selected even on charts with touches and slides. Turn off **Judgments** to hide timing text. These settings leave scoring and results unchanged.
 
 On Quest, [Refresh rate](quest-refresh.png) lists the options your headset reports. Choose **Auto** for the headset default or tap a rate to save it across songs and restarts. **Active** shows the current display rate in Hz. The headset can lower it during play, and the game may render fewer frames per second.
 
@@ -53,7 +53,7 @@ Each white dot lines up with a bezel button. Tap either when the note reaches th
 | Color | How to play |
 | --- | --- |
 | Red | Tap when the circle reaches its dot. For a [hold](holds.gif), keep pressing the dot or button until the tail arrives. |
-| Blue | Touch where the four triangles close. If a timer appears, stay there until it empties. For a slide, tap the star, wait one beat and follow it along the arrows. |
+| Blue | Touch where the four triangles close. If a timer appears, stay there until it empties. For a slide, tap the star, wait one beat and swipe along the arrows to the end. You can move ahead of the star. |
 | Yellow | Start both notes together, even if they’re different types. |
 | Orange | Tap the orange ring for a break. It’s worth five regular notes and counts once toward combo. A yellow rim marks a paired break. |
 
@@ -63,7 +63,7 @@ Choose **Details** after a song to see timing by note type. Critical and Perfect
 
 ## Pause and note speed
 
-Press **Menu** on the left Quest controller or **Esc** during play or practice. The song and score freeze while two preview notes keep moving. Use **Slower** or **Faster**, move the left stick sideways, or press the left and right arrow keys.
+In song select, the right grip starts a song and the left grip recenters the board. Both shortcuts are disabled during play. Press **Menu** on the left Quest controller or **Esc** during play or practice. The song and score freeze while two preview notes keep moving. Use **Slower** or **Faster**, move the left stick sideways, or press the left and right arrow keys.
 
 - **Save for song** remembers the speed for this chart, including practice runs.
 - **Save as default** applies it to this song and every song without a custom speed.
@@ -104,7 +104,7 @@ Songs/
 
 WashingVR scans at launch. If the game is open, choose **Settings → Library → Rescan**. Open [All songs](folders.png) to filter by folder. The count includes songs in subfolders. Tap the heart to add or remove the whole song from **Favorites**. Favorites are saved on the device. Moving or renaming a song folder can break the link to its favorite.
 
-Each AstroDX level folder gets [one record](quest-song-select.png). Tap a difficulty under the title or click the left stick for the previous chart and the right stick for the next. Hold the right stick sideways to change songs. WashingVR remembers the last difficulty you chose for each song until you quit. Japanese titles use Noto Sans JP.
+Each AstroDX level folder gets [one record](quest-song-select.png). Tap a difficulty under the title or click the left stick for the previous chart and the right stick for the next. Hold the right stick sideways to change songs. Stop on a record to hear a looping preview. Switching difficulty keeps it playing. The game reopens on the last song, difficulty and folder you selected. Japanese titles use Noto Sans JP.
 
 **osu!** — Copy `.osz` sets into `Converts`, then choose **Settings → Library → Convert OSZ**. The game checks the maps, stores supported charts and their audio under `Converted`, and refreshes song select. Difficulties that use the same track share one audio file. Repeating the conversion skips identical archives. You can keep the originals in `Converts` or move them elsewhere.
 

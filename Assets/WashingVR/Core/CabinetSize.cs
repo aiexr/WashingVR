@@ -11,6 +11,7 @@ namespace WashingVR.Core
         public const float ButtonRadius = .305f;
         public const float ButtonWidth = .124f;
         public const float ButtonHeight = .062f;
+        public const float ButtonFace = .040f; // Height above the glass in mesh units.
         public const float RimRadius = .35f;
 
         // All eight caps face the center. Positions passed to the hit test are in dot radii.

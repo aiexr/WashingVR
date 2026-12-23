@@ -47,7 +47,7 @@ public sealed partial class OrbitView
         view.SlideArrows(slide,1,.2,false);
         if (view.vertices.Count <= first) throw new Exception("Missing arrows during wait");
         view.Begin(1,true);
-        view.SlideArrows(slide,1,1.5,false);
+        view.SlideArrows(slide,1,1.5,false,1);
         if (view.vertices.Count != first) throw new Exception("Finished route still visible");
         Console.WriteLine("Hold travel, break rings and slide reveal passed.");
     }

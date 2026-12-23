@@ -11,6 +11,7 @@ namespace WashingVR.Storage
     [Serializable]
     public sealed class PlaySettings
     {
+        public const float DefaultApproach = .75f;
         public const float MinHeight = -.55f, MaxHeight = .2f, DefaultHeight = -.032f;
 
 #if !WASHING_QUEST
@@ -28,7 +29,7 @@ namespace WashingVR.Storage
 #if !WASHING_QUEST
         [Range(.45f, 2.4f)]
 #endif
-        public float approachSeconds = 1.25f;
+        public float approachSeconds = DefaultApproach;
 #if !WASHING_QUEST
         [Range(.6f, 1.6f)]
 #endif

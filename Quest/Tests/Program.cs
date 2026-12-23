@@ -76,6 +76,7 @@ try
     game.Close();
     PulseDirector.CheckHeight(root.FullName);
     PulseDirector.CheckRefreshRate(root.FullName);
+    PulseDirector.CheckInteractions();
     PulseDirector.CheckLibrary(root.FullName);
     WashingVR.Rendering.OrbitView.CheckImpactColors();
     WashingVR.Rendering.OrbitView.CheckNotes();
@@ -89,6 +90,15 @@ namespace WashingVR.Quest
     {
         public static string Import;
         public static int Pulses;
+        public static volatile bool Excerpt;
+        public static int Samples;
+        public static void PlayExcerpt(string path, System.Threading.CancellationToken stop)
+        {
+            ++Samples;
+            Excerpt = true;
+            stop.WaitHandle.WaitOne();
+            Excerpt = false;
+        }
         public static double Seconds;
         public static bool Playing;
         public static float[] Rates = [];

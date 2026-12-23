@@ -244,7 +244,7 @@ namespace WashingVR.Rendering
             // Negative keys identify moving vertices without adding a draw call per button.
             float key = -2 - lane;
             Enamel(0, y, -.034f, w, h, h / 2, .032f, Teal, key);
-            Enamel(0, y, -.040f, w - .032f, h - .032f, h / 2 - .016f, .017f, 0x72e2d8, key);
+            Enamel(0, y, -CabinetSize.ButtonFace, w - .032f, h - .032f, h / 2 - .016f, .017f, 0x72e2d8, key);
             for (int rib = -1; rib <= 1; rib++)
                 Panel(rib * .044f, y, -.043f, .016f, rib == 0 ? .088f : .060f,
                     Teal, .008f, phase: key);

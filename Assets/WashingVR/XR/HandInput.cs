@@ -52,7 +52,7 @@ namespace WashingVR.XR
             if (ControllerTracked)
             {
                 if (wasFinger)
-                    Position = (right ? XRController.rightHand : XRController.leftHand).devicePosition.ReadValue();
+                    Position = Tip(right ? XRController.rightHand : XRController.leftHand);
                 return;
             }
             if (pulsing) StopPulse();
@@ -88,17 +88,24 @@ namespace WashingVR.XR
             trigger.Enable();
         }
 
+        static Vector3 Tip(XRController device)
+        {
+            Vector3 p = device.devicePosition.ReadValue();
+            return (device.trackingState.ReadValue() & 2) != 0
+                ? p + device.deviceRotation.ReadValue() * new Vector3(0, .018f, .075f) : p;
+        }
+
         void OnTrigger(InputAction.CallbackContext context)
         {
             if (Fingertip || !ControllerTracked) return;
-            Position = ((XRController)context.control.device).devicePosition.ReadValue();
+            Position = Tip((XRController)context.control.device);
             TriggerChanged?.Invoke(context.performed, Position, context.time);
         }
 
         void OnMotion(InputAction.CallbackContext context)
         {
             if (Fingertip || !ControllerTracked) return;
-            Position = context.ReadValue<Vector3>();
+            Position = Tip((XRController)context.control.device);
             Moved?.Invoke(Position, context.time);
         }
 

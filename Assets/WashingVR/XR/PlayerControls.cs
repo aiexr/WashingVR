@@ -15,6 +15,8 @@ namespace WashingVR.XR
         public ControlLayout Layout { get; } = new ControlLayout();
         const string Preferences = "WashingVR.bindings.v1.";
         public bool Start => start.WasPressedThisFrame();
+        public bool KeyboardStart => Start && start.activeControl?.device is Keyboard;
+        public bool KeyboardCenter => Center && center.activeControl?.device is Keyboard;
         public bool Pause => pause.WasPressedThisFrame();
         public bool Center => center.WasPressedThisFrame();
         public bool NextMode => mode.WasPressedThisFrame();

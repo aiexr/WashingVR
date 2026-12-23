@@ -140,6 +140,7 @@ public sealed partial class PulseDirector
         wasFocused = focused;
         if (focused && hud.EditingDisplay) hud.UpdateActiveRate();
         if (focused) UpdateLibrary();
+        if (!focused) hud.SaveSelection(true);
         if (!focused || song.Failed)
         {
             if (playback.Active && !hud.Paused) Pause();
@@ -154,7 +155,9 @@ public sealed partial class PulseDirector
 
     internal void Close()
     {
+        StopBrowseAudio();
         shutdown.Cancel();
+        hud.SaveSelection(true);
         song?.Dispose();
         settings.Save();
     }

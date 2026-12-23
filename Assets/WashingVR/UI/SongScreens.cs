@@ -30,6 +30,7 @@ namespace WashingVR.UI
             if (songs.Length < 2) return;
             bool hadChoices = songs[carousel.Selected].Charts.Length > 1;
             carousel.Browse(step, Time.unscaledTime);
+            RememberSelection();
             if (error != null) displayed = -1;
             error = null;
             focus = -1;

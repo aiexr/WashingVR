@@ -10,6 +10,30 @@ namespace WashingVR.Quest;
 
 static partial class Platform
 {
+    // Stream an excerpt on a worker, without decoding the entire song or
+    // allocating the gameplay PCM buffer for every jacket the player visits.
+    public static void PlayExcerpt(string path, CancellationToken stop)
+    {
+        using var file = new Java.IO.FileInputStream(path);
+        using var player = new MediaPlayer();
+        try
+        {
+            player.SetDataSource(file.FD);
+            player.Prepare();
+            int start = Math.Min(30000, (int)(player.Duration * .3));
+            int length = Math.Min(12000, player.Duration - start);
+            if (length <= 0) return;
+            player.SetVolume(.65f,.65f);
+            while (!stop.IsCancellationRequested)
+            {
+                player.SeekTo(start);
+                player.Start();
+                if (stop.WaitHandle.WaitOne(length)) break;
+            }
+        }
+        finally { player.Release(); }
+    }
+
     // Decode only the selected song. Never pass a chart string or URL to Android.
     public static LocalSong Decode(string body, string path, CancellationToken stop)
     {

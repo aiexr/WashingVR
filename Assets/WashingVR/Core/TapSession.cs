@@ -32,13 +32,16 @@ namespace WashingVR.Core
         public int NoteCount => notes.Length;
         readonly TimingRow[] rows = new TimingRow[6];
         public TimingRow Row(NoteKind kind) => rows[(int)kind];
-        public bool UsesCenter { get; }
         bool HasScreenNotes { get; }
         // Left hand, right hand and desktop pointer each own at most one trace.
         sealed class Trace
         {
             public int Index = -1, Controller = -1;
-            public long Hit, LastContact;
+            public long Hit, LastContact, PreviousTime;
+            public int Cleared, Steps;
+            public Vector2 Previous;
+            public bool Finger;
+            public long Grace => Finger ? 140000 : 80000;
         }
         readonly Trace[] traces = { new Trace(), new Trace(), new Trace() };
         readonly long[] starts;
@@ -71,7 +74,6 @@ namespace WashingVR.Core
             {
                 totalWeight += Weight(note.Kind);
                 HasScreenNotes |= note.Screen;
-                UsesCenter |= note.Screen || note.Kind == NoteKind.Slide;
             }
             for (int i = 0; i < rows.Length; i++) rows[i] = new TimingRow(Weight((NoteKind)i), totalWeight);
             // Group heads once so hitting one note never recolors its partner.
@@ -100,7 +102,8 @@ namespace WashingVR.Core
             for (int i = first; i < notes.Length && notes[i].Seconds <= seconds + .25; ++i)
             {
                 var note = notes[i];
-                if (!note.Screen || note.Seconds < seconds - .25) continue;
+                if (!note.Screen || results[i] != Judgment.Pending || Started(i) ||
+                    Math.Abs(Micros(note.Seconds) - Micros(seconds)) > good) continue;
                 float d = Vector2.DistanceSquared(position, note.Point(0));
                 if (d < nearest) { zone = note.Zone; nearest = d; }
             }
@@ -108,7 +111,7 @@ namespace WashingVR.Core
         }
 
         // An input can claim only one note. Equal distances favor the older note.
-        public int Hit(int zone, double songSeconds, int hand = -1, int controller = -1)
+        public int Hit(int zone, double songSeconds, int hand = -1, int controller = -1, bool finger = false)
         {
             if ((uint)zone >= 48) return -1;
             long now = Micros(songSeconds);
@@ -132,6 +135,15 @@ namespace WashingVR.Core
                 trace.Index = best;
                 trace.Controller = controller;
                 trace.Hit = now;
+                trace.Finger = finger;
+                trace.Cleared = trace.Steps = 0;
+                if (notes[best].Kind == NoteKind.Slide)
+                {
+                    var slide = notes[best];
+                    trace.Steps = Math.Max(2, (int)Math.Ceiling(slide.Length / .34f)) * slide.Spans;
+                    trace.Previous = slide.Point(0);
+                    trace.PreviousTime = long.MinValue / 2;
+                }
                 trace.LastContact = now + Micros(notes[best].Delay);
                 starts[best] = now;
                 Feedback?.Invoke(notes[best], 0, Judgment.Pending, controller, paired[best]);
@@ -177,8 +189,60 @@ namespace WashingVR.Core
             Feedback?.Invoke(notes[i], progress, LastJudgment, -1, paired[i]);
         }
 
-        // Brief gaps tolerate tracking jitter. Missing the path or releasing
-        // early costs the note, even if the head was hit perfectly.
+        const long SlideLate = 200000;
+
+        // The star is a timing guide. Sweep ordered regions of the route, including
+        // every turnaround. A lift or brief tracking gap preserves cleared regions.
+        void FollowSlide(Trace trace, TapNote note, Vector2 point, bool down, long now)
+        {
+            long start = trace.Hit + Micros(note.Delay);
+            long end = start + Micros(note.Duration);
+            if (now < start - Math.Min(150000, Micros(note.Delay) / 2)) return;
+            if (down && now <= end + SlideLate && trace.Cleared < trace.Steps)
+            {
+                Vector2 delta = point - trace.Previous;
+                float length2 = delta.LengthSquared();
+                // Only interpolate contiguous samples. A jump straight to the
+                // destination must not clear an untouched path.
+                bool sweep = now >= trace.PreviousTime && now - trace.PreviousTime <= 80000 &&
+                    length2 > 0 && length2 <= 1;
+                int perPass = trace.Steps / note.Spans;
+                float radius = Math.Min(.31f, note.Length * .38f);
+                float along = 0;
+                // Tolerate one missed region between samples. Never skip the
+                // turnaround or jump straight to the end of a short slide.
+                for (int step = trace.Cleared + 1; step <= trace.Steps; ++step)
+                {
+                    var target = note.Point((float)step / trace.Steps);
+                    if (sweep) along = Math.Clamp(Vector2.Dot(target - trace.Previous, delta) / length2, along, 1);
+                    var nearest = sweep ? trace.Previous + delta * along : point;
+                    if (Vector2.DistanceSquared(nearest, target) > radius * radius)
+                    {
+                        if (step != trace.Cleared + 1 || step % perPass == 0 ||
+                            (step + 1) % perPass == 0 || perPass < 4) break;
+                        continue;
+                    }
+                    trace.Cleared = step;
+                    if (step % perPass == 0) break;
+                }
+                trace.Previous = point;
+            }
+            trace.PreviousTime = down ? now : long.MinValue / 2;
+            if (now >= end && trace.Cleared == trace.Steps)
+                Award(trace.Index, trace.Hit, trace.Controller);
+            else if (now > end + SlideLate)
+                Miss(trace.Index, (float)trace.Cleared / trace.Steps);
+            else return;
+            trace.Index = -1;
+        }
+
+        public float SlideProgress(int index)
+        {
+            foreach (var trace in traces)
+                if (trace.Index == index && trace.Steps > 0) return (float)trace.Cleared / trace.Steps;
+            return 0;
+        }
+
         public void Follow(int hand, Vector2 position, bool down, double seconds, int glassLane = -1)
         {
             var trace = traces[hand];
@@ -186,11 +250,16 @@ namespace WashingVR.Core
             if (i < 0) return;
             var note = notes[i];
             long now = Micros(seconds);
-            long start = trace.Hit + Micros(note.Delay);
+            if (note.Kind == NoteKind.Slide)
+            {
+                FollowSlide(trace, note, position, down, now);
+                return;
+            }
+            long start = trace.Hit;
             if (now < start) return;
-            long end = note.Kind == NoteKind.Slide ? start + Micros(note.Duration) : Micros(note.End);
+            long end = Micros(note.End);
             float t = Math.Min(1, (float)(now - start) / Micros(note.Duration));
-            if (now - trace.LastContact > 80000)
+            if (now - trace.LastContact > trace.Grace)
                 Miss(i, t);
             else if (down && (Vector2.DistanceSquared(position, note.Point(t)) <= .22f * .22f ||
                 (note.Kind == NoteKind.Hold && (glassLane == note.Zone || CabinetSize.ButtonZone(position) == note.Zone))))
@@ -199,7 +268,7 @@ namespace WashingVR.Core
                 if (now < end) return;
                 Award(i, trace.Hit, trace.Controller);
             }
-            else if (now >= end && trace.LastContact >= end - Math.Min(35000, Micros(note.Duration) / 4))
+            else if (now >= end && trace.LastContact >= end - Math.Min(trace.Finger ? 95000 : 35000, Micros(note.Duration) / 4))
                 Award(i, trace.Hit, trace.Controller);
             else return;
             trace.Index = -1;
@@ -213,8 +282,16 @@ namespace WashingVR.Core
             watermark = now;
             foreach (var trace in traces)
             {
-                if (trace.Index < 0 || now - trace.LastContact <= 80000) continue;
+                if (trace.Index < 0) continue;
                 var note = notes[trace.Index];
+                if (trace.Steps > 0)
+                {
+                    long end = trace.LastContact + Micros(note.Duration);
+                    if (now > end + SlideLate || (now >= end && trace.Cleared == trace.Steps))
+                        FollowSlide(trace, note, default, false, now);
+                    continue;
+                }
+                if (now - trace.LastContact <= trace.Grace) continue;
                 long elapsed = now - trace.Hit - Micros(note.Delay);
                 Miss(trace.Index, Math.Clamp((float)elapsed / Micros(note.Duration), 0, 1));
                 trace.Index = -1;

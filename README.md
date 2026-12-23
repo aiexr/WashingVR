@@ -42,6 +42,8 @@ Choose a record with the mouse or **Page Up / Page Down**. Press **Space** to pl
 
 ## Song select
 
+Pause on a record to hear a preview. WashingVR remembers your last song, difficulty and folder when you quit.
+
 Open [All songs](Docs/folders.png) to browse by folder or jump to **Favorites**. Tap the heart to save a song with all its difficulties.
 
 Choose a [difficulty below the title](Docs/quest-song-select.png). On Quest, move the right stick sideways to browse songs and click the left or right stick to switch difficulties. On a keyboard, use `[` and `]` to switch difficulties.
@@ -50,7 +52,7 @@ Choose **Settings → Height** or **Pause → Height** to raise or lower the cab
 
 ## Note speed and practice
 
-Set the global note speed in [Settings → Controls → Note speed](Docs/note-speed.png). Notes take 1.25 seconds to reach the dots by default. A shorter time makes them move faster without changing the music.
+Set the global note speed in [Settings → Controls → Note speed](Docs/note-speed.png). Notes take 0.75 seconds to reach the dots by default. A shorter time makes them move faster without changing the music.
 
 During a song, press **Menu** on the left controller or **Esc** to [pause](Docs/pause.png). Move the left stick sideways or use the arrow keys to preview a speed. Choose **Save for song** or **Save as default**. Other songs keep their custom speeds.
 
@@ -62,7 +64,7 @@ Choose a song, then open **Settings → [Practice](Docs/practice.png)**. Drag th
 
 **Quest hand tracking is experimental.** Set the controllers down and tap a record with either index finger. Tap the glass in line with a dot or hit its bezel button. Lift between taps and keep contact through holds and slides. Bare hands always use direct touch. Turn on **Settings → Display → Hand model** to see [gloves](Docs/quest-gloves.png) with either hands or controllers.
 
-**With controllers**, line up either cursor with a record and squeeze the trigger. Choose **Play** or use the right grip. The left grip recenters the ring. In song select, use the left stick for reach and height and move the right stick up or down for note speed. In **Settings**, **Tutorial** shows your current bindings and **Controls** lets you change them, choose a hit mode and switch between moving and steady lights. Steady lights also pause the washer drums and mascot.
+**With controllers**, line up either cursor with a record and squeeze the trigger. In song select, the right grip starts the song and the left grip recenters the ring. During play, use **Menu → Retry** to restart. Use the left stick in song select for reach and height and move the right stick up or down for note speed. In **Settings**, **Tutorial** shows your current bindings and **Controls** lets you change them, choose a hit mode and switch between moving and steady lights. Steady lights also pause the washer drums and mascot.
 
 | Mode | When the circle reaches the dot |
 | --- | --- |

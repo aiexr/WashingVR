@@ -60,6 +60,27 @@ namespace WashingVR.UI
         bool emptyFavorites;
         internal bool ChoosingFolder => page == Page.Folders;
 
+        const string Selection = "WashingVR.selection.";
+        bool restoring = true, selectionDirty;
+        float saveAt;
+
+        void RememberSelection()
+        {
+            restoring = false;
+            PlayerPrefs.SetString(Selection + "folder", filter);
+            PlayerPrefs.SetString(Selection + "song", Track.SongId);
+            PlayerPrefs.SetString(Selection + "chart", Track.ChartKey);
+            selectionDirty = true;
+            saveAt = Time.unscaledTime + .4f;
+        }
+
+        internal void SaveSelection(bool flush)
+        {
+            if (!selectionDirty || (!flush && Time.unscaledTime < saveAt)) return;
+            PlayerPrefs.Save();
+            selectionDirty = false;
+        }
+
         void SetLibrary(SongEntry[] entries)
         {
             var previous = songs == null ? null : Track;
@@ -91,6 +112,29 @@ namespace WashingVR.UI
             folderPage = Math.Min(folderPage, (folders.Length - 1) / Rows);
             favoriteCount = library.Count(record => record.Favorite);
             if (favoriteCount > 0) emptyFavorites = false;
+            // Quest starts with the bundled songs. Wait for the full scan unless
+            // the player already moved the carousel while it was running.
+#if WASHING_QUEST
+            if (previous != null && restoring)
+#else
+            if (restoring)
+#endif
+            {
+                restoring = false;
+                if (PlayerPrefs.HasKey(Selection + "song"))
+                {
+                    string id = PlayerPrefs.GetString(Selection + "song");
+                    var record = Array.Find(library, r => r.Track.SongId == id);
+                    if (record != null)
+                    {
+                        string chart = PlayerPrefs.GetString(Selection + "chart");
+                        record.Difficulty = Math.Max(0, Array.FindIndex(record.Charts, t => t.ChartKey == chart));
+                        previous = record.Track;
+                        filter = PlayerPrefs.GetString(Selection + "folder") ?? All;
+                        folderPage = Math.Max(0, Array.FindIndex(folders, f => f.name == filter)) / Rows;
+                    }
+                }
+            }
             Filter(filter, previous);
         }
 
@@ -121,6 +165,7 @@ namespace WashingVR.UI
                 return;
             }
             Filter(folder, Track);
+            RememberSelection();
             Show(Page.Lobby);
         }
 
@@ -137,6 +182,7 @@ namespace WashingVR.UI
             {
                 // Advance to the next favorite, or keep this song in All if it was the last one.
                 Filter(Favorites, songs[carousel.Index(1)].Track);
+                RememberSelection();
                 Show(Page.Lobby);
             }
             heartAt = Time.unscaledTime;
@@ -148,6 +194,7 @@ namespace WashingVR.UI
             if (record.Charts.Length < 2) return;
             carousel.Settle();
             record.Difficulty = (record.Difficulty + step + record.Charts.Length) % record.Charts.Length;
+            RememberSelection();
             error = null;
             Show(Page.Lobby);
         }

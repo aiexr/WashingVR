@@ -33,7 +33,7 @@ namespace WashingVR.UI
         string actionName;
 
         public event Action<float> ApproachChanged;
-        float approach = 1.25f;
+        float approach = Storage.PlaySettings.DefaultApproach;
         public event Action Play, ChangeMode, ChangeLights;
         public event Action<ControlDevice> BindingsChanged;
         public bool Browsing => page == Page.Lobby;
@@ -169,7 +169,7 @@ namespace WashingVR.UI
                     Button("Slower", -260, -34, 222, () => SetApproach(approach + .05f));
                     Button("Faster", 260, -34, 222, () => SetApproach(approach - .05f));
                     Label("Time from first sight to the dot", 0, -144, 34, Paper);
-                    Button("Default", -132, -280, 232, () => SetApproach(1.25f));
+                    Button("Default", -132, -280, 232, () => SetApproach(Storage.PlaySettings.DefaultApproach));
                     Button("Done", 132, -280, 232, Back, true);
                     break;
                 case Page.Capture:
@@ -244,7 +244,7 @@ namespace WashingVR.UI
                 Label(name, -166, y, 36, Pearl);
                 Label(binding, 150, y, 34, Aqua);
             }
-            Row(202, "Play / retry", xr ? "Right " + bindings.Label(ControlDevice.Right, ControlLayout.HandShortcut) : Key(ControlLayout.Play));
+            Row(202, xr ? "Play" : "Play / retry", xr ? "Right " + bindings.Label(ControlDevice.Right, ControlLayout.HandShortcut) : Key(ControlLayout.Play));
             Row(130, "Center", xr ? "Left " + bindings.Label(ControlDevice.Left, ControlLayout.HandShortcut) : Key(ControlLayout.Center));
             Row(58, "Mode", xr ? Hands(ControlLayout.HandMode) : Key(ControlLayout.Mode));
             Row(-14, "Lights", xr ? Hands(ControlLayout.HandLights) : Key(ControlLayout.Lights));
@@ -268,7 +268,7 @@ namespace WashingVR.UI
                 else dots = !dots;
                 Show(Page.Controls);
             });
-            string[] actions = xr ? new[] { device == ControlDevice.Left ? "Center" : "Play / retry", "Mode", "Lights", "Tap" }
+            string[] actions = xr ? new[] { device == ControlDevice.Left ? "Center" : "Play", "Mode", "Lights", "Tap" }
                 : new[] { "Play / retry", "Center", "Mode", "Lights" };
             for (int i = 0; i < (dots ? 8 : 4); i++)
             {
@@ -323,15 +323,27 @@ namespace WashingVR.UI
             Show(Page.Controls);
         }
 
-        public int Hit(float x, float y)
+        public int Hit(float x, float y, float padding = 0)
         {
+            int nearest = -1;
+            float best = padding * padding;
             for (int i = 0; i < buttons.Count; i++)
             {
                 var b = buttons[i];
-                if (b.sleeve ? SleeveHit(i, x, y) :
-                    Math.Abs(x - b.x) <= b.width / 2 && Math.Abs(y - b.y) <= b.height / 2) return i;
+                if (b.sleeve)
+                {
+                    if (SleeveHit(i, x, y)) return i;
+                    continue;
+                }
+                float dx = Math.Max(0, Math.Abs(x - b.x) - b.width / 2);
+                float dy = Math.Max(0, Math.Abs(y - b.y) - b.height / 2);
+                if (dx == 0 && dy == 0) return i;
+                float distance = dx * dx + dy * dy;
+                if (distance >= best) continue;
+                nearest = i;
+                best = distance;
             }
-            return -1;
+            return nearest;
         }
 
         public void Hover(int index) => focus = index;
