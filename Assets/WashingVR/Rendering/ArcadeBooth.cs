@@ -311,7 +311,7 @@ namespace WashingVR.Rendering
             for (int s = -1; s <= 1; s += 2)
                 g.Enamel(.153f * s, 1.665f, -.013f, .146f, .125f, .062f, .060f, Ice);
 
-            // A single speaker grille below the judgment, clear of the playfield.
+            // A single speaker grille below the glass, clear of the playfield.
             for (int i = -6; i <= 6; ++i)
             {
                 float h = .19f - .016f * Math.Abs(i);

@@ -146,7 +146,7 @@ namespace WashingVR.UI
         {
             ++glyphs.Frame;
             void Draw(Text text) => text.Draw(vertices,indices,text.font == labels,glyphs);
-            Draw(header); Draw(value); Draw(detail); Draw(judgment);
+            Draw(header); Draw(value); Draw(detail);
             for (int i=0; i<line; ++i) Draw(lines[i]);
         }
     }

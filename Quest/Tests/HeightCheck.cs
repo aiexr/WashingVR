@@ -17,7 +17,7 @@ public sealed partial class PulseDirector
         PlayerPrefs.Open(root);
         saved.Load();
         Require(saved.reach>.59f && saved.reach==game.settings.reach,"Placement must save before closing or playing");
-        Require(game.hud.Hit(-248,-295)<0 && game.hud.Hit(248,-295)<0,"Hidden lobby actions are still clickable");
+        Require(game.hud.Hit(-248,-295)<0 && game.hud.Hit(248,-295)>=0,"Unrated library should show Practice without Level");
         game.Click(0,-428);
         game.CaptureMenu("settings");
         game.Click(-156,32);

@@ -70,6 +70,8 @@ namespace WashingVR.Gameplay
         OrbitHud hud;
         SongClock song;
         int scrubber = -1;
+        int repeatHand = -1, browseStep;
+        float browseAgain;
         bool previewPending, previewing;
         double nextPreview;
         bool centered, adjusted;
@@ -378,7 +380,9 @@ namespace WashingVR.Gameplay
 
         void Feedback(TapNote note, float progress, Judgment result, int hand, bool paired)
         {
-            view.Flash(note.Point(progress), note.Kind, result, paired);
+            var point = note.Point(progress);
+            view.Flash(point, note.Kind, result, paired);
+            if (result != Judgment.Pending) hud.Judge(point, playback.Input.Session);
             if ((uint)hand >= hands.Length || hands[hand].Fingertip) return;
             var pulse = HitPulse.For(note.Kind, result);
             if (pulse.amplitude > 0) hands[hand].Pulse(pulse.amplitude, pulse.duration);
@@ -421,7 +425,7 @@ namespace WashingVR.Gameplay
                 joints[hand][j] = new System.Numerics.Vector4(p.x, p.y, p.z, radius);
                 if (p.x * p.x + p.y * p.y > CabinetSize.RimRadius * CabinetSize.RimRadius) continue;
                 float depth = p.z + radius - ZoneCrossing.FingerPad;
-                bool button = menu && depth >= -.020f && hud.Hit(p.x * scale, p.y * scale, 20) >= 0;
+                bool button = menu && depth >= -.020f && hud.Hit(p.x * scale, p.y * scale, hand: true) >= 0;
                 if (button == onButton ? depth <= front : onButton) continue;
                 onButton = button;
                 front = depth;
@@ -663,6 +667,8 @@ namespace WashingVR.Gameplay
             int hover = -1;
             for (int hand = 0; hand < 2; hand++)
             {
+                bool repeating = repeatHand == hand;
+                if (repeating) repeatHand = -1;
                 if (!hands[hand].Tracked) continue;
                 Vector3 p = Pointer(hand);
                 if (hands[hand].Fingertip && p.z <= -1) continue;
@@ -674,11 +680,25 @@ namespace WashingVR.Gameplay
                     scrubber = hand;
                     return true;
                 }
-                int hit = hud.Hit(p.x * scale, p.y * scale, hands[hand].Fingertip ? 20 : 0);
+                int hit = hud.Hit(p.x * scale, p.y * scale, hands[hand].Fingertip);
                 if (hit < 0) continue;
                 hover = hit;
+                if (repeating && !pressed && hud.ArrowStep(hit) == browseStep &&
+                    (hands[hand].Fingertip ? menuTouches[hand].Touching : MenuHeld(hand)))
+                {
+                    repeatHand = hand;
+                    if (Time.unscaledTime >= browseAgain)
+                    {
+                        hud.Browse(browseStep);
+                        browseAgain = Time.unscaledTime + .12f;
+                        return true;
+                    }
+                }
                 if (pressed)
                 {
+                    browseStep = hud.ArrowStep(hit);
+                    repeatHand = browseStep == 0 ? -1 : hand;
+                    browseAgain = Time.unscaledTime + .4f;
                     // Don't carry a simultaneous tap into the next menu.
                     for (int i = 0; i < hands.Length; ++i)
                         if (pressedGlass[i]) menuTouches[i].Consume();

@@ -25,7 +25,7 @@ namespace WashingVR.UI
             songOverride = hasOverride;
             stickDirection = 0;
             header.text = Name(Track, 14);
-            value.text = detail.text = judgment.text = "";
+            value.text = detail.text = "";
             Show(Page.Paused);
         }
 

@@ -25,6 +25,8 @@ namespace WashingVR.Core
         public event Action<TapNote, float, Judgment, int, bool>? Feedback;
 
         public Judgment LastJudgment { get; private set; }
+        public TimingGrade LastGrade { get; private set; }
+        public int LastTiming { get; private set; } // -1 fast, +1 late, 0 unmarked
         public int Combo { get; private set; }
         public int MaxCombo { get; private set; }
         public int Fast { get; private set; }
@@ -169,12 +171,10 @@ namespace WashingVR.Core
             }
             LastJudgment = results[best];
             earned += Weight(notes[best].Kind) * (LastJudgment == Judgment.Perfect ? 1000000L : 600000L);
-            Row(notes[best].Kind).Record(graded, perfect, good);
-            if (nearest > perfect / 2)
-            {
-                if (now < Micros(notes[best].Seconds)) Fast++;
-                else Late++;
-            }
+            LastGrade = Row(notes[best].Kind).Record(graded, perfect, good);
+            LastTiming = nearest > perfect / 2 ? Math.Sign(now - Micros(notes[best].Seconds)) : 0;
+            if (LastTiming < 0) Fast++;
+            if (LastTiming > 0) Late++;
             ++Combo;
             MaxCombo = Math.Max(Combo, MaxCombo);
             Feedback?.Invoke(notes[best], 1, LastJudgment, controller, paired[best]);
@@ -183,6 +183,8 @@ namespace WashingVR.Core
         void Miss(int i, float progress = 0)
         {
             results[i] = LastJudgment = Judgment.Miss;
+            LastGrade = TimingGrade.Miss;
+            LastTiming = 0;
             ++MissCount;
             Row(notes[i].Kind).Miss++;
             Combo = 0;

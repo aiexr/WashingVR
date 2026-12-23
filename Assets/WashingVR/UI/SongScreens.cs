@@ -23,13 +23,20 @@ namespace WashingVR.UI
         }
 
         int titleLine, infoLine, leftLine, rightLine, countLine;
-        int firstSleeve, displayed;
+        int firstSleeve, firstArrow, displayed;
+
+        internal int ArrowStep(int hit)
+        {
+            if (!Browsing || songs.Length < 2) return 0;
+            return hit == firstArrow ? -1 : hit == firstArrow + 1 ? 1 : 0;
+        }
 
         public void Browse(int step)
         {
             if (songs.Length < 2) return;
             bool hadChoices = songs[carousel.Selected].Charts.Length > 1;
             carousel.Browse(step, Time.unscaledTime);
+            RememberDifficulty();
             RememberSelection();
             if (error != null) displayed = -1;
             error = null;
@@ -45,6 +52,14 @@ namespace WashingVR.UI
             return record.Charts.Length > 1 ? record.TabName(record.Difficulty) : record.Info();
         }
 
+        string SideCaption(int index)
+        {
+            var track = songs[index].Track;
+            if (order == SongOrder.Library || !Rating(track).HasValue) return Name(track, 9);
+            string level = track.DifficultyLabel;
+            return level.StartsWith("Lv.", StringComparison.OrdinalIgnoreCase) ? level : "Lv. " + level;
+        }
+
         void SongSelect()
         {
             countLine = line;
@@ -58,6 +73,12 @@ namespace WashingVR.UI
             Label(info, 0, choices ? -106 : -168, choices ? 30 : 36, error == null ? Aqua : Coral, 640);
             Button("Play", 0, -300, 354, Play, true, 108);
             Button("Settings", 0, -428, 240, () => Show(Page.Settings), height: 78);
+            if (levelGroups.Length > 0)
+            {
+                Button(order == SongOrder.Library ? "Level" : order == SongOrder.LowFirst ? "Low first" : "High first",
+                    -317, -300, 232, () => { levelPage = 0; Show(Page.Levels); });
+            }
+            Button("Practice", 317, -300, 232, () => OpenPractice?.Invoke());
             RecordButtons();
             firstSleeve = buttons.Count;
             for (int i = -1; i <= 1; i++)
@@ -69,12 +90,13 @@ namespace WashingVR.UI
                     side == 0 ? Play : () => Browse(side)));
             }
             if (songs.Length == 1) return;
+            firstArrow = buttons.Count;
             for (int side = -1; side <= 1; side += 2)
             {
                 int step = side;
                 if (side < 0) leftLine = line;
                 else rightLine = line;
-                Label(Name(songs[carousel.Index(side)].Track, 9), side * 334, -8, 30, Pearl);
+                Label(SideCaption(carousel.Index(side)), side * 334, -8, 30, Pearl);
                 Button(side < 0 ? "<" : ">", side * 501, 145, 86, () => Browse(step), height: 80);
             }
         }
@@ -120,8 +142,8 @@ namespace WashingVR.UI
                 lines[titleLine].fontSize = track.Local ? 48 : 70;
                 lines[infoLine].text = songs[current].Info();
                 lines[infoLine].color = Aqua;
-                lines[leftLine].text = Name(songs[carousel.Index(nearest - 1)].Track, 9);
-                lines[rightLine].text = Name(songs[carousel.Index(nearest + 1)].Track, 9);
+                lines[leftLine].text = SideCaption(carousel.Index(nearest - 1));
+                lines[rightLine].text = SideCaption(carousel.Index(nearest + 1));
             }
             float shift = offset + nearest;
             float fade = 1 - Math.Abs(shift) * 2;

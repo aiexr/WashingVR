@@ -17,7 +17,7 @@ namespace WashingVR.UI
     // rectangles drive the labels, drawn faces and pointer hit tests.
     public sealed partial class OrbitHud
     {
-        enum Page { Lobby, Settings, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Height, Playing, Paused, Results, Details, Library, Loading, Folders }
+        enum Page { Lobby, Settings, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Height, Playing, Paused, Results, Details, Library, Loading, Folders, Levels }
         readonly List<Text> lines = new List<Text>();
         readonly List<(int x, int y, int width, int height, bool primary, bool sleeve, Action select)> buttons =
             new List<(int, int, int, int, bool, bool, Action)>();
@@ -94,6 +94,18 @@ namespace WashingVR.UI
             focus = -1;
             switch (page)
             {
+                case Page.Playing:
+                    // Reuse the menu text pool for independent judgments on simultaneous notes.
+                    for (int i = 0; i < judgmentUntil.Length; ++i)
+                    {
+                        judgmentUntil[i] = 0;
+                        Label("", 0, 0, 44, Pearl);
+                        Label("", 0, 0, 36, Pearl);
+                    }
+                    break;
+                case Page.Levels:
+                    LevelMenu();
+                    break;
                 case Page.Folders:
                     FolderPage();
                     break;
@@ -323,8 +335,9 @@ namespace WashingVR.UI
             Show(Page.Controls);
         }
 
-        public int Hit(float x, float y, float padding = 0)
+        public int Hit(float x, float y, bool hand = false)
         {
+            float padding = hand ? 20 : 0;
             int nearest = -1;
             float best = padding * padding;
             for (int i = 0; i < buttons.Count; i++)
@@ -332,6 +345,8 @@ namespace WashingVR.UI
                 var b = buttons[i];
                 if (b.sleeve)
                 {
+                    // A palm can brush the center cover while reaching for its neighbors.
+                    if (hand && b.x == 0) continue;
                     if (SleeveHit(i, x, y)) return i;
                     continue;
                 }

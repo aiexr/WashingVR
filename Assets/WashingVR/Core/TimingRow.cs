@@ -1,6 +1,8 @@
 namespace WashingVR.Core
 {
-    // Finer timing bands for the results table. The inner half of each
+    public enum TimingGrade { Critical, Perfect, Great, Good, Miss }
+
+    // Finer timing bands for the playfield and results table. The inner half of each
     // successful judgment window earns the same points as its outer half.
     public sealed class TimingRow
     {
@@ -11,12 +13,13 @@ namespace WashingVR.Core
         public int Miss { get; internal set; }
         public int Count => Critical + Perfect + Great + Good + Miss;
 
-        internal void Record(long distance, long perfect, long good)
+        internal TimingGrade Record(long distance, long perfect, long good)
         {
-            if (distance <= perfect / 2) Critical++;
-            else if (distance <= perfect) Perfect++;
-            else if (distance <= (perfect + good) / 2) Great++;
-            else Good++;
+            if (distance <= perfect / 2) { Critical++; return TimingGrade.Critical; }
+            if (distance <= perfect) { Perfect++; return TimingGrade.Perfect; }
+            if (distance <= (perfect + good) / 2) { Great++; return TimingGrade.Great; }
+            Good++;
+            return TimingGrade.Good;
         }
 
         readonly int weight;

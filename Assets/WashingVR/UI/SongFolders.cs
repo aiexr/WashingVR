@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 #if WASHING_QUEST
 using WashingVR.Quest;
@@ -50,6 +51,25 @@ namespace WashingVR.UI
             }
         }
 
+        enum SongOrder { Library, LowFirst, HighFirst }
+        SongOrder order;
+        int[] levelGroups;
+        int levelPage;
+        const int LevelsPerPage = 20;
+
+        // Read only explicit numeric ratings. Chart slot numbers and named
+        // difficulties such as "Hard" do not imply a level.
+        static decimal? Rating(SongEntry track)
+        {
+            string label = track.DifficultyLabel.Trim();
+            if (label.StartsWith("Lv.", StringComparison.OrdinalIgnoreCase)) label = label.Substring(3).Trim();
+            bool plus = label.EndsWith("+", StringComparison.Ordinal);
+            if (plus) label = label.Substring(0, label.Length - 1);
+            if (!decimal.TryParse(label, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var n)
+                || n <= 0 || n >= 1000) return null;
+            return plus ? decimal.Floor(n) + .7m : n;
+        }
+
         const string All = "All songs", Favorites = "Favorites";
         const int Rows = 4;
         Record[] library;
@@ -67,6 +87,7 @@ namespace WashingVR.UI
         void RememberSelection()
         {
             restoring = false;
+            PlayerPrefs.SetInt(Selection + "order", (int)order);
             PlayerPrefs.SetString(Selection + "folder", filter);
             PlayerPrefs.SetString(Selection + "song", Track.SongId);
             PlayerPrefs.SetString(Selection + "chart", Track.ChartKey);
@@ -130,6 +151,7 @@ namespace WashingVR.UI
                         string chart = PlayerPrefs.GetString(Selection + "chart");
                         record.Difficulty = Math.Max(0, Array.FindIndex(record.Charts, t => t.ChartKey == chart));
                         previous = record.Track;
+                        order = (SongOrder)Math.Clamp(PlayerPrefs.GetInt(Selection + "order", 0), 0, 2);
                         filter = PlayerPrefs.GetString(Selection + "folder") ?? All;
                         folderPage = Math.Max(0, Array.FindIndex(folders, f => f.name == filter)) / Rows;
                     }
@@ -138,7 +160,7 @@ namespace WashingVR.UI
             Filter(filter, previous);
         }
 
-        void Filter(string folder, SongEntry previous)
+        void Filter(string folder, SongEntry previous, int? jump = null)
         {
             string prefix = folder + "/";
             songs = folder == All ? library : Array.FindAll(library, r => folder == Favorites ? r.Favorite :
@@ -149,11 +171,84 @@ namespace WashingVR.UI
                 songs = library;
             }
             filter = folder;
-            int selected = previous == null ? 0 : Array.FindIndex(songs, r => r.Track.SongId == previous.SongId);
+            // A song can have charts at several levels. Only the sorted wheel
+            // expands them. The folder, favorite and cover still refer to one record.
+            var charts = songs.SelectMany(r => r.Charts.Select((chart, i) =>
+                (record: r, index: i, rating: Rating(chart)))).ToArray();
+            levelGroups = charts.Where(c => c.rating.HasValue).Select(c => (int)c.rating.Value)
+                .Distinct().OrderBy(n => n).ToArray();
+            if (levelGroups.Length == 0) order = SongOrder.Library;
+            if (order != SongOrder.Library)
+            {
+                songs = charts.OrderBy(c => !c.rating.HasValue)
+                    .ThenBy(c => order == SongOrder.LowFirst ? c.rating : -c.rating)
+                    .ThenBy(c => c.record.Track.Title, StringComparer.OrdinalIgnoreCase)
+                    .Select(c => new Record { Charts = c.record.Charts, Cover = c.record.Cover, Difficulty = c.index })
+                    .ToArray();
+            }
+            int selected = jump.HasValue ? Array.FindIndex(songs, r => (int?)Rating(r.Track) == jump) :
+                previous == null ? 0 : Array.FindIndex(songs, r => r.Track.SongId == previous.SongId &&
+                    (order == SongOrder.Library || r.Track.ChartKey == previous.ChartKey));
             carousel = new RecordCarousel(songs.Length);
-            carousel.Browse(Math.Max(0, selected), Time.unscaledTime);
-            carousel.Settle();
+            JumpTo(Math.Max(0, selected));
             error = null;
+        }
+
+        void JumpTo(int index)
+        {
+            carousel.Browse(index - carousel.Selected, Time.unscaledTime);
+            carousel.Settle();
+            RememberDifficulty();
+        }
+
+        void RememberDifficulty()
+        {
+            var record = songs[carousel.Selected];
+            library[record.Cover].Difficulty = record.Difficulty;
+        }
+
+        void ChooseOrder(SongOrder next, int? jump = null)
+        {
+            order = next;
+            Filter(filter, next == SongOrder.Library ? Track : null, jump);
+            RememberSelection();
+            Show(Page.Lobby);
+        }
+
+        void LevelMenu()
+        {
+            Label("Sort by level", 0, 434, 58, Pearl);
+            void SortButton(string label, int x, SongOrder choice)
+            {
+                if (choice == order) selectedButton = buttons.Count;
+                Button(label, x, 306, 264, () => ChooseOrder(choice));
+            }
+            SortButton("Library", -282, SongOrder.Library);
+            SortButton("Low first", 0, SongOrder.LowFirst);
+            SortButton("High first", 282, SongOrder.HighFirst);
+            Label("Jump to level", 0, 191, 38, Aqua);
+            int first = levelPage * LevelsPerPage;
+            int count = Math.Min(LevelsPerPage, levelGroups.Length - first);
+            for (int i = 0; i < count; ++i)
+            {
+                int level = levelGroups[first + i];
+                int columns = Math.Min(5, count - i / 5 * 5);
+                int x = (2 * (i % 5) + 1 - columns) * 82;
+                Button(level.ToString(), x, 92 - 104 * (i / 5), 148, () =>
+                    ChooseOrder(order == SongOrder.HighFirst ? order : SongOrder.LowFirst, level));
+            }
+            int pages = (levelGroups.Length + LevelsPerPage - 1) / LevelsPerPage;
+            if (pages > 1)
+            {
+                void Turn(int step)
+                {
+                    levelPage = (levelPage + pages + step) % pages;
+                    Show(Page.Levels);
+                }
+                Button("<", -230, -365, 126, () => Turn(-1));
+                Button(">", 230, -365, 126, () => Turn(1));
+            }
+            Button("Back", 0, -365, 250, Back);
         }
 
         void ChooseFolder(string folder)
@@ -172,7 +267,7 @@ namespace WashingVR.UI
         void ToggleFavorite()
         {
             carousel.Settle();
-            var record = songs[carousel.Selected];
+            var record = library[songs[carousel.Selected].Cover];
             record.Favorite = !record.Favorite;
             if (record.Favorite) PlayerPrefs.SetInt(record.FavoriteKey, 1);
             else PlayerPrefs.DeleteKey(record.FavoriteKey);
@@ -181,7 +276,9 @@ namespace WashingVR.UI
             if (filter == Favorites)
             {
                 // Advance to the next favorite, or keep this song in All if it was the last one.
-                Filter(Favorites, songs[carousel.Index(1)].Track);
+                int step = 1;
+                while (step < songs.Length && songs[carousel.Index(step)].Cover == record.Cover) ++step;
+                Filter(Favorites, songs[carousel.Index(step)].Track);
                 RememberSelection();
                 Show(Page.Lobby);
             }
@@ -193,7 +290,9 @@ namespace WashingVR.UI
             var record = songs[carousel.Selected];
             if (record.Charts.Length < 2) return;
             carousel.Settle();
-            record.Difficulty = (record.Difficulty + step + record.Charts.Length) % record.Charts.Length;
+            int next = (record.Difficulty + step + record.Charts.Length) % record.Charts.Length;
+            if (order == SongOrder.Library) record.Difficulty = next;
+            else JumpTo(Array.FindIndex(songs, r => r.Cover == record.Cover && r.Difficulty == next));
             RememberSelection();
             error = null;
             Show(Page.Lobby);
@@ -239,7 +338,7 @@ namespace WashingVR.UI
             view.FolderIcon(scale, -252, 408, false);
             view.DropArrow(scale, 122, 408);
             float t = Math.Clamp((Time.unscaledTime - heartAt) / .25f, 0, 1);
-            view.Heart(scale, 245, 408, songs[carousel.Selected].Favorite, 1 + .22f * Mathf.Sin(t * Mathf.PI));
+            view.Heart(scale, 245, 408, library[songs[carousel.Selected].Cover].Favorite, 1 + .22f * Mathf.Sin(t * Mathf.PI));
         }
 
         int PageCount => (folders.Length + Rows - 1) / Rows;
