@@ -21,6 +21,7 @@ struct HandState
     public int flags;
     public Vector2 stick;
     public HandJoints joints;
+    public Vector3 aimOrigin, aimDirection;
 }
 struct FrameInput
 {
@@ -35,6 +36,17 @@ sealed class HandInput(int index)
     public bool Tracked => (current.flags & 48) != 0;
     public bool Fingertip => (current.flags & 32) != 0;
     public Vector3 Position => current.position;
+    public bool Pinched => Pressed(128);
+
+    public bool KeyAim(Vector3 board, out Vector3 target)
+    {
+        var origin = current.aimOrigin - board;
+        var direction = current.aimDirection;
+        target = default;
+        if (origin.z >= 0 || direction.z <= .05f) return false;
+        target = origin + direction * (-origin.z / direction.z);
+        return true;
+    }
     public bool TryJoint(int i, out Vector3 position, out float radius)
     {
         var joint = current.joints[i];

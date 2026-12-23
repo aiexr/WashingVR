@@ -10,13 +10,15 @@ namespace WashingVR.Quest;
 
 // Keep paths and difficulty slots only. All difficulties share the original audio.
 sealed class LibraryTrack(string title, string chart, string audio, int slot, string difficulty,
-    string songId, string collection)
+    string songId, string collection, string artist, string aliases)
     : SongEntry(title,0,Path.GetDirectoryName(chart),songId,collection,slot == 0 ? Path.GetFileName(chart) : slot.ToString())
 {
     public override string Description => Slot > 0 && difficulty.Length > 0
         ? "Chart " + Slot + "   " + DifficultyLabel : DifficultyLabel;
     public override string DifficultyLabel => Slot == 0 ? difficulty :
         difficulty.Length > 0 ? "Lv. " + difficulty : "Chart " + Slot;
+    public override string Artist => artist;
+    public override string SearchAliases => aliases;
     public readonly string Chart = chart;
     public string AudioPath => audio;
     public readonly int Slot = slot;
@@ -89,7 +91,7 @@ sealed class SongLibrary(string root)
         return start == parts.Length-1 ? "AstroDX" : "AstroDX/" + string.Join("/",parts,start,parts.Length-start-1);
     }
 
-    void AddLevel(List<LibraryTrack> tracks, string path, CancellationToken stop)
+    void AddLevel(List<LibraryTrack> tracks, string path, Romaji readings, CancellationToken stop)
     {
         string folder = Path.GetDirectoryName(path);
         string audio = Audio(folder);
@@ -97,8 +99,10 @@ sealed class SongLibrary(string root)
         if (path.EndsWith(".osu",StringComparison.OrdinalIgnoreCase))
         {
             var map = new OsuMap(text);
+            string performer = Title(map.Artist.Length == 0 ? map.AlternateArtist : map.Artist);
             tracks.Add(new LibraryTrack(Title(map.Title),path,audio,0,Title(map.Difficulty),
-                "Converted/" + Path.GetRelativePath(Converted,folder),"Converted"));
+                "Converted/" + Path.GetRelativePath(Converted,folder),"Converted",performer,
+                readings.Index(Title(map.Title),Title(map.AlternateTitle),performer,Title(map.AlternateArtist))));
             return;
         }
 
@@ -107,6 +111,10 @@ sealed class SongLibrary(string root)
         if (title.Length == 0) title = Path.GetFileName(folder);
         string relative = Path.GetRelativePath(Songs,folder);
         string collection = AstroFolder(relative);
+        string Field(string key) => Title(fields.GetValueOrDefault(key,""));
+        string artist = Field("artist");
+        string aliases = readings.Index(title,artist,Field("title_romanized"),Field("artist_romanized"),
+            Field("title_yomi"),Field("artist_yomi"),Field("title_romaji"),Field("artist_romaji"));
         bool found = false;
         foreach (var (slot,body) in AstroLevel.Difficulties(fields))
         {
@@ -117,7 +125,7 @@ sealed class SongLibrary(string root)
                 // Unsupported patterns in one slot must not hide playable siblings.
                 AstroLevel.ReadChart(body);
                 string level = fields.GetValueOrDefault("lv_"+slot,"");
-                tracks.Add(new LibraryTrack(title,path,audio,slot,Title(level),"Songs/" + relative,collection));
+                tracks.Add(new LibraryTrack(title,path,audio,slot,Title(level),"Songs/" + relative,collection,artist,aliases));
             }
             catch (Exception e) when (BadFile(e)) { ++Skipped; }
         }
@@ -140,12 +148,13 @@ sealed class SongLibrary(string root)
                 catch (Exception e) when (BadFile(e)) { ++Failed; }
             }
         }
+        var readings = new Romaji();
         var tracks = new List<LibraryTrack>();
         foreach (string path in Files(Songs,"maidata.txt").Concat(Files(Converted,".osu")))
         {
             stop.ThrowIfCancellationRequested();
             ++Sources;
-            try { AddLevel(tracks,path,stop); }
+            try { AddLevel(tracks,path,readings,stop); }
             catch (UnauthorizedAccessException) { ++Unreadable; }
             catch (Exception e) when (BadFile(e)) { ++Skipped; }
         }

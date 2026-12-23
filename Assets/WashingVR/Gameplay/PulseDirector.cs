@@ -404,6 +404,18 @@ namespace WashingVR.Gameplay
 
         Vector3 Pointer(int hand) => hands[hand].Fingertip ? leadingPad[hand] : ToBoard(hands[hand].Position);
 
+#if WASHING_QUEST
+        // Use one intersection for the keyboard cursor and the key hit test.
+        // Close to the glass, prioritize the physical finger or controller tip.
+        bool KeyPointer(int hand, ref Vector3 point)
+        {
+            if (!hud.Searching || point.z >= -.05f || !hands[hand].KeyAim(booth.State.board, out var target))
+                return false;
+            point = target;
+            return true;
+        }
+#endif
+
         // A menu gesture has one pointer even when several fingers arrive together.
         // Prefer contact on a button over a deeper joint in empty space.
         void SampleHand(int hand)
@@ -671,8 +683,16 @@ namespace WashingVR.Gameplay
                 if (repeating) repeatHand = -1;
                 if (!hands[hand].Tracked) continue;
                 Vector3 p = Pointer(hand);
-                if (hands[hand].Fingertip && p.z <= -1) continue;
-                bool pressed = hands[hand].Fingertip ? pressedGlass[hand] : MenuPressed(hand);
+                bool touch = hands[hand].Fingertip;
+                bool pressed = touch ? pressedGlass[hand] : MenuPressed(hand);
+#if WASHING_QUEST
+                if (KeyPointer(hand, ref p) && touch)
+                {
+                    touch = false;
+                    pressed = hands[hand].Pinched;
+                }
+#endif
+                if (touch && p.z <= -1) continue;
                 if (hud.ChoosingPractice && pressed &&
                     hud.Seek(p.x * scale, p.y * scale, false))
                 {
@@ -680,7 +700,7 @@ namespace WashingVR.Gameplay
                     scrubber = hand;
                     return true;
                 }
-                int hit = hud.Hit(p.x * scale, p.y * scale, hands[hand].Fingertip);
+                int hit = hud.Hit(p.x * scale, p.y * scale, touch);
                 if (hit < 0) continue;
                 hover = hit;
                 if (repeating && !pressed && hud.ArrowStep(hit) == browseStep &&
@@ -727,7 +747,11 @@ namespace WashingVR.Gameplay
                 }
             }
 #endif
+#if WASHING_QUEST
+            if (hud.Searching || hover >= 0) hud.Hover(hover);
+#else
             if (hover >= 0) hud.Hover(hover);
+#endif
             if (hud.Capturing)
             {
                 hud.Capture(CaptureBinding(), Time.unscaledDeltaTime);
@@ -825,6 +849,16 @@ namespace WashingVR.Gameplay
             for (int hand = 0; hand < 2; ++hand)
             {
                 if (!hands[hand].Tracked) continue;
+#if WASHING_QUEST
+                if (hud.Searching)
+                {
+                    var point = Pointer(hand);
+                    KeyPointer(hand, ref point);
+                    if (point.z > -1 && point.x*point.x + point.y*point.y < CabinetSize.GlassRadius*CabinetSize.GlassRadius)
+                        view.KeyCursor(hand, point);
+                    continue;
+                }
+#endif
                 if (!hands[hand].Fingertip)
                     view.Hand(hand, Pointer(hand), !showChart || mode == TapMode.Trigger);
                 else if (showChart && leadingPad[hand].z > -1)

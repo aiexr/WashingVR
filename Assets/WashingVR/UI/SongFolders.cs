@@ -89,6 +89,7 @@ namespace WashingVR.UI
             restoring = false;
             PlayerPrefs.SetInt(Selection + "order", (int)order);
             PlayerPrefs.SetString(Selection + "folder", filter);
+            PlayerPrefs.SetString(Selection + "query", query);
             PlayerPrefs.SetString(Selection + "song", Track.SongId);
             PlayerPrefs.SetString(Selection + "chart", Track.ChartKey);
             selectionDirty = true;
@@ -153,6 +154,7 @@ namespace WashingVR.UI
                         previous = record.Track;
                         order = (SongOrder)Math.Clamp(PlayerPrefs.GetInt(Selection + "order", 0), 0, 2);
                         filter = PlayerPrefs.GetString(Selection + "folder") ?? All;
+                        query = PlayerPrefs.GetString(Selection + "query") ?? "";
                         folderPage = Math.Max(0, Array.FindIndex(folders, f => f.name == filter)) / Rows;
                     }
                 }
@@ -160,17 +162,28 @@ namespace WashingVR.UI
             Filter(filter, previous);
         }
 
-        void Filter(string folder, SongEntry previous, int? jump = null)
+        Record[] FolderSongs(string folder)
         {
             string prefix = folder + "/";
-            songs = folder == All ? library : Array.FindAll(library, r => folder == Favorites ? r.Favorite :
+            return folder == All ? library : Array.FindAll(library, r => folder == Favorites ? r.Favorite :
                 r.Track.Collection == folder || r.Track.Collection.StartsWith(prefix, StringComparison.Ordinal));
+        }
+
+        void Filter(string folder, SongEntry previous, int? jump = null)
+        {
+            songs = FolderSongs(folder);
             if (songs.Length == 0)
             {
                 folder = All;
                 songs = library;
             }
             filter = folder;
+            if (query.Length > 0)
+            {
+                var matches = Match(songs, query);
+                if (matches.Length > 0) songs = matches;
+                else query = ""; // A rescan or folder change removed the last match.
+            }
             // A song can have charts at several levels. Only the sorted wheel
             // expands them. The folder, favorite and cover still refer to one record.
             var charts = songs.SelectMany(r => r.Charts.Select((chart, i) =>
@@ -204,7 +217,9 @@ namespace WashingVR.UI
         void RememberDifficulty()
         {
             var record = songs[carousel.Selected];
-            library[record.Cover].Difficulty = record.Difficulty;
+            var original = library[record.Cover];
+            original.Difficulty = original.Charts == record.Charts ? record.Difficulty :
+                Array.IndexOf(original.Charts, record.Track);
         }
 
         void ChooseOrder(SongOrder next, int? jump = null)
@@ -291,7 +306,11 @@ namespace WashingVR.UI
             if (record.Charts.Length < 2) return;
             carousel.Settle();
             int next = (record.Difficulty + step + record.Charts.Length) % record.Charts.Length;
-            if (order == SongOrder.Library) record.Difficulty = next;
+            if (order == SongOrder.Library)
+            {
+                record.Difficulty = next;
+                RememberDifficulty();
+            }
             else JumpTo(Array.FindIndex(songs, r => r.Cover == record.Cover && r.Difficulty == next));
             RememberSelection();
             error = null;
@@ -326,8 +345,11 @@ namespace WashingVR.UI
 
         void RecordButtons()
         {
-            Button("", -69, 408, 478, () => { emptyFavorites = false; Show(Page.Folders); }, height: 94);
-            Label(ShortPath(filter.Substring(filter.LastIndexOf('/') + 1), 14), -65, 408, 42, Ink, 284);
+            activeSearchButton = query.Length > 0 ? buttons.Count : -1;
+            Button("", -247, 408, 184, OpenSearch, height: 94);
+            Label(query.Length == 0 ? "Search" : ShortPath(query, 8), -247, 408, 39, Ink, 160);
+            Button("", 17, 408, 310, () => { emptyFavorites = false; Show(Page.Folders); }, height: 94);
+            Label(ShortPath(filter.Substring(filter.LastIndexOf('/') + 1), 11), 21, 408, 38, Ink, 204);
             Button("", 245, 408, 110, ToggleFavorite, height: 94);
             var record = songs[carousel.Selected];
             if (record.Charts.Length > 1) DifficultyButtons(record);
@@ -335,8 +357,8 @@ namespace WashingVR.UI
 
         void DrawRecordButtons(OrbitView view, float scale)
         {
-            view.FolderIcon(scale, -252, 408, false);
-            view.DropArrow(scale, 122, 408);
+            view.FolderIcon(scale, -102, 408, false);
+            view.DropArrow(scale, 142, 408);
             float t = Math.Clamp((Time.unscaledTime - heartAt) / .25f, 0, 1);
             view.Heart(scale, 245, 408, library[songs[carousel.Selected].Cover].Favorite, 1 + .22f * Mathf.Sin(t * Mathf.PI));
         }

@@ -248,6 +248,96 @@ public sealed partial class PulseDirector
         game.WaitForLibrary();
         Require(game.hud.ChoosingPractice,"Direct practice");
         game.Close();
+        // Exercise the actual cabinet hit rectangles and search for a non-default difficulty.
+        var tokyo = Directory.CreateDirectory(Path.Join(library.Songs,"Tokyo")).FullName;
+        File.WriteAllText(Path.Join(tokyo,"maidata.txt"),text.Replace(title,"東京ライン").Replace("&first","&artist=Daybreak\n&first"));
+        File.WriteAllBytes(Path.Join(tokyo,"track.wav"),wav);
+        var romaji = new Romaji();
+        string aliases = romaji.Index("東京","ハッピー");
+        Require(aliases.Contains("tokyo") && aliases.Contains("toukyou") && aliases.Contains("happi"),"Romaji aliases");
+        game = new PulseDirector();
+        game.WaitForLibrary();
+        game.Click(0,408);
+        game.Click(-197,307);
+        game.CaptureMenu("search-entry");
+        void Type(string input)
+        {
+            string[] rows = {"1234567890","QWERTYUIOP","ASDFGHJKL","ZXCVBNM"};
+            foreach (char key in input)
+            {
+                if (key==' ') { game.Click(0,-348); continue; }
+                int row = Array.FindIndex(rows,r => r.Contains(key));
+                game.Click((2*rows[row].IndexOf(key)-rows[row].Length+1)*49,53-100*row);
+            }
+        }
+        game.Click(-247,408);
+        Require(game.hud.Searching,"Search toolbar");
+        game.CaptureMenu("search-keyboard");
+        game.Click(-292,-348);
+        game.Click(-147,-47); // +
+        game.Click(133,-459);
+        Require(game.hud.Track.DifficultyLabel=="Lv. 3+","Search symbols");
+        game.Click(-247,408);
+        game.Click(304,359);
+        // Aim from a different location than the tip. Holding a trigger or pinch
+        // for two frames should enter one character, and hovering should enter none.
+        void PointKey(int x, int flags, bool capture = false)
+        {
+            const float unit = CabinetSize.MenuRadius/500;
+            var origin = new Vector3(.04f,-.08f,-.30f);
+            var target = new Vector3(x*unit,-47*unit,0);
+            var hand = new HandState { flags=flags, aimOrigin=game.booth.State.board+origin,
+                position=game.booth.State.board+origin, aimDirection=(target-origin)*(1/.30f) };
+            game.Draw(new FrameInput { right=hand },true);
+            if (capture) Platform.Capture("search-pointer");
+        }
+        Thread.Sleep(250);
+        PointKey(-49,16);
+        PointKey(-49,17);
+        PointKey(-49,17);
+        game.Draw(default,true);
+        PointKey(343,32,true);
+        PointKey(343,32|128);
+        PointKey(343,32|128);
+        game.Draw(default,true);
+        Type("KYO");
+        game.CaptureMenu("search-romaji");
+        Type("X");
+        Require(game.hud.Hit(133,-459)<0,"No results must not open an unrelated song");
+        game.CaptureMenu("search-none");
+        game.Click(292,-348);
+        game.Click(133,-459);
+        Require(game.hud.Track.Title=="東京ライン" && game.hud.Hit(501,145)<0,"Japanese query");
+        game.CaptureMenu("search-results");
+        game.Click(-317,-300);
+        game.Click(282,306);
+        Require(game.hud.Track.Title=="東京ライン" && game.hud.Track.ChartKey=="3","Level sorting within search");
+        game.Click(-317,-300);
+        game.Click(-282,306);
+        game.Click(-247,408);
+        Type(" DAY 7");
+        game.Click(133,-459);
+        Require(game.hud.Track.ChartKey=="3" && game.hud.Hit(-135,-177)<0,"Filter difficulty before grouping");
+        game.Close();
+        PlayerPrefs.Open(root);
+        game = new PulseDirector();
+        game.WaitForLibrary();
+        Require(game.hud.Track.ChartKey=="3" && game.hud.Hit(501,145)<0,"Persist filtered view");
+        game.Click(-247,408);
+        game.Click(304,359);
+        Type("SKY HARD");
+        game.Click(133,-459);
+        Require(game.hud.Track.Title=="青い空" && game.hud.Track.Description=="Hard","Converted title alias and difficulty");
+        game.Click(-247,408);
+        game.Click(304,359);
+        game.Click(-133,-459);
+        Require(game.hud.Hit(501,145)<0,"Back cancels draft");
+        game.Click(-247,408);
+        game.Click(304,359);
+        game.Click(133,-459);
+        Require(game.hud.Track.Description=="Hard" && game.hud.Hit(501,145)>=0,"Clear keeps selection");
+        game.Close();
+        Console.WriteLine("Search passed. Romaji, artist, difficulty, aliases, empty results, cancel, clear and restart.");
         Console.WriteLine("Folders, favorites, restart and difficulty choices passed.");
         Console.WriteLine("Library passed. Nested levels, shared audio, OSZ conversion, rescan, Japanese titles and practice.");
     }

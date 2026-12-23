@@ -6,6 +6,10 @@
 
 Stop on a [song](quest-song-select.png) to hear a preview. Choose a difficulty below the cover, then press **Play**. The heart saves the whole song to **Favorites**. Open [All songs](folders.png) to switch folders.
 
+On Quest, tap [**Search**](quest-search.png) to find a title, artist or difficulty in the current folder. Tap a key directly, or point and pull the trigger. With hand tracking, point and pinch. You can type Japanese names in romaji. Press **Done** to browse matches. Tap your search, then **Clear** and **Done** to show everything again.
+
+**Level** sorts rated charts from low to high or high to low. Tap a number to jump to that level.
+
 | Action | Quest controllers | Keyboard |
 | --- | --- | --- |
 | Browse songs | Right stick left or right | Page Up / Page Down |

@@ -10,7 +10,7 @@ using WashingVR.Core;
 
 // Exercise the actual Quest director on desktop. Stand in only for Android,
 // OpenXR and the audio callback. The build supplies the packed songs and fonts.
-if (Marshal.SizeOf<FrameInput>() != 884 || Marshal.OffsetOf<FrameInput>("menu").ToInt32() != 880 || Marshal.SizeOf<SceneState>() != 64 ||
+if (Marshal.SizeOf<FrameInput>() != 932 || Marshal.OffsetOf<FrameInput>("menu").ToInt32() != 928 || Marshal.SizeOf<SceneState>() != 64 ||
     Marshal.SizeOf<Vertex>() != 36) throw new Exception("Native ABI mismatch");
 var root = Directory.CreateTempSubdirectory();
 try

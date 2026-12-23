@@ -10,7 +10,7 @@ namespace WashingVR.ChartImport
     // against its existing list of sibling files. The player never opens it.
     public sealed class OsuMap
     {
-        public readonly string Title, Difficulty, Audio;
+        public readonly string Title, Difficulty, Audio, Artist, AlternateTitle, AlternateArtist;
         public readonly TapNote[] Notes;
         readonly List<(double time, double value)> timing = new List<(double, double)>();
         readonly int mode, keys;
@@ -62,6 +62,9 @@ namespace WashingVR.ChartImport
             string Field(string key, string fallback) => fields.TryGetValue(key, out var s) ? s : fallback;
             Title = Field("TitleUnicode", "");
             if (Title.Length == 0) Title = Field("Title", "Local");
+            AlternateTitle = Field("Title", "");
+            Artist = Field("ArtistUnicode", "");
+            AlternateArtist = Field("Artist", "");
             Difficulty = Field("Version", "osu!");
             Audio = Field("AudioFilename", "");
             mode = Integer(Field("Mode", "0"));

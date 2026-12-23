@@ -135,7 +135,7 @@ namespace WashingVR.UI
                 return false;
             }
             foreach (var entry in entries)
-                if (NeedsFont(entry.Title) || NeedsFont(entry.Description) || NeedsFont(entry.Collection))
+                if (NeedsFont(entry.Title) || NeedsFont(entry.Artist) || NeedsFont(entry.Description) || NeedsFont(entry.Collection))
                 {
                     glyphs.Open();
                     return;

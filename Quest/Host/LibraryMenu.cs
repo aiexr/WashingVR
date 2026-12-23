@@ -28,6 +28,7 @@ public sealed partial class OrbitHud
         else
         {
             SetLibrary(result.Tracks);
+            if (Searching) UpdateMatches();
             int count = 0;
             foreach (var track in result.Tracks) if (track.Local) ++count;
             status = result.Unreadable > 0 ? $"{count} local charts   /   {result.Unreadable} unreadable" :
@@ -36,7 +37,7 @@ public sealed partial class OrbitHud
                 conversion = result.Added+result.Existing+result.Failed == 0 ? "No OSZ files found" :
                     $"{result.Added} added   {result.Existing} existing sets   {result.Failed} skipped";
         }
-        if (LibraryOpen || Browsing || ChoosingFolder) Show(page);
+        if (LibraryOpen || Browsing || ChoosingFolder || Searching) Show(page);
     }
 
     void LibraryPage()

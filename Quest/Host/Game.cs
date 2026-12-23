@@ -89,7 +89,7 @@ public sealed partial class PulseDirector
     void UpdateLibrary()
     {
         // Never replace the selection during practice, a run or its scorecard.
-        if (scan?.IsCompleted == true && (hud.Browsing || hud.LibraryOpen || hud.ChoosingFolder))
+        if (scan?.IsCompleted == true && (hud.Browsing || hud.LibraryOpen || hud.ChoosingFolder || hud.Searching))
         {
 #if ANDROID
             string message = scan.IsCompletedSuccessfully

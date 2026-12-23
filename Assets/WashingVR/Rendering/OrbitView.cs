@@ -187,6 +187,15 @@ namespace WashingVR.Rendering
             Arc(center, r * .105f, r * .009f, 0, 360, 36, Pearl);
         }
 
+#if WASHING_QUEST
+        public void KeyCursor(int hand, Vector3 point)
+        {
+            point.z = -.003f;
+            Arc(point, .014f, .005f, 0, 360, 24, Ink);
+            Arc(point, .013f, .003f, 0, 360, 24, hand == 0 ? Aqua : Vermilion);
+        }
+#endif
+
         public void Hand(int hand, Vector3 tip, bool projected)
         {
             Color32 color = hand == 0 ? Aqua : Vermilion;

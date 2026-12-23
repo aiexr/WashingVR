@@ -17,7 +17,7 @@ namespace WashingVR.UI
     // rectangles drive the labels, drawn faces and pointer hit tests.
     public sealed partial class OrbitHud
     {
-        enum Page { Lobby, Settings, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Height, Playing, Paused, Results, Details, Library, Loading, Folders, Levels }
+        enum Page { Lobby, Settings, Practice, Tutorial, Notes, Shortcuts, Controls, Capture, Reset, Approach, Display, Height, Playing, Paused, Results, Details, Library, Loading, Folders, Levels, Search }
         readonly List<Text> lines = new List<Text>();
         readonly List<(int x, int y, int width, int height, bool primary, bool sleeve, Action select)> buttons =
             new List<(int, int, int, int, bool, bool, Action)>();
@@ -102,6 +102,9 @@ namespace WashingVR.UI
                         Label("", 0, 0, 44, Pearl);
                         Label("", 0, 0, 36, Pearl);
                     }
+                    break;
+                case Page.Search:
+                    SearchPage();
                     break;
                 case Page.Levels:
                     LevelMenu();
@@ -410,7 +413,8 @@ namespace WashingVR.UI
             {
                 var b = buttons[i];
                 if (b.sleeve) continue; // Record sleeves have their own focus border.
-                view.MenuButton(scale, b.x, b.y, b.width, b.height, b.primary, i == focus, i == selectedButton);
+                view.MenuButton(scale, b.x, b.y, b.width, b.height, b.primary, i == focus,
+                    i == selectedButton || (Browsing && i == activeSearchButton));
             }
             if (page == Page.Lobby) DrawRecordButtons(view, scale);
             if (page == Page.Folders) DrawFolders(view, scale);

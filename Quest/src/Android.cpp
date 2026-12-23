@@ -46,9 +46,9 @@ static XrPath path(XrInstance instance, const char* name)
 
 // Shared with FrameInput in Host/Controls.cs. Convert OpenXR -Z to game +Z here.
 struct Joint { Point position; float radius; };
-struct Hand { Point position; int flags; float x,y; Joint joints[XR_HAND_JOINT_COUNT_EXT]; };
+struct Hand { Point position; int flags; float x,y; Joint joints[XR_HAND_JOINT_COUNT_EXT]; Point aimOrigin, aimDirection; };
 struct FrameInput { Hand hands[2]; int menu; };
-static_assert(XR_HAND_JOINT_COUNT_EXT==26 && sizeof(FrameInput)==884);
+static_assert(XR_HAND_JOINT_COUNT_EXT==26 && sizeof(FrameInput)==932);
 
 struct Controls
 {
@@ -56,7 +56,9 @@ struct Controls
     XrActionSet set{};
     XrAction posture[2]{}, trigger[2]{}, grip[2]{}, primary[2]{}, secondary[2]{},
              x[2]{}, y[2]{}, stickClick[2]{}, haptic[2]{}, menu{};
-    XrSpace hands[2]{};
+    XrAction aim[2]{};
+    XrSpace hands[2]{}, pointers[2]{};
+    bool handAim = false;
     XrHandTrackerEXT tracker[2]{};
     PFN_xrLocateHandJointsEXT locate{};
     PFN_xrDestroyHandTrackerEXT destroy{};
@@ -107,6 +109,7 @@ struct Controls
             y[h] = bind(h,"vertical","thumbstick/y",XR_ACTION_TYPE_FLOAT_INPUT);
             stickClick[h] = bind(h,"difficulty","thumbstick/click",XR_ACTION_TYPE_BOOLEAN_INPUT);
             trigger[h] = bind(h,"trigger","trigger/value",XR_ACTION_TYPE_FLOAT_INPUT);
+            aim[h] = bind(h,"point","aim/pose",XR_ACTION_TYPE_POSE_INPUT);
             posture[h] = bind(h,"pose","grip/pose",XR_ACTION_TYPE_POSE_INPUT);
         }
         menu = bind(0,"menu","menu/click",XR_ACTION_TYPE_BOOLEAN_INPUT);
@@ -128,6 +131,7 @@ struct Controls
         };
         space(posture[0],hands[0]);
         space(posture[1],hands[1]);
+        for (int h=0;h<2;++h) space(aim[h],pointers[h]);
     }
 
     FrameInput sample(XrSession session, XrSpace local, XrTime time, const XrPosef& origin)
@@ -163,6 +167,11 @@ struct Controls
                 result.z *= -1;
                 return result;
             };
+            auto point=[&](const XrPosef& ray) {
+                hand.aimOrigin=gamePoint(ray.position);
+                hand.aimDirection=rotate(inv*rotation(ray.orientation),{0,0,-1});
+                hand.aimDirection.z *= -1;
+            };
             XrSpaceLocation location{XR_TYPE_SPACE_LOCATION};
             XR(xrLocateSpace(hands[h],local,time,&location));
             XrVector3f p{};
@@ -176,6 +185,11 @@ struct Controls
                 hand.flags=16|held[h];
                 hand.x=analog(x[h]);
                 hand.y=analog(y[h]);
+                // The grip tip remains the physical contact point, separate from the pointing ray.
+                XrSpaceLocation ray{XR_TYPE_SPACE_LOCATION};
+                constexpr auto valid=XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
+                if (XR_SUCCEEDED(xrLocateSpace(pointers[h],local,time,&ray)) &&
+                    (ray.locationFlags & valid)==valid) point(ray.pose);
                 // The grip pose supplies no finger joints. Mirror a closed grip
                 // around the handle, curling the index with the analog trigger.
                 if (location.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)
@@ -204,7 +218,9 @@ struct Controls
                 held[h]=0;
                 XrHandJointsLocateInfoEXT info{XR_TYPE_HAND_JOINTS_LOCATE_INFO_EXT,nullptr,local,time};
                 XrHandJointLocationEXT joints[XR_HAND_JOINT_COUNT_EXT]{};
-                XrHandJointLocationsEXT result{XR_TYPE_HAND_JOINT_LOCATIONS_EXT,nullptr,XR_FALSE,XR_HAND_JOINT_COUNT_EXT,joints};
+                XrHandTrackingAimStateFB ray{XR_TYPE_HAND_TRACKING_AIM_STATE_FB};
+                XrHandJointLocationsEXT result{XR_TYPE_HAND_JOINT_LOCATIONS_EXT,handAim ? &ray : nullptr,
+                    XR_FALSE,XR_HAND_JOINT_COUNT_EXT,joints};
                 if (XR_FAILED(locate(tracker[h],&info,&result)) || !result.isActive) continue;
                 // Keep joint identities stable through occlusion. A missing index
                 // tip must not disable the rest of the hand.
@@ -216,6 +232,12 @@ struct Controls
                     hand.flags=32;
                 }
                 if (!hand.flags) continue;
+                if ((ray.status & XR_HAND_TRACKING_AIM_VALID_BIT_FB) &&
+                    !(ray.status & XR_HAND_TRACKING_AIM_SYSTEM_GESTURE_BIT_FB))
+                {
+                    point(ray.aimPose);
+                    if (ray.status & XR_HAND_TRACKING_AIM_INDEX_PINCHING_BIT_FB) hand.flags |= 128;
+                }
                 auto joint=[&](int i) -> std::optional<Point> {
                     if (!(joints[i].locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)) return {};
                     return gamePoint(joints[i].pose.position);
@@ -375,6 +397,7 @@ public:
             return false;
         };
         bool tracking = optional(XR_EXT_HAND_TRACKING_EXTENSION_NAME);
+        controls.handAim = tracking && optional(XR_FB_HAND_TRACKING_AIM_EXTENSION_NAME);
         bool refresh = optional(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME);
         XrInstanceCreateInfo info{XR_TYPE_INSTANCE_CREATE_INFO,&android};
         info.applicationInfo.apiVersion = XR_MAKE_VERSION(1,0,34);

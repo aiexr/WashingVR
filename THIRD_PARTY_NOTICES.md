@@ -19,7 +19,8 @@ All three fonts use the SIL Open Font License 1.1. The player includes their ful
 The OpenXR host, renderer, font atlas builder and packaging adapt code from VRTaiko and the USC VR port. The optional glove model also comes from USC VR.
 
 - [OpenTaiko MIT notice](Quest/licenses/OpenTaiko.txt)
-- [USC MIT notice](Quest/licenses/USC.txt)
+- [USC MIT notice](Quest/licenses/USC.txt), including the Quest keyboard and romaji search adapted from USC VR.
+- [Japanese readings](Quest/readings.tsv.gz) from USC VR, derived from UniDic 2.1.2, copyright 2011–2013 The UniDic Consortium. [BSD license](Quest/licenses/UniDic.txt).
 - [Native components and sources](Quest/licenses/Components.txt)
 
 The APK stores these notices in `assets/licenses/` alongside the .NET, Android Mono, Khronos loader, dependency, NDK, font, SimaiSharp and WashingVR notices.

@@ -11,6 +11,7 @@ with (root / 'build/Shaders.hpp').open('w') as output:
         source = (root / ('Shaders/scene.' + suffix)).read_text()
         source = source.replace('#include "Surfaces.hlsl"', (game / 'Rendering/Surfaces.hlsl').read_text())
         output.write(f'constexpr char {name}[] = R"shader({source})shader";\n')
+copyfile(root / 'readings.tsv.gz', assets / 'readings.tsv.gz')
 for title in ('Drift', 'Pulse', 'Redline'):
     for suffix in ('.wav', 'Chart.txt'):
         copyfile(game / 'Resources/WashingVR' / (title + suffix), assets / (title + suffix))

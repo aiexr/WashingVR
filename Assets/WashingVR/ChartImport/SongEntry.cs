@@ -14,6 +14,8 @@ namespace WashingVR.ChartImport
         public readonly string SongId, Collection, ChartKey;
         public virtual string Description => ChartKey.Length == 0 ? "Local" : ChartKey;
         public virtual string DifficultyLabel => Description;
+        public virtual string Artist => "";
+        public virtual string SearchAliases => "";
         public bool Local => Folder != null;
 
         protected SongEntry(string title, int bpm, string? folder = null, string? songId = null,
