@@ -62,7 +62,7 @@ Choose a song, then open **Settings → [Practice](Docs/practice.png)**. Drag th
 
 ## Playing in VR
 
-**Quest hand tracking is experimental.** Set the controllers down and tap a record with either index finger. Tap the glass in line with a dot or hit its bezel button. Lift between taps and keep contact through holds and slides. Bare hands always use direct touch. Turn on **Settings → Display → Hand model** to see [gloves](Docs/quest-gloves.png) with either hands or controllers.
+**Quest hand tracking is experimental.** Set the controllers down and tap a record with your hand. Fingers, knuckles, palms and the heel of your hand can hit the glass or bezel buttons. Lift between taps. For slides, swipe across the glass and let contact roll from one finger to another. Turn on **Settings → Display → Hand model** to see [gloves](Docs/quest-gloves.png) with either hands or controllers.
 
 **With controllers**, line up either cursor with a record and squeeze the trigger. In song select, the right grip starts the song and the left grip recenters the ring. During play, use **Menu → Retry** to restart. Use the left stick in song select for reach and height and move the right stick up or down for note speed. In **Settings**, **Tutorial** shows your current bindings and **Controls** lets you change them, choose a hit mode and switch between moving and steady lights. Steady lights also pause the washer drums and mascot.
 

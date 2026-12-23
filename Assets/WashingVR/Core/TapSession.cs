@@ -243,7 +243,18 @@ namespace WashingVR.Core
             return 0;
         }
 
-        public void Follow(int hand, Vector2 position, bool down, double seconds, int glassLane = -1)
+        // Follow the contact closest to the next region, even when the player
+        // rolls from a fingertip to the palm during a slide.
+        public Vector2 TraceTarget(int hand, out int lane)
+        {
+            var trace = traces[hand];
+            var note = notes[trace.Index];
+            lane = note.Kind == NoteKind.Hold ? note.Zone : -1;
+            return note.Point(trace.Steps == 0 ? 0 : Math.Min(1, (trace.Cleared + 1f) / trace.Steps));
+        }
+
+        public void Follow(int hand, Vector2 position, bool down, double seconds, int glassLane = -1,
+            bool sameContact = true)
         {
             var trace = traces[hand];
             int i = trace.Index;
@@ -252,6 +263,7 @@ namespace WashingVR.Core
             long now = Micros(seconds);
             if (note.Kind == NoteKind.Slide)
             {
+                if (!sameContact) trace.PreviousTime = long.MinValue / 2;
                 FollowSlide(trace, note, position, down, now);
                 return;
             }

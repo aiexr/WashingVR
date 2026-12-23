@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using NUnit.Framework;
 using WashingVR.Core;
 using WashingVR.Gameplay;
@@ -47,6 +48,104 @@ namespace WashingVR.Tests
                 input.Advance(1.10);
                 Assert.AreEqual(2, game.PerfectCount);
             }
+        }
+
+        readonly Vector4[] pads = new Vector4[StrikeInput.JointCount];
+
+        static Vector4 Pad(TapNote note, float depth, float progress = 0) =>
+            new Vector4(note.Point(progress) * CabinetSize.DotRadius, depth, .014f);
+
+        void Frame(double time)
+        {
+            input.HandMotion(0, pads, 10 + time, time, CabinetSize.DotRadius, 1);
+            input.Advance(time);
+        }
+
+        [Test]
+        public void AnyJointCanPressABezelButtonWithoutAnIndexTip()
+        {
+            for (int i = 0; i < pads.Length; ++i)
+            {
+                var note = new TapNote(i % 8, 1);
+                var session = new TapSession(new[] { note }, .045, .11);
+                input.Reset(session, TapMode.Trigger);
+                pads[i] = new Vector4(note.Point(0) * CabinetSize.ButtonRadius, -.06f, .014f);
+                Frame(.98);
+                pads[i].Z = -.023f;
+                Frame(1);
+                Assert.AreEqual(1.85f, input.Velocity(0).Final.Z, .001);
+                Frame(1.02);
+                Assert.AreEqual(1 << note.Zone, input.ButtonsDown);
+                Assert.AreEqual(1, session.PerfectCount);
+                pads[i] = default;
+                Frame(1.04);
+                Assert.AreEqual(0, input.ButtonsDown);
+            }
+        }
+
+        [Test]
+        public void FlatHandPressesAdjacentLanesOnlyOnceUntilLift()
+        {
+            var a = new TapNote(0, 1);
+            var b = new TapNote(1, 1);
+            var session = new TapSession(new[] { a, b, new TapNote(0, 1.08) }, .045, .11);
+            input.Reset(session);
+            Vector4 Inner(TapNote note, float z) => new Vector4(note.Point(0) * .12f, z, .014f);
+            pads[0] = pads[10] = pads[15] = Inner(a, -.06f);
+            pads[25] = Inner(b, -.06f);
+            Frame(.98);
+            pads[0] = pads[10] = Inner(a, 0);
+            pads[25] = Inner(b, 0);
+            Frame(1);
+            pads[15] = Inner(a, 0);
+            Frame(1.02);
+            Frame(1.05);
+            Assert.AreEqual(2, session.PerfectCount);
+            Assert.AreEqual(Judgment.Pending, session.GetJudgment(2));
+            pads[0] = pads[10] = pads[15] = Inner(a, -.05f);
+            Frame(1.06);
+            pads[15] = Inner(a, 0);
+            Frame(1.08);
+            Frame(1.1);
+            Assert.AreEqual(3, session.PerfectCount);
+        }
+
+        [TestCase(NoteKind.Hold, 0)]
+        [TestCase(NoteKind.TouchHold, 24)]
+        public void HoldTransfersToPalmDespiteOtherFingersOnGlass(NoteKind kind, int lane)
+        {
+            var note = new TapNote(lane, 1, kind, .6);
+            var session = new TapSession(new[] { note }, .045, .11);
+            input.Reset(session);
+            pads[15] = Pad(note, -.05f);
+            Frame(.98);
+            for (int i = 0; i <= 32; ++i)
+            {
+                pads[15] = i < 7 ? Pad(note, 0) : default;
+                pads[0] = i >= 6 ? Pad(note, .28f) : default;
+                pads[10] = Pad(new TapNote(4, 1), i < 4 ? -.09f : .04f);
+                Frame(1 + i * .02);
+            }
+            Assert.AreEqual(1, session.PerfectCount);
+        }
+
+        [Test]
+        public void SlideFollowsAnotherFingerWhenPalmPassesBehindGlass()
+        {
+            var note = new TapNote(1, 1, NoteKind.Slide, .6, 5, .4);
+            var session = new TapSession(new[] { note }, .045, .11);
+            input.Reset(session);
+            pads[5] = Pad(note, -.05f);
+            Frame(.98);
+            for (int i = 0; i <= 51; ++i)
+            {
+                float t = Math.Clamp((i - 20) / 30f, 0, 1);
+                pads[5] = Pad(note, 0);
+                pads[0] = Pad(note, i < 10 ? -.05f : .29f, t);
+                if (i >= 34) { pads[25] = pads[0]; pads[0] = default; }
+                Frame(1 + i * .02);
+            }
+            Assert.AreEqual(1, session.PerfectCount);
         }
 
         [TestCase(true, Judgment.Perfect)]

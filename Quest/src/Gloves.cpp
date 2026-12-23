@@ -13,8 +13,9 @@ Point cross(Point a, Point b) { return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-
 Point unit(Point a) { return a*(1.f/std::sqrt(std::max(1.e-10f,dot(a,a)))); }
 }
 
-void Gloves::append(const GlovePose& pose, int hand)
+void Gloves::append(const GlovePose& pose, int hand, Point board)
 {
+    const auto begin=vertices.size();
     const auto& fingers=pose.fingers;
     if (!pose.wrist || !fingers[1][0] || !fingers[4][0]) return;
     const Point wrist=*pose.wrist, index=*fingers[1][0], pinky=*fingers[4][0];
@@ -63,5 +64,19 @@ void Gloves::append(const GlovePose& pose, int hand)
         link(*f[1],*f[2],r,r*.94f,0xc5d5db);
         link(*f[2],*f[3],r*.94f,r*.94f,accent);
     }
+
+    // Move this glove as a unit along the board normal. Preserve the fingers'
+    // shape and lateral motion, and leave the tracked pose untouched for input.
+    float penetration=0;
+    for (auto i=begin;i<vertices.size();++i)
+    {
+        const Point p=vertices[i].point-board;
+        const float r2=p.x*p.x+p.y*p.y;
+        if (r2>.35f*.35f) continue;
+        const float face=r2>.26f*.26f ? -.011f : -.001f;
+        penetration=std::max(penetration,p.z-face);
+    }
+    if (penetration>0)
+        for (auto i=begin;i<vertices.size();++i) vertices[i].point.z-=penetration;
 }
 }

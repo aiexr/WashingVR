@@ -8,9 +8,10 @@ namespace WashingVR.Gameplay
 {
     public enum TapMode { Hit, Trigger, TriggerAndHit }
 
-    public sealed class StrikeInput
+    public sealed partial class StrikeInput
     {
-        public GestureVelocity Velocity(int hand) => crossing[hand].Velocity;
+        public GestureVelocity Velocity(int hand) => surfaces[hand].Active
+            ? surfaces[hand].Velocity : crossing[hand].Velocity;
         readonly Vector2[] positions = new Vector2[3];
         readonly int[] contacts = { -1, -1, -1 };
         bool mouseDown, suppressPointer;
@@ -94,6 +95,7 @@ namespace WashingVR.Gameplay
 
         public void LostTracking(int hand)
         {
+            surfaces[hand].Clear();
             fingertips[hand] = false;
             crossing[hand] = default;
             contacts[hand] = -1;
@@ -160,7 +162,7 @@ namespace WashingVR.Gameplay
         {
             get
             {
-                int mask = 0;
+                int mask = surfaces[0].Buttons | surfaces[1].Buttons;
                 for (int hand = 0; hand < positions.Length; ++hand)
                 {
                     if (!Down(hand)) continue;
@@ -219,8 +221,13 @@ namespace WashingVR.Gameplay
             }
             pending.RemoveRange(0, consumed);
             for (int hand = 0; hand < positions.Length; ++hand)
-                Session.Follow(hand, positions[hand], Down(hand), calibrated,
-                    hand < 2 && fingertips[hand] ? crossing[hand].ContactZone : -1);
+            {
+                if (hand < 2 && surfaces[hand].Active)
+                    surfaces[hand].Follow(Session, hand, calibrated);
+                else
+                    Session.Follow(hand, positions[hand], Down(hand), calibrated,
+                        hand < 2 && fingertips[hand] ? crossing[hand].ContactZone : -1);
+            }
             Session.Advance(calibrated - .08);
         }
     }

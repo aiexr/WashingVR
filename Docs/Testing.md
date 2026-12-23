@@ -27,11 +27,13 @@ Build the [native APK](Playing.md#meta-quest) first. Run these checks without a 
 dotnet run --project Quest/Tests
 c++ -std=c++17 Quest/Tests/Mixer.cpp -o Quest/build/mixer-test
 Quest/build/mixer-test
+c++ -std=c++17 Quest/Tests/Gloves.cpp Quest/src/Gloves.cpp -o Quest/build/gloves-test
+Quest/build/gloves-test
 ```
 
-The desktop harness runs the Quest game loop with simulated input and audio. It checks the native data layout, triangles, bundled charts, a full Pulse run, haptic requests, pause and score reload. The C++ test exercises the mixer separately. For device checks, install the signed APK and start Pulse.
+The desktop harness runs the Quest game loop with simulated input and audio. It checks the native data layout, triangles, bundled charts, a full Pulse run, haptic requests, pause and score reload. The C++ tests exercise the mixer and glove mesh separately. For device checks, install the signed APK and start Pulse.
 
-- Inspect the merged APK manifest for `com.oculus.permission.HAND_TRACKING` and optional `oculus.software.handtracking`. Launch with controllers first, then put both down. With hand tracking enabled, verify two independent index cursors, one selection per touch, practice scrubbing and direct hits in each saved controller mode. Cover one hand and bring it back at the glass. Require a withdrawal before its next strike.
+- Inspect the merged APK manifest for `com.oculus.permission.HAND_TRACKING` and optional `oculus.software.handtracking`. Launch with controllers first, then put both down. With hand tracking enabled, verify that menu cursors disappear and each touch makes one selection. Try practice scrubbing, palm and knuckle strikes, then roll from thumb to little finger during a slide. Push through the glass and check that the glove stays on the surface. Test direct hits in each saved controller mode. Cover one hand and bring it back at the glass. Require a withdrawal before its next strike.
 - Verify controller pulses on the correct side for menu presses, taps, both ends of a hold or slide, and a stronger break. Check both sides on a pair. Misses and bare hands should stay silent. Check cancellation on pause, tracking loss and retry.
 - Browse rapidly in both directions across the ends of the list. Check the jacket and title settle on the same track. Check **Controls → Note speed** at both limits, after relaunch and after restoring the default. Compare timing with Practice at 75%.
 - Pause with left **Menu** or **Esc** before the count-in, mid-hold and mid-slide. Check that only the preview advances, menu input cannot score and resuming restores sync after one second. Try retrying and leaving from pause in Practice.

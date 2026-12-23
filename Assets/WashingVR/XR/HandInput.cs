@@ -16,6 +16,7 @@ namespace WashingVR.XR
         bool Fingertip { get; }
         bool TapHeld { get; }
         void Poll();
+        bool TryJoint(int index, out Vector3 position, out float radius);
         Vector3 Position { get; }
         void BindTap(string path);
         void Pulse(float amplitude, float duration);
@@ -27,6 +28,7 @@ namespace WashingVR.XR
         readonly InputAction motion, trigger;
         readonly bool right;
         bool pulsing;
+        XRHand trackedHand;
         public event Action<Vector3, double> Moved;
         public event Action<bool, Vector3, double> TriggerChanged;
         public Vector3 Position { get; private set; }
@@ -61,10 +63,17 @@ namespace WashingVR.XR
             var flags = right ? XRHandSubsystem.UpdateSuccessFlags.RightHandJoints :
                 XRHandSubsystem.UpdateSuccessFlags.LeftHandJoints;
             if ((subsystem.updateSuccessFlags & flags) == 0) return;
-            var hand = right ? subsystem.rightHand : subsystem.leftHand;
-            if (!hand.isTracked || !hand.GetJoint(XRHandJointID.IndexTip).TryGetPose(out var pose)) return;
-            Fingertip = true;
-            Position = pose.position;
+            trackedHand = right ? subsystem.rightHand : subsystem.leftHand;
+            Fingertip = trackedHand.isTracked;
+        }
+
+        public bool TryJoint(int index, out Vector3 position, out float radius)
+        {
+            var joint = trackedHand.GetJoint(XRHandJointIDUtility.FromIndex(index));
+            bool valid = joint.TryGetPose(out var pose);
+            position = pose.position;
+            joint.TryGetRadius(out radius);
+            return valid;
         }
 
         public HandInput(bool right)

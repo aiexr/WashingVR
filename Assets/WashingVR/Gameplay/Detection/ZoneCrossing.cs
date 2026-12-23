@@ -10,7 +10,7 @@ namespace WashingVR.Gameplay
     {
         // Twelve o'clock is the seam between dots 8 and 1.
         public const float SectorDegrees = 45;
-        const float FingerPad = .014f;
+        public const float FingerPad = .014f;
         static float ContactDepth(float x, float y, float z, float radius, bool finger)
         {
             // OpenXR reports the center of the fingertip. Use the pad and the

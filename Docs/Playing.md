@@ -22,9 +22,9 @@ Open WashingVR from **Unknown Sources** in the headset's app library. The instal
 
 ### Hand tracking (experimental)
 
-Enable hand tracking on Quest and put down the controllers. Once the fingertip cursors appear, tap the menu with either index finger. Pull back a few centimeters before tapping again. Drag along the practice timeline to seek. To play a slider, tap the star, wait one beat and trace the arrows.
+Enable hand tracking on Quest and put down the controllers. Tap the menu with either hand. Only controllers show circular cursors in menus. Pull back a few centimeters before tapping again. Drag along the practice timeline to seek. To play a slider, tap the star, wait one beat and trace the arrows.
 
-Tap anywhere along the glass lane leading to a white dot, or hit its bezel button. The middle stays clear for touch notes and slides. **Settings → Display → Hand model** adds translucent gloves. With controllers, the gloves follow the grips and the index fingers curl with the triggers. Turn it off for cursors alone.
+Use any finger, your knuckles, palm or wrist to tap the glass lane leading to a white dot or hit its bezel button. Several fingers on the same button count as one press. You can switch fingers mid-hold or slide. The middle stays clear for touch notes and slides. **Settings → Display → Hand model** adds translucent gloves. With controllers, the gloves follow the grips and the index fingers curl with the triggers. The gloves stop at the cabinet surface. Keep swiping even if your real hand moves past it.
 
 Each tracked controller takes priority on its side. Your selected trigger mode applies only to controllers. Controller hits give a short pulse, with a stronger pulse for breaks. Holds and slides give separate pulses on contact and completion. Bare hands get visual feedback only. Hand tracking and controller vibration still need headset testing.
 

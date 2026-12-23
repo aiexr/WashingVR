@@ -45,9 +45,10 @@ static XrPath path(XrInstance instance, const char* name)
 }
 
 // Shared with FrameInput in Host/Controls.cs. Convert OpenXR -Z to game +Z here.
-struct Hand { Point position; int flags; float x,y; };
+struct Joint { Point position; float radius; };
+struct Hand { Point position; int flags; float x,y; Joint joints[XR_HAND_JOINT_COUNT_EXT]; };
 struct FrameInput { Hand hands[2]; int menu; };
-static_assert(sizeof(FrameInput)==52);
+static_assert(XR_HAND_JOINT_COUNT_EXT==26 && sizeof(FrameInput)==884);
 
 struct Controls
 {
@@ -204,11 +205,17 @@ struct Controls
                 XrHandJointsLocateInfoEXT info{XR_TYPE_HAND_JOINTS_LOCATE_INFO_EXT,nullptr,local,time};
                 XrHandJointLocationEXT joints[XR_HAND_JOINT_COUNT_EXT]{};
                 XrHandJointLocationsEXT result{XR_TYPE_HAND_JOINT_LOCATIONS_EXT,nullptr,XR_FALSE,XR_HAND_JOINT_COUNT_EXT,joints};
-                const auto& tip=joints[XR_HAND_JOINT_INDEX_TIP_EXT];
-                if (XR_FAILED(locate(tracker[h],&info,&result)) || !result.isActive ||
-                    !(tip.locationFlags & XR_SPACE_LOCATION_POSITION_TRACKED_BIT)) continue;
-                p=tip.pose.position;
-                hand.flags=32;
+                if (XR_FAILED(locate(tracker[h],&info,&result)) || !result.isActive) continue;
+                // Keep joint identities stable through occlusion. A missing index
+                // tip must not disable the rest of the hand.
+                constexpr auto tracked=XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_POSITION_TRACKED_BIT;
+                for (int i=0;i<XR_HAND_JOINT_COUNT_EXT;++i)
+                {
+                    if ((joints[i].locationFlags & tracked)!=tracked) continue;
+                    hand.joints[i]={gamePoint(joints[i].pose.position),std::clamp(joints[i].radius,.014f,.025f)};
+                    hand.flags=32;
+                }
+                if (!hand.flags) continue;
                 auto joint=[&](int i) -> std::optional<Point> {
                     if (!(joints[i].locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)) return {};
                     return gamePoint(joints[i].pose.position);
@@ -218,6 +225,7 @@ struct Controls
                     XR_HAND_JOINT_MIDDLE_TIP_EXT,XR_HAND_JOINT_RING_TIP_EXT,XR_HAND_JOINT_LITTLE_TIP_EXT};
                 for (int f=0;f<5;++f)
                     for (int j=0;j<4;++j) pose.fingers[f][j]=joint(tips[f]-3+j);
+                continue;
             }
             else continue;
             hand.position=gamePoint(p);

@@ -178,7 +178,7 @@ void Renderer::render(const SceneState& scene,const XrPosef& origin,const XrView
     gloves.clear();
     if (scene.handModel)
     {
-        for (int h=0;h<2;++h) gloves.append(hands[h],h);
+        for (int h=0;h<2;++h) gloves.append(hands[h],h,scene.board);
         if (!gloves.indices.empty())
             upload(3,gloves.vertices.data(),gloves.vertices.size(),gloves.indices.data(),gloves.indices.size());
     }

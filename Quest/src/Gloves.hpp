@@ -24,6 +24,6 @@ struct Gloves
     std::vector<Vertex> vertices;
     std::vector<int> indices;
     void clear() { vertices.clear(); indices.clear(); }
-    void append(const GlovePose& pose, int hand);
+    void append(const GlovePose& pose, int hand, Point board);
 };
 }

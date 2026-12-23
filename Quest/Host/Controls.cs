@@ -3,11 +3,24 @@ using WashingVR.Core;
 namespace WashingVR.Quest;
 
 // The native render thread samples both hands at the same OpenXR display time.
+struct Joint
+{
+    public Vector3 position;
+    public float radius; // Zero for a missing joint.
+}
+
+[System.Runtime.CompilerServices.InlineArray(26)]
+struct HandJoints
+{
+    Joint first;
+}
+
 struct HandState
 {
     public Vector3 position;
     public int flags;
     public Vector2 stick;
+    public HandJoints joints;
 }
 struct FrameInput
 {
@@ -22,6 +35,13 @@ sealed class HandInput(int index)
     public bool Tracked => (current.flags & 48) != 0;
     public bool Fingertip => (current.flags & 32) != 0;
     public Vector3 Position => current.position;
+    public bool TryJoint(int i, out Vector3 position, out float radius)
+    {
+        var joint = current.joints[i];
+        position = joint.position;
+        radius = joint.radius;
+        return radius > 0;
+    }
     public bool TapHeld { get; private set; }
     public bool TapChanged { get; private set; }
     public Vector2 Stick => current.stick;

@@ -49,6 +49,12 @@ namespace WashingVR.Gameplay
         }
         readonly MenuTouch[] menuTouches = new MenuTouch[2];
         readonly bool[] pressedGlass = new bool[2];
+        readonly System.Numerics.Vector4[][] joints =
+        {
+            new System.Numerics.Vector4[StrikeInput.JointCount],
+            new System.Numerics.Vector4[StrikeInput.JointCount]
+        };
+        readonly Vector3[] leadingPad = new Vector3[2];
         PulsePlayback playback;
         PlayerControls controls;
 #if !WASHING_QUEST
@@ -347,8 +353,14 @@ namespace WashingVR.Gameplay
             {
                 var hand = hands[i];
                 if (!hand.Tracked) continue;
+                if (hand.Fingertip)
+                {
+                    playback.Input.HandMotion(i, joints[i], Time.realtimeSinceStartupAsDouble,
+                        playback.Calibrated(song.Seconds), CabinetSize.DotRadius, settings.sensitivity);
+                    continue;
+                }
                 var p = ToBoard(hand.Position);
-                playback.Input.RestoreHand(i, hand.Fingertip, hand.TapHeld, p.x, p.y, p.z,
+                playback.Input.RestoreHand(i, false, hand.TapHeld, p.x, p.y, p.z,
                     Time.realtimeSinceStartupAsDouble, CabinetSize.DotRadius, settings.sensitivity, playback.Calibrated(song.Seconds));
             }
 #if WASHING_QUEST
@@ -386,6 +398,38 @@ namespace WashingVR.Gameplay
                 CabinetSize.DotRadius, settings.sensitivity);
         }
 
+        Vector3 Pointer(int hand) => hands[hand].Fingertip ? leadingPad[hand] : ToBoard(hands[hand].Position);
+
+        // A menu gesture has one pointer even when several fingers arrive together.
+        // Prefer contact on a button over a deeper joint in empty space.
+        void SampleHand(int hand)
+        {
+            const float scale = 500 / CabinetSize.MenuRadius;
+            bool menu = !playback.Playing && !hud.ChoosingPractice;
+            bool onButton = false;
+            float front = float.NegativeInfinity;
+            leadingPad[hand] = new Vector3(0, 0, -1);
+            for (int j = 0; j < StrikeInput.JointCount; ++j)
+            {
+                if (!hands[hand].TryJoint(j, out var position, out float radius))
+                {
+                    joints[hand][j] = default;
+                    continue;
+                }
+                var p = ToBoard(position);
+                radius = System.Math.Clamp(radius, ZoneCrossing.FingerPad, .025f);
+                joints[hand][j] = new System.Numerics.Vector4(p.x, p.y, p.z, radius);
+                if (p.x * p.x + p.y * p.y > CabinetSize.RimRadius * CabinetSize.RimRadius) continue;
+                float depth = p.z + radius - ZoneCrossing.FingerPad;
+                bool button = menu && depth >= -.020f && hud.Hit(p.x * scale, p.y * scale, 20) >= 0;
+                if (button == onButton ? depth <= front : onButton) continue;
+                onButton = button;
+                front = depth;
+                p.z = System.Math.Min(0, depth);
+                leadingPad[hand] = p;
+            }
+        }
+
         void UpdateHands()
         {
             double time = Time.realtimeSinceStartupAsDouble;
@@ -402,9 +446,16 @@ namespace WashingVR.Gameplay
                     playback.Input.LostTracking(i);
                     continue;
                 }
+                if (hand.Fingertip) SampleHand(i);
                 if (playback.Playing)
                 {
-                    playback.Input.SetFingertip(i, hand.Fingertip);
+                    if (hand.Fingertip)
+                    {
+                        playback.Input.HandMotion(i, joints[i], time, playback.Calibrated(song.AtInput(time)),
+                            CabinetSize.DotRadius, settings.sensitivity);
+                        continue;
+                    }
+                    playback.Input.SetFingertip(i, false);
 #if WASHING_QUEST
                     Motion(i, hand.Position, time);
                     if (hand.TapChanged)
@@ -413,14 +464,11 @@ namespace WashingVR.Gameplay
                         playback.Input.Trigger(i, hand.TapHeld, p.x, p.y, p.z, time, playback.Calibrated(song.Seconds),
                             CabinetSize.DotRadius, settings.sensitivity);
                     }
-#else
-                    if (hand.Fingertip) Motion(i, hand.Position, time);
 #endif
                 }
                 else if (hand.Fingertip && (!playback.Active || hud.Paused))
                 {
-                    var p = ToBoard(hand.Position);
-                    pressedGlass[i] = menuTouches[i].Sample(p.z, time);
+                    pressedGlass[i] = menuTouches[i].Sample(leadingPad[i].z, time);
                 }
             }
         }
@@ -606,7 +654,7 @@ namespace WashingVR.Gameplay
                     if (hands[scrubber].Tracked && (hands[scrubber].Fingertip
                         ? menuTouches[scrubber].Touching : MenuHeld(scrubber)))
                     {
-                        var point = ToBoard(hands[scrubber].Position);
+                        var point = Pointer(scrubber);
                         return hud.Seek(point.x * scale, point.y * scale, true);
                     }
                     scrubber = -1;
@@ -616,7 +664,8 @@ namespace WashingVR.Gameplay
             for (int hand = 0; hand < 2; hand++)
             {
                 if (!hands[hand].Tracked) continue;
-                Vector3 p = ToBoard(hands[hand].Position);
+                Vector3 p = Pointer(hand);
+                if (hands[hand].Fingertip && p.z <= -1) continue;
                 bool pressed = hands[hand].Fingertip ? pressedGlass[hand] : MenuPressed(hand);
                 if (hud.ChoosingPractice && pressed &&
                     hud.Seek(p.x * scale, p.y * scale, false))
@@ -755,9 +804,16 @@ namespace WashingVR.Gameplay
             else hud.DrawMenu(view, CabinetSize.DotRadius);
             for (int hand = 0; hand < 2; ++hand)
             {
-                if (hands[hand].Tracked)
-                    view.Hand(hand, ToBoard(hands[hand].Position),
-                        !hands[hand].Fingertip && (!showChart || mode == TapMode.Trigger));
+                if (!hands[hand].Tracked) continue;
+                if (!hands[hand].Fingertip)
+                    view.Hand(hand, Pointer(hand), !showChart || mode == TapMode.Trigger);
+                else if (showChart && leadingPad[hand].z > -1)
+                {
+#if WASHING_QUEST
+                    if (settings.display.handModel) continue;
+#endif
+                    view.Hand(hand, leadingPad[hand], false);
+                }
             }
 #if !WASHING_QUEST
             view.Submit();

@@ -17,20 +17,29 @@ namespace WashingVR.Gameplay
             game.Draw(default,false);
             Require(!Platform.Playing,"Preview leaked on focus loss");
 
-            void Finger(int x,int y,float depth)
+            game.Draw(default,true);
+            int plain = Platform.MenuVertices;
+            var pointer = new HandState {flags=16,position=game.booth.State.board+new Vector3(0,.2f,-.1f)};
+            game.Draw(new FrameInput {right=pointer},true);
+            Require(Platform.MenuVertices>plain,"Controller lost its menu cursor");
+            void Palm(int x,int y,float depth)
             {
                 const float unit = CabinetSize.MenuRadius/500;
-                var hand = new HandState {flags=32,position=game.booth.State.board+new Vector3(x*unit,y*unit,depth)};
+                var hand = new HandState {flags=32};
+                hand.joints[0] = new Joint {position=game.booth.State.board+new Vector3(x*unit,y*unit,depth),radius=.014f};
+                // Another joint over empty glass should not block the palm.
+                hand.joints[25] = new Joint {position=game.booth.State.board+new Vector3(.27f,0,depth+.008f),radius=.014f};
                 game.Draw(new FrameInput {right=hand},true);
             }
-            Finger(128,-428,-.045f);
+            Palm(128,-428,-.045f);
             Require(game.hud.Browsing,"Hover selected a menu item");
-            Finger(128,-428,-.016f);
+            Require(Platform.MenuVertices==plain,"Bare hand drew a menu cursor");
+            Palm(128,-428,-.016f);
             Require(!game.hud.Browsing,"Missed edge of Settings");
-            Finger(0,-305,.01f);
+            Palm(0,-305,.01f);
             Require(!game.hud.Browsing,"Held finger selected Back");
-            Finger(0,-305,-.045f);
-            Finger(0,-305,0);
+            Palm(0,-305,-.045f);
+            Palm(0,-305,0);
             Require(game.hud.Browsing,"Second tap after withdrawal");
 
             var grip = new HandState {flags=18};
