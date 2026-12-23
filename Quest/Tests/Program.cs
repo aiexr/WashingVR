@@ -74,6 +74,7 @@ try
     game.Draw(default,false);
     if (Platform.Playing) throw new Exception("Focus loss did not pause");
     game.Close();
+    PulseDirector.CheckRefreshRate(root.FullName);
     PulseDirector.CheckLibrary(root.FullName);
     WashingVR.Rendering.OrbitView.CheckImpactColors();
     Console.WriteLine("Quest host passed. Three charts, 40 perfect hits, both rings, haptics, save reload and focus loss.");
@@ -88,6 +89,16 @@ namespace WashingVR.Quest
         public static int Pulses;
         public static double Seconds;
         public static bool Playing;
+        public static float[] Rates = [];
+        public static float Requested = -1, ActiveRate = 72;
+        public static bool RejectRate;
+        public static float[] RefreshRates() => Rates;
+        public static float CurrentRate() => ActiveRate;
+        public static bool RequestRate(float rate)
+        {
+            Requested = rate;
+            return !RejectRate && (rate == 0 || Rates.Contains(rate));
+        }
         public static byte[] Asset(string name) => File.ReadAllBytes("Quest/build/assets/"+name);
         public static int GlyphCount;
         static readonly Dictionary<int,byte[]> glyphs = new();

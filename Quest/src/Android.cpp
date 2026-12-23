@@ -201,6 +201,9 @@ public:
     std::unique_ptr<Renderer> renderer;
     XrView views[2] = {{XR_TYPE_VIEW},{XR_TYPE_VIEW}};
     XrTime displayTime{};
+    PFN_xrEnumerateDisplayRefreshRatesFB enumerateRates{};
+    PFN_xrRequestDisplayRefreshRateFB requestRate{};
+    PFN_xrGetDisplayRefreshRateFB getRate{};
 
     void events()
     {
@@ -313,17 +316,37 @@ public:
         XR(xrEnumerateInstanceExtensionProperties(nullptr,0,&count,nullptr));
         std::vector<XrExtensionProperties> list(count,{XR_TYPE_EXTENSION_PROPERTIES});
         XR(xrEnumerateInstanceExtensionProperties(nullptr,count,&count,list.data()));
-        bool tracking=std::any_of(list.begin(),list.end(),[](const auto& item) {
-            return std::string(item.extensionName)==XR_EXT_HAND_TRACKING_EXTENSION_NAME;
-        });
-        const char* extensions[] = {XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME,
-                                    XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME, XR_EXT_HAND_TRACKING_EXTENSION_NAME};
+        std::vector<const char*> extensions{XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME,
+                                            XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME};
+        auto optional = [&](const char* name) {
+            for (const auto& item : list)
+                if (std::string(item.extensionName)==name)
+                {
+                    extensions.push_back(name);
+                    return true;
+                }
+            return false;
+        };
+        bool tracking = optional(XR_EXT_HAND_TRACKING_EXTENSION_NAME);
+        bool refresh = optional(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME);
         XrInstanceCreateInfo info{XR_TYPE_INSTANCE_CREATE_INFO,&android};
         info.applicationInfo.apiVersion = XR_MAKE_VERSION(1,0,34);
         std::snprintf(info.applicationInfo.applicationName,sizeof(info.applicationInfo.applicationName),"WashingVR");
-        info.enabledExtensionCount = tracking ? 3 : 2;
-        info.enabledExtensionNames = extensions;
+        info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+        info.enabledExtensionNames = extensions.data();
         XR(xrCreateInstance(&info,&instance));
+        if (refresh)
+        {
+            auto load = [&](const char* name, auto& fn) {
+                return XR_SUCCEEDED(xrGetInstanceProcAddr(instance,name,
+                    reinterpret_cast<PFN_xrVoidFunction*>(&fn))) && fn;
+            };
+            // Do not make startup depend on optional display controls.
+            if (!load("xrEnumerateDisplayRefreshRatesFB",enumerateRates) ||
+                !load("xrRequestDisplayRefreshRateFB",requestRate) ||
+                !load("xrGetDisplayRefreshRateFB",getRate))
+                enumerateRates = nullptr;
+        }
         XrSystemId system;
         XrSystemGetInfo get{XR_TYPE_SYSTEM_GET_INFO,nullptr,XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY};
         XR(xrGetSystem(instance,&get,&system));
@@ -367,6 +390,28 @@ extern "C" int quest_begin(vr::App* app,vr::FrameInput* input)
 {
     try { return app->begin(*input); }
     catch (const std::exception& e) { LOG("%s",e.what()); return -2; }
+}
+
+extern "C" int quest_refresh_rates(vr::App* app,uint32_t capacity,float* rates)
+{
+    uint32_t count = 0;
+    if (!app->enumerateRates ||
+        XR_FAILED(app->enumerateRates(app->session,capacity,&count,rates))) return 0;
+    return static_cast<int>(count);
+}
+
+extern "C" float quest_current_rate(vr::App* app)
+{
+    float hz = 0;
+    return app->getRate && XR_SUCCEEDED(app->getRate(app->session,&hz)) ? hz : 0;
+}
+
+extern "C" int quest_request_rate(vr::App* app,float hz)
+{
+    if (!app->requestRate) return 0;
+    XrResult result = app->requestRate(app->session,hz);
+    LOG("Refresh rate request %.2f Hz, result %d",hz,result);
+    return XR_SUCCEEDED(result) ? 1 : 0;
 }
 
 extern "C" int quest_finish(vr::App* app,const vr::SceneState* scene)

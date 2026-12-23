@@ -58,7 +58,7 @@ public sealed partial class PulseDirector
     readonly CancellationTokenSource shutdown = new();
     Task<SongLibrary> scan;
     Task<LocalSong> loading;
-    bool converting, practice;
+    bool converting, practice, wasFocused;
     float repeatAt;
     int direction;
 
@@ -130,6 +130,9 @@ public sealed partial class PulseDirector
     {
         Time.Tick();
         controls.Update(focused ? input : default);
+        if (focused && !wasFocused) hud.RestoreRefreshRate();
+        wasFocused = focused;
+        if (focused && hud.EditingDisplay) hud.UpdateActiveRate();
         if (focused) UpdateLibrary();
         if (!focused || song.Failed)
         {

@@ -38,6 +38,8 @@ Open **Controls → Note speed** to preview and set the global speed. **Faster**
 
 Open [Display](display.png) from **Controls** or **Pause** to place score and combo independently at the center or top, or turn either off. Charts that use the center for touches or sliders move visible counters to the top. Turn off **Judgments** to hide timing text. These settings leave scoring and results unchanged.
 
+On Quest, [Refresh rate](quest-refresh.png) lists the options your headset reports. Choose **Auto** for the headset default or tap a rate to save it across songs and restarts. **Active** shows the current display rate in Hz. The headset can lower it during play, and the game may render fewer frames per second.
+
 ## Playing notes
 
 Each white dot lines up with a bezel button. Tap either when the note reaches the dot. If you start a slider on a button, move to the dot during the waiting beat. The cabinet has fixed dimensions based on estimated arcade spacing. The dots sit 23.5 cm from the center and the buttons sit 30.5 cm from it.

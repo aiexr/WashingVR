@@ -40,7 +40,7 @@ Set the global note speed in [Controls → Note speed](Docs/note-speed.png). Not
 
 During a song, press **Menu** on the left controller or **Esc** to [pause](Docs/pause.png). Move the left stick sideways or use the arrow keys to preview a speed. Choose **Save for song** or **Save as default**. Other songs keep their custom speeds.
 
-In [Display](Docs/display.png), choose **Center**, **Top** or **Off** separately for score and combo. You can also hide judgment text. Open Display from Controls or the pause menu.
+Open [Display](Docs/display.png) from Controls or the pause menu to move or hide the score and combo, or turn off judgments. On Quest, choose a [refresh rate](Docs/quest-refresh.png) or leave it on **Auto** to use the headset default.
 
 Choose [Practice](Docs/practice.png) under **Play**. Drag the timeline with a trigger or mouse to hear the song at that point. Set the speed from 50% to 150% and press **Start**. Pitch changes with speed. **Retry** repeats your settings. Practice scores stay out of your personal bests.
 

@@ -10,6 +10,9 @@ namespace WashingVR.Core
         public ReadoutPosition score = ReadoutPosition.Top;
         public ReadoutPosition combo = ReadoutPosition.Center;
         public bool judgments = true;
+#if WASHING_QUEST
+        public int refreshHz; // Zero leaves refresh rate selection to OpenXR.
+#endif
 
         // Keep touch targets and slide paths readable without changing the saved layout.
         public (ReadoutPosition score, ReadoutPosition combo) Layout(bool usesCenter)

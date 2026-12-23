@@ -107,6 +107,16 @@ static unsafe partial class Platform
         return widths;
     }
     public static int Begin(out FrameInput input) => quest_begin(app,out input);
+    public static float[] RefreshRates()
+    {
+        int count = quest_refresh_rates(app,0,null);
+        if (count <= 0) return [];
+        var rates = new float[count];
+        fixed (float* data = rates)
+            return quest_refresh_rates(app,count,data) == count ? rates : [];
+    }
+    public static float CurrentRate() => quest_current_rate(app);
+    public static bool RequestRate(float hz) => quest_request_rate(app,hz) != 0;
     public static void Finish(ref SceneState state)
     {
         if (quest_finish(app,ref state) != 0) throw new InvalidOperationException("Stereo presentation failed");
@@ -131,6 +141,9 @@ static unsafe partial class Platform
     const string Library = "washing";
     [DllImport(Library)] static extern nint quest_create(nint environment,nint activity,nint assets);
     [DllImport(Library)] static extern int quest_begin(nint app,out FrameInput input);
+    [DllImport(Library)] static extern int quest_refresh_rates(nint app,int capacity,float* rates);
+    [DllImport(Library)] static extern float quest_current_rate(nint app);
+    [DllImport(Library)] static extern int quest_request_rate(nint app,float hz);
     [DllImport(Library)] static extern int quest_finish(nint app,ref SceneState state);
     [DllImport(Library)] static extern void quest_center(nint app);
     [DllImport(Library)] static extern void quest_pulse(nint app,int hand,float strength,float duration);

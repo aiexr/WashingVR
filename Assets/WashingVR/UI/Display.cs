@@ -19,18 +19,26 @@ namespace WashingVR.UI
 
         void DisplayPage()
         {
-            Label("Display", 0, 345, 64, Pearl);
-            Label("Score", 0, 239, 42, Pearl);
-            Positions(155, displayOptions.score, position => displayOptions.score = position);
-            Label("Combo", 0, 49, 42, Pearl);
-            Positions(-35, displayOptions.combo, position => displayOptions.combo = position);
-            Label("Judgments", -127, -172, 40, Pearl);
-            Button(displayOptions.judgments ? "On" : "Off", 149, -172, 206, () =>
+            bool rates = false;
+#if WASHING_QUEST
+            rates = refreshRates.Length > 0;
+#endif
+            Label("Display", 0, rates ? 398 : 345, 64, Pearl);
+            Label("Score", 0, rates ? 308 : 239, 42, Pearl);
+            Positions(rates ? 230 : 155, displayOptions.score, position => displayOptions.score = position);
+            Label("Combo", 0, rates ? 144 : 49, 42, Pearl);
+            Positions(rates ? 66 : -35, displayOptions.combo, position => displayOptions.combo = position);
+            int judgmentsY = rates ? -49 : -172;
+            Label("Judgments", -127, judgmentsY, 40, Pearl);
+            Button(displayOptions.judgments ? "On" : "Off", 149, judgmentsY, 206, () =>
             {
                 displayOptions.judgments = !displayOptions.judgments;
                 SaveDisplay();
             });
-            Button("Done", 0, -314, 234, Back);
+#if WASHING_QUEST
+            if (rates) RefreshButtons();
+#endif
+            Button("Done", 0, rates ? -370 : -314, 234, Back);
         }
 
         void Positions(int y, ReadoutPosition current, Action<ReadoutPosition> assign)
