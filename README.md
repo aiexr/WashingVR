@@ -1,10 +1,12 @@
 # WashingVR
 
-WashingVR is a VR rhythm game set in a tiny laundromat arcade. Tap a white dot or its matching bezel button, hold notes and follow sliders across the glass. Start with **Pulse**, try the touch targets in **Drift**, or take on **Redline** at 150 BPM.
+WashingVR is a rhythm game set in a tiny laundromat arcade. Play on Meta Quest with your hands or controllers, or use a keyboard and mouse on desktop.
 
-![Song select in the WashingVR arcade](Docs/lobby.png)
+<a href="https://github.com/aiexr/WashingVR/raw/refs/heads/main/Docs/gameplay/slides.mp4"><img src="Docs/gameplay/slides.webp" width="32%" alt="Tracing a blue star slide across the glass"></a>
+<a href="https://github.com/aiexr/WashingVR/raw/refs/heads/main/Docs/gameplay/holds.mp4"><img src="Docs/gameplay/holds.webp" width="32%" alt="Holding paired yellow notes with both hands"></a>
+<a href="https://github.com/aiexr/WashingVR/raw/refs/heads/main/Docs/gameplay/combo.mp4"><img src="Docs/gameplay/combo.webp" width="32%" alt="Reaching a 112 combo on Quest"></a>
 
-*Software previews from the game's meshes and HUD with simulated input. [Song select](Docs/song-select.gif) · [Gameplay](Docs/pulse.png) · [Hit effects](Docs/hit-effects.gif) · [Results](Docs/results.png) · [Timing breakdown](Docs/details.png)*
+*Recorded on Quest with hand tracking. Click a clip to watch it at 60 fps without sound.*
 
 ## Play from source
 
@@ -42,7 +44,7 @@ Choose a record with the mouse or **Page Up / Page Down**. Press **Space** to pl
 
 ## Song select
 
-Pause on a record to hear a preview. WashingVR remembers your last song, difficulty and folder when you quit.
+Browse the [records](Docs/song-select.gif) and pause on one to hear a preview. Start with **Pulse**, try the touch targets in **Drift**, or take on **Redline** at 150 BPM. WashingVR remembers your last song, difficulty and folder when you quit.
 
 Open [All songs](Docs/folders.png) to browse by folder or jump to **Favorites**. Tap the heart to save a song with all its difficulties.
 
@@ -72,13 +74,15 @@ Choose a song, then open **Settings → [Practice](Docs/practice.png)**. Drag th
 | Trigger | Line up the cursor and squeeze the trigger. You can keep your hands close to you. |
 | Trigger + hit | Touch the dot or its button with the trigger squeezed on that hand. |
 
-Tap red rings as they reach the dots. For a [long ring](Docs/holds.gif), keep pressing until its tail reaches the dot. Orange rings are breaks worth five taps. Hit yellow pairs together.
+When a red ring reaches a white dot, tap the dot or its matching bezel button. For a [long ring](Docs/holds.gif), keep pressing until its tail reaches the dot. Orange rings are breaks worth five taps. Hit yellow pairs together.
 
 Touch the glass where the blue triangles meet. If a timer surrounds them, stay there until it empties.
 
 For a slide, tap the star and wait one beat. Follow it along the arrows with the same hand. Keep the trigger down in either trigger mode.
 
 ![Two sliders with different travel times](Docs/sliders.gif)
+
+After a song, choose **Details** on the [results screen](Docs/results.png) to see your [timing by note type](Docs/details.png).
 
 ## Import songs
 

@@ -8,6 +8,7 @@
 | Orbit geometry and effects | Original C# mesh generation, material and stereo shader under `Rendering`. The board, notes and contact effects are generated at runtime. | Project source and scene |
 | Lobby and results | Original world-space layout and copy under `UI`. Uses [Lilita One, Varela Round and Noto Sans JP](THIRD_PARTY_NOTICES.md#fonts) under the SIL Open Font License. | Player UI |
 | Arcade booth | Original procedural cabinet, bubble character, laundromat, washer drums and lighting in `Rendering/ArcadeBooth.cs` and `Booth.shader`. No imported meshes, textures, logos or reference-project files. | Player environment |
+| [Quest gameplay](Docs/gameplay) | WashingVR hand-tracking footage captured on a Meta Quest. The silent MP4 clips and looping WebP previews show slides, holds and a 112 combo. No audio, song files, cover art or phone footage is included in these clips. | README |
 | [Quest song select](Docs/quest-song-select.png) and [folders](Docs/folders.png) | Software renders of the Quest vertex buffers and shaders with the local Japanese test charts in `Quest/Tests/LibraryCheck.cs`. | Documentation previews |
 | [Quest gloves](Docs/quest-gloves.png) | Software render using simulated joint positions and the glove mesh adapted from USC VR. See the [MIT notice](Quest/licenses/USC.txt). | Documentation preview |
 | [Quest refresh rate](Docs/quest-refresh.png) | Software render of the Quest menu using the simulated display modes in `Quest/Tests/RefreshRateCheck.cs`. | Documentation preview |
